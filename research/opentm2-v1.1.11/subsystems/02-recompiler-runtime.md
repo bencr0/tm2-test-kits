@@ -56,16 +56,13 @@ the PS1 game knowledge (addresses, record sizes, timing, AI entry points, the di
 
 ## How it works
 
-**1. Inventory.** `inventory.py` reads the PS-X EXE header (`inventory.py:150-157`) and the decomp's IDA function
-and name lists, treating names as hints only (`inventory.py:14-15`). It drops IDA's 8-byte "functions" that sit in
-data after the last real function (`inventory.py:190-196`), finds `gp` from the entry code (`:199-207`), and walks
-every function tracking constants built by `lui`/`addiu`/`ori` chains (`:251-276`). That gives: absolute addresses
-used by loads and stores (hardware blocks, heap), call arguments at `jal` sites including the delay slot
-(`:296-310`), BIOS wrappers (`jr t2` with t2 = A0/B0/C0, `:314-324`), jump tables found by "constant base + index,
-then `lw`, then `jr`" (`:325-380`), run-time-built tables (`:396-401`), function pointers stored in data
-(`:403-426`), code hidden in gaps between IDA functions and whether anything references it (`:428-442`), library
-membership (names plus address clustering, `:444-466`), callback registrations (`:468-480`) and the
-time/randomness callers (`:482-499`).
+**1. Inventory.** `inventory.py` reads the PS-X EXE header and the decomp's IDA lists, names as hints only
+(`inventory.py:14-15`, `:150-157`). It drops IDA's 8-byte "functions" inside data (`:190-196`) and walks every
+function tracking `lui`/`addiu`/`ori` constants (`:251-276`), which yields: load/store addresses (hardware, heap),
+`jal` arguments including the delay slot (`:296-310`), BIOS wrappers (`jr t2`, t2 = A0/B0/C0, `:314-324`), jump
+tables ("constant base + index, `lw`, `jr`", `:325-380`), run-time tables (`:396-401`), function pointers in data
+(`:403-426`), code in gaps and its references (`:428-442`), library membership (`:444-466`), callback
+registrations (`:468-480`) and time/randomness callers (`:482-499`).
 
 **2. Translation.** `recompile.py` loads the inventory and adds the one function IDA missed, `8015FCA0`
 (`recompile.py:39`). Per function (`translate`, `:177-251`): branch targets and jump-table targets become labels;
@@ -92,17 +89,15 @@ L_80100020:;
 }
 ```
 
-Overrides (`:357-363`, `:401-410`): an entry `"ADDR": "name"` replaces the body with a call to host `name(CPU*)`;
-`"wrap:name"` keeps the original as `F_ADDR_orig` for the host to call before/after. Callers and the dispatch table do
-not change, so a hook costs nothing elsewhere. Other options: `--rebase` adds a per-instruction delta to addresses
-that point into moved arrays and patches three loop bounds (`:51-58`, `:129-140`, `:295-303`); `--alt-exe/--alt-funcs`
-translates chosen functions a second time from the decomp's own build for the A/B check (`:365-380`, `:411-434`);
-`--addrmap/--port-json` builds from an executable at a new layout (the decomp's "port variant"), flattens its address
-map, embeds that executable's whole image and its extra sections (`:318-352`, `:440-455`), and emits build constants
-(AI record count, radar record size, projectile and shield counts, rollback snapshot/hash spans, a 12-hex layout id
-used to decide whether a saved state or replay fits this build) into `gen/exe_image.c` (`:456-585`). CMake runs it on
-every build with `--overrides src/overrides.json --files 16` plus either `--rebase` (retail build) or `--addrmap`
-(the hybrid play build) (`CMakeLists.txt:78-105`).
+Overrides (`:357-363`, `:401-410`): `"ADDR": "name"` replaces the body with a call to host `name(CPU*)`;
+`"wrap:name"` keeps the original as `F_ADDR_orig` for the host to call. Callers and the dispatch table do not
+change. `--rebase` adds a per-instruction delta to addresses in moved arrays and patches three loop bounds
+(`:51-58`, `:129-140`, `:295-303`); `--alt-exe/--alt-funcs` translates chosen functions again from the decomp's build
+for the A/B check (`:365-434`); `--addrmap/--port-json` builds from the decomp's "port variant" at a new layout,
+embeds that executable's image and sections, and emits build constants (AI record count, radar record size,
+projectile/shield counts, rollback snapshot/hash spans, a 12-hex layout id that decides whether a replay fits this
+build) into `gen/exe_image.c` (`:318-352`, `:440-585`). CMake runs it on every build with the overrides plus
+`--rebase` (retail build) or `--addrmap` (the hybrid play build) (`CMakeLists.txt:78-105`).
 
 **3. CPU and memory.** `CPU` is 32 GPRs, `hi/lo`, 32+32 GTE registers, COP0, and pointers to RAM and scratchpad; the
 PC is not tracked (`psx_cpu.h:8-16`). Guest RAM is 16 MB, not the PS1's 2 MB, and not mirrored: the extra space
