@@ -6,7 +6,7 @@ one verified fact at a time.**
 
 Most game logic should carry over, because the PC version was ported from the same game code. Code and addresses do
 not carry over: the PC exe was compiled by a different compiler (Watcom, x86) for a different machine. The first pilot
-found the car stats laid out exactly as on the PlayStation; the others look for the AI, weapons, levels and routes.
+found the car stats laid out exactly as on the PlayStation; the others look for the AI, weapons, levels and routes, the radar and the camera views.
 
 ## Pilots
 
@@ -16,6 +16,7 @@ found the car stats laid out exactly as on the PlayStation; the others look for 
 | 02 | [AI and difficulty](02-ai-and-difficulty.md) | in progress (verified workflow) | Where the PC exe reads the AI fields, the difficulty setting, the level and difficulty formulas, and the AI update gate |
 | 03 | [Weapons and specials](03-weapons-and-specials.md) | in progress (verified workflow) | Weapon and special damage, life, speed and recharge numbers; the retail bugs OpenTM2 fixes |
 | 04 | [Levels and routes](04-levels-and-routes.md) | in progress (verified workflow) | The PC exe loads the same `TERRAIN\<stem>.PTS/.GRP/.RMP` route, section and surface files as the PS1; their loaders, limits and formats |
+| 05 | [Radar, camera views and HUD text](05-radar-views-hud.md) | in progress (verified workflow) | The radar plot and its colours (N5), the camera view table and the far view (F4), whether AI updates depend on what is drawn, and the HUD and menu text drawing (D2) |
 
 Each pilot doc has the same shape:
 
@@ -53,7 +54,7 @@ The scripts are in [`tools/`](tools/). They are static helpers that never run th
 
 These are PC exe addresses in the x97n test-kit exe (`TM2_V148x97n_windowed.exe`, MD5
 `c4128b3ae5cd3172788f9174036a1f13`). The original code layout is kept in that exe, so the addresses should hold for
-the stock exe and for other builds of the mod. Pilots 02-04 add their verified findings here when they finish.
+the stock exe and for other builds of the mod. Pilots 02-05 add their verified findings here when they finish.
 
 | Topic | PlayStation fact (OpenTM2 source) | PC exe | Confidence | Evidence |
 |---|---|---|---|---|
