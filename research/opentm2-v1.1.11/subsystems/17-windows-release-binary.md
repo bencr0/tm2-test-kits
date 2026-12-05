@@ -186,7 +186,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
 - **Version.** "v1.1.11" with "Dec  5 2026" (`src/main.c:763`, `CMakeLists.txt:203`).
 - **Imports.** They match the link line (`CMakeLists.txt:199-201`), the Discord registry writes (`src/net/discord.c:134-153`) and the region lookup (`src/net/lobby.c:283-284`).
 - **Hash constants.** The FNV-1a 64 basis occurs exactly three times in `.text`, matching `src/mods/mod_files.c:132,257,380`.
-- **What the archive cannot rebuild.** `references/TM2-Decomp`, `third_party/psyz` and `third_party/opus` are empty submodules. Layout id `66b5b58c44cd` is the only fingerprint of the decomp commit. The v1.1.11 balance changes (`BALANCE_CHANGES.md`) live in that decomp port code.
+- **What the archive cannot rebuild.** `references/TM2-Decomp`, `third_party/psyz` and `third_party/opus` are empty submodules. Layout id `66b5b58c44cd` is the only fingerprint of the decomp commit. The v1.1.11 balance changes (`BALANCE_CHANGES.md:10-22`) live in that decomp port code; for example, the 3-mine limit is decomp request 133 (`docs/VANILLA_PLUS.md:58`).
 
 ## Features and behaviour
 
@@ -206,7 +206,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
 | Mod downloads | ≤50 MB, allow-list, content checks, FNV-1a 64 fingerprint | `src/mods/mod_files.c:92-141,257` | shipped |
 | Crash and freeze logs | Exe-relative crash offsets; 10 s no-frame watchdog | `src/main.c:42-59,623-669` | shipped |
 | Test harness | Tapes, headless runs, frame limits, state hashes, switches | `src/main.c:271-340,662-736` | shipped (developer use) |
-| Network fault injection | Lag, jitter, loss, spikes, forced relay | `TM2PC_NET_*` strings | shipped (test only) |
+| Network fault injection | Lag, jitter, loss, spikes, forced relay | `src/net/game_tm2.c:1072-1086` | shipped (test only) |
 | Renderer | SDL_GPU D3D12, or Vulkan by setting or under Wine | `src/main.c:792` | shipped |
 | SDF menu text | Flexure atlas plus Averia | `src/ui/text.c:5-11,91-98` | shipped |
 | 3D-format model converter | "planned" | `assets/mods/skins/_TEMPLATE/GUIDE.txt:82` | plan-only |
@@ -233,7 +233,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
   - Recharge runs from 360 frames (Sweet Tooth) to 1600 (Thumper), with 3-5 held.
   - Most shots live 50 frames; the spiral and boomerang live 200. Speed is capped at 150.
   - Taser: reach 80, arc 40. Axel's shockwave: radius 800, height 200.
-  - Minion's freeze: damage 7, 300 ticks. Burn: 100 frames. Shadow's blast: 25 damage, radius 75.
+  - Minion's freeze: damage 7, 300 ticks. Burn: 100 frames. Shadow's blast: 25 damage (the retail value, `BALANCE_CHANGES.md:22`), radius 75.
   - Mass 100 doubles a player's special damage.
 - **AI** (`:144-163`).
   - Moods hunt / attack / flee, with chances blending from full-health to hurt values.
@@ -254,7 +254,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
   - TMS is a TIM pack, and color 0 is see-through (`assets/mods/skins/_TEMPLATE/GUIDE.txt:41-47`).
   - Parts are found by node number: special objects, Axel's wheels, Mr. Slam's arm, damage looks (`:75-77`).
   - Keep a model within about 15% of the stock size, because the hit box is unchanged (`:78-79`).
-  - Team colors repaint listed palette entries (`characters GUIDE:132-141`).
+  - Team colors repaint listed palette entries (`assets/mods/characters/_TEMPLATE/GUIDE.txt:132-141`).
 - **1997 PC version formats** (`src/assets/uibuild.c:2008-2068`).
   - `.TPC` holds images from offset 0x10, each a u32 size plus a TIM. PC CLUT colors are `0RRRRRGGGGGBBBBB`, where the PS1 uses `SBBBBBGGGGGRRRRR` (`:2036-2038`).
   - `GLACIER.DPC` holds PS1-style DMD nodes whose pointers are absolute for base 0x80019C40, relocated at install (`:2010`). Mesh records are 44 B, with the primitive pointer at +0x0C (`:2059-2068`).
@@ -276,14 +276,14 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
   - `LICENSE:28-30` says "No game files are included in this repository or its releases", yet the release embeds a decomp-built game executable image (with game text) and about 5.8 MB of recompiled game code (decomp and port functions). This is a legal question outside this analysis.
   - Flexure is limited to "this Twisted Metal 2 port and its derivatives" (`assets/fonts/Flexure-NOTICE.txt:11-13`).
   - The hand-drawn feed and heart art has no stated licence (`LICENSE:39` covers only the icons).
-- **Docs drift.** `docs/RELEASE.md` is stale. The arenas template `mod.ini` says "Not loaded yet", while its GUIDE says arenas load and play (`GUIDE.txt:4`).
+- **Docs drift.** `docs/RELEASE.md` is stale. The arenas template says "Not loaded yet" (`assets/mods/arenas/_TEMPLATE/mod.ini:1`), while its GUIDE says arenas load and play (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:4`).
 - **Analysis limits.** SDL and opus internals, the full DWARF types and `.text` beyond targeted disassembly were only skimmed.
 
 ## Relevance to the TM2 PC mod
 
 The binary runs PS1 code and cannot be patched into the PC game.
 
-- **N13 / F2 (knowledge, high).** The AI mood parameters, per-car ranges, three difficulty levels and per-level coded strength form a checklist to find in the PC exe. Use the stock values as search keys: hunt 20 for Outlaw 2 and 100 for Hammerhead and Mr. Slam; attack 80.
+- **N13 / F2 (knowledge, high).** The AI mood parameters, per-car ranges, three difficulty levels and per-level coded strength form a checklist to find in the PC exe. Use the stock values as search keys: hunt 20 for Outlaw 2 and 100 for Hammerhead and Mr. Slam; attack 80 for Outlaw 2.
 - **N16 (knowledge plus technique-port).** Stat names, stock extremes, the hit box set by the size fields, +20 armor for players, and the mass rule. OpenTM2 overrides stats after the game's per-type setup (`portCarApplyType`, `portBalanceCarStats`), which matches editing the PC exe's per-car stats switch.
 - **N17 / N18 / N15 (knowledge, high).** File roles, object numbers, memory budget, route limits, lane bytes, section tables and coded events. This is a ready checklist for the level study and the test levels.
 - **F9 / D9-F6 / D10 / D7-D8 (knowledge; MIT code reuse).**
@@ -295,7 +295,7 @@ The binary runs PS1 code and cannot be patched into the PC game.
 - **F1 (adopt-opentm2 reference).** Host handover and drop-in ship in this build; see the netcode slices.
 - **F4 (knowledge, low-medium).** OpenTM2 logs per-view packet-buffer peaks and has a far-LOD system. Packet-buffer overflow in the far view is a hypothesis to test on PC.
 - **N1 / D2 (technique-port).** A signed-distance glyph atlas gives letter edges and color on any screen. Build one from an OFL font; Flexure is off-limits.
-- **N5 (knowledge, low).** Radar color is per car (`radar_color`, characters GUIDE:127), and the radar record is 0x370 B for 12 blips.
+- **N5 (knowledge, low).** Radar color is per car (`radar_color`, `assets/mods/characters/_TEMPLATE/GUIDE.txt:127`), and the radar record is 0x370 B for 12 blips.
 - **D11 and D3 / F3 (knowledge, low).** OpenTM2 has a fine-sort switch (`TM2PC_NO_FINE_SORT`) and runs menus on fibers, so the game loop never blocks. That principle applies to the Alt-Tab freeze.
 - **N4, N6-N10, D1, D5, D6, F5.** Nothing material from this slice.
 - **Already built in the TM2 PC mod.** COLORS, TEXT SIZE, name tags and the online Esc menu have OpenTM2 counterparts, such as the HUD styles at `src/ui/options.c:1131`. They are comparison points only.
