@@ -106,56 +106,49 @@ views of RAM and the 1 KB scratchpad are direct; everything else goes to `rc_io_
 Optional build flags give a ring of the last 256 functions entered (`RC_TRACE_ENTRY`) and a write watch on an address
 range (`RC_MEM_WATCH`, `TM2PC_WATCH=addr,len`) (`psx_cpu.h:23-42`, `docs/RUNTIME.md:31-33`).
 
-**4. Time and interrupts.** Recompiled code runs at host speed and counts no cycles (`runtime.h:9-14`). Time moves
-only in `rt_vblank()` (`hle.c:194-240`): VBlank count +1, network poll, pads refreshed, then root counter 2 (the game
-clock) is advanced by 1.080 ticks per VBlank with an accumulator, each whole tick raising its interrupt, then the
-VBlank interrupt (`hle.c:202-210`, `runtime.h:20-21`). `hle_VSync` implements libetc's modes: -1 returns the VBlank
-count, 1 returns 0, 0 waits one VBlank, n waits until n VBlanks after the last call (`hle.c:242-264`). Pending
-interrupts are delivered only when nothing is critical and the game is in a "looking" state: hardware reads
-(`hw.c:357`), mask writes, `ExitCriticalSection` (`bios.c:167-170`), DMA completion (`hw.c:22-32`). Delivery mirrors
-the BIOS: fire root-counter events, acknowledge unless `ChangeClearRCnt` said not to, then enter libetc's
-`trapIntr` on the stack and `gp` saved by `HookEntryInt`, mapping the jmp_buf's resume address `801454F0` to
-`trapIntr` `80145564` (`core.c:12-14`, `:125-167`). `ReturnFromException` simply returns, because a C `longjmp`
-through recompiled frames fails on Win64 with `0xC00000FF` (`core.c:112-122`). `guest_call()` runs a guest function as
-an interrupt would: registers saved, stack lowered by 0x400 (`core.c:77-91`).
+**4. Time and interrupts.** Generated code counts no cycles (`runtime.h:9-14`). Time moves only in `rt_vblank()`
+(`hle.c:194-240`): VBlank +1, network poll, pads, then root counter 2 (the game clock) advances 1.080 ticks per
+VBlank through an accumulator, each whole tick raising its interrupt, then the VBlank interrupt (`hle.c:202-210`).
+`hle_VSync` implements libetc's modes (-1 count, 1 returns 0, 0 waits one VBlank, n waits until n after the last
+call; `hle.c:242-264`). Pending interrupts are delivered only at safe points: hardware reads (`hw.c:357`), mask
+writes, `ExitCriticalSection` (`bios.c:167-170`), DMA completion (`hw.c:22-32`). Delivery mirrors the BIOS: fire
+root-counter events, acknowledge unless `ChangeClearRCnt` disabled it, enter libetc's `trapIntr` with the stack and
+`gp` saved by `HookEntryInt` (resume `801454F0` mapped to `trapIntr` `80145564`; `core.c:12-14`, `:125-167`).
+`ReturnFromException` just returns: a C `longjmp` through recompiled frames fails on Win64 with `0xC00000FF`
+(`core.c:112-122`). `guest_call()` runs a guest function as an interrupt would (`core.c:77-91`).
 
 **5. BIOS.** Implemented: string and memory functions, `setjmp`, the BIOS `rand`/`srand`, `printf`/`puts` (format
 string only, quiet unless tracing), `GPU_cw`, events (16 slots, handles `0xF1000000|i`, INTR-mode handlers called
 directly), pad buffer setup, exception hooks, `ChangeClearRCnt`, the critical-section syscalls; anything else is
 logged (`bios.c:67-174`).
 
-**6. CD and pads.** libcd is replaced at the API level (`hle.c:317-513`): `CdSearchFile` resolves names on the disc
-image, `CdRead` copies 2048- or 2340-byte sectors at once and passes data sectors through a Vanilla Plus fix hook,
-`CdControl` handles Setloc, Play (CD audio), ReadN/ReadS, Stop, Pause, Mute/Demute, Setmode, GetlocP, GetTN, GetTD.
-CD-audio position reports go to the CdReadyCallback every 8 VBlanks (`hle.c:444-468`). Pads are written into the
-buffers the game registered with `InitPad`: status `0x00`, type `0x41` (digital, the only kind TM2 accepts), then
-the active-low buttons; `0xFF` when unplugged (`hle.c:169-180`). A pad-decoder wrap lets one VBlank pass when a
-screen busy-polls the pads without calling VSync (`hle.c:266-279`).
+**6. CD and pads.** libcd is replaced at the API level (`hle.c:317-513`): file search on the disc image, immediate
+2048/2340-byte sector reads (data passed through a fix hook), `CdControl` (Setloc, Play, ReadN/S, Stop, Pause,
+Mute, Setmode, GetlocP, GetTN, GetTD) and CD-audio position reports every 8 VBlanks (`hle.c:444-468`). Pad buffers
+registered by `InitPad` get status `0x00`, type `0x41` (digital, the only kind TM2 accepts) and active-low buttons,
+or `0xFF` when unplugged (`hle.c:169-180`). A pad-decoder wrap lets one VBlank pass when a screen busy-polls the
+pads (`hle.c:266-279`).
 
-**7. Hardware registers.** Only what the SDK touches: interrupt status/mask, DMA channels 2 (GPU), 4 (SPU) and 6
-(OT clear), DPCR/DICR, the three root counters (counter 2 reads its position inside the current period from the
-clock accumulator), GPU ports, and the SPU through PSY-Z with 24 extra voices mapped at `0x1F802C00` (`hw.c:12-72`,
-`:280-336`, `:338-401`). CD-ROM and MDEC ports are not modelled (`hw.c:1-4`). In battles, duplicate key-ons of the
-same sample at the same volume are muted, a sound-stacking fix (`hw.c:197-278`).
+**7. Hardware registers.** Only what the SDK touches: IRQ status/mask, DMA 2 (GPU), 4 (SPU), 6 (OT clear), the
+root counters, GPU ports, and the SPU via PSY-Z with 24 extra voices at `0x1F802C00` (`hw.c:12-72`, `:280-401`).
+CD-ROM and MDEC ports are not modelled (`hw.c:1-4`). In battles, duplicate key-ons of one sample at one volume are
+muted (`hw.c:197-278`).
 
-**8. Address layer.** In a build at another layout, `ga(retail)` binary-searches the generated address map (with a
-1,024-entry cache, because the search was 5% of a 4-player match) and `gr()` maps back (`addrmap.c:13-58`).
-`check_addresses.py` fails the build check when the port's C uses a raw address in `800CDC54..801FAD48` without
-`GA()` and without a `retail-address` marker comment (`check_addresses.py:1-12`, `:17`, `:68-90`). `rebase.py`
-places 29 arrays at `0x80DE0000..` (below the port's own area at `0x80DF0000`), using the decomp's relocation list of
-every `%lo`/`$gp` address use (`rebase.py:1-33`, `:65-81`); the runtime copies each array's retail contents at boot
-(`main.c:875-877`, outside this slice).
+**8. Address layer.** In a build at another layout, `ga(retail)` binary-searches the generated address map behind a
+1,024-entry cache (the search was 5% of a 4-player match) and `gr()` maps back (`addrmap.c:13-58`).
+`check_addresses.py` fails when the port's C uses a raw address in `800CDC54..801FAD48` without `GA()` or a
+`retail-address` marker (`check_addresses.py:1-12`, `:68-90`). `rebase.py` places 29 arrays at `0x80DE0000..` using
+the decomp's list of every `%lo`/`$gp` address use (`rebase.py:1-33`, `:65-81`); their retail contents are copied
+there at boot (`main.c:875-877`).
 
-**9. Verification.** (a) Fixtures: an emulator harness (not in the repository) records the full state on entry to
-a function and on its return; `test_fixtures.py` runs the recompiled function from the entry state and compares all
-2 MB of RAM, the scratchpad, `v0` and the callee-saved registers strictly, other registers loosely
-(`test_fixtures.py:10-14`, `:35`, `:76-110`; format `fixture_io.py:1-8`). (b) The A/B check (`abcheck.c:1-16`): with
-`TM2PC_AB` set, each call of a chosen function snapshots RAM, scratchpad and CPU, runs the decomp-source version
-with hardware writes held back, restores, runs the retail version for real, and compares RAM, scratchpad, the
-registers a caller reads and the ordered hardware writes; `TM2PC_AB_BREAK=N` deliberately corrupts every Nth result
-so the check proves it can fail (`abcheck.c:85-87`). (c) Whole-game: per-frame FNV-1a hash of the car records and
-car-pair tables (optionally all RAM minus known run-to-run noise) at each frame boundary (`main.c:289-343`,
-outside this slice; `docs/HYBRID.md:41-48`).
+**9. Verification.** (a) Fixtures: an emulator harness (not in the repository) records full state on entry to a
+function and on return; `test_fixtures.py` replays the entry state and compares all 2 MB RAM, scratchpad, `v0` and
+callee-saved registers strictly (`test_fixtures.py:10-14`, `:76-110`; format `fixture_io.py:1-8`). (b) A/B check
+(`abcheck.c:1-16`): with `TM2PC_AB`, each call snapshots RAM, scratchpad and CPU, runs the decomp-source version with
+hardware writes held back, restores, runs retail for real, and compares RAM, scratchpad, caller-visible registers
+and ordered hardware writes; `TM2PC_AB_BREAK=N` corrupts every Nth result so the check proves it can fail
+(`abcheck.c:85-87`). (c) Whole game: per-frame FNV-1a hash of the car records and car-pair tables, optionally all RAM
+minus known run-to-run noise (`main.c:289-343`; `docs/HYBRID.md:41-48`).
 
 ## Features and behaviour
 
@@ -201,11 +194,9 @@ libspu 61 (21,104), libgte 36 (7,652), libetc 24 (3,188), libapi 22 (508), libpr
 libgs 3, sdk 2, startup 1; 81 assignments inferred. Only 462 of the 1,775 IDA names are real names (1,291 `sub_`,
 22 `nullsub_`). The decomp itself counts 1,948 functions (`docs/HYBRID.md:54`).
 
-**Callbacks.** 26 registrations found statically: VSync `cbvsync` `8015ECD8`; libsnd `_SsTrapIntrVSync` `8015706C`
-and `_SsSeqCalledTbyT_1per2` `801570AC`; libetc `trapIntrVSync` `80145A6C`, `trapIntrDMA` `80145B90`; libgpu queue
-`_exeque` `8014340C`; libcd `callback` `8013CD30`, streaming `data_ready_callback` `8013DAA8`; game clock
-`SysClkIntHandler` `801553A8` via `OpenEvent` in `InitTimer` `8015510C` (`recomp_inventory.json` "callbacks";
-`RECOMP_INVENTORY.md:81-91`).
+**Callbacks** (26 found statically): `cbvsync` `8015ECD8`, libsnd `_SsTrapIntrVSync` `8015706C` and
+`_SsSeqCalledTbyT_1per2` `801570AC`, libetc `trapIntrVSync`/`trapIntrDMA`, libgpu `_exeque` `8014340C`, libcd
+`callback` `8013CD30`, game clock `SysClkIntHandler` `801553A8` via `InitTimer` `8015510C` (`RECOMP_INVENTORY.md:81-91`).
 
 **Time and randomness.** The game clock is root counter 2 (target `0xFFFF` at sysclk/8, about 64.6 interrupts per
 second, 1.080 per VBlank); `GetCurTics` `801551E8` counts it (`RECOMP_INVENTORY.md:93-98`). Gameplay runs at
@@ -315,17 +306,15 @@ names resolved to a definition). Prefix counts: vp 85, ui 24, hle 13, interp 13,
   ChoiceSet (56); `8012BAFC` SessionLoad (664); `8012BD94` sessionBindCars(settings) (200); `801334E8`
   screenWorldGlobe (1824); `8012AFE8` TournamentOpponentCount (92); `80136D98` profile_WinnerMovies (372).
 
-**`src/rebase.json`.** Generated by `rebase.py`; 29 arrays, each doubled (or 9 to 16 rows) and moved to
-`0x80DE0000..0x80DE5F50`. Largest: `humanCars` `80187B10` `0x1028` to `80DE0000` `0x2050`; `hudPlayerRecords`
-`801828F0` `0xED8` (2 x `0x76C`) to `80DE21D0`; `hudRadars` `801837C8` `0x6E0` to `80DE3F80`; `hudTargetNameSprites`
-`80182420` `0x4B0` to `80DE4D70`; `viewModeTable` `8017EC44` `0x360` to `80DE56D0` (16 x `0x60`); the rest are
-2-entry word arrays (car objects/slots/types, pad configs, smoothed speeds, view objects/envs/modes, blink counters,
-radar arrow prims and sprites) and `viewEyePositions` `801A51A8`, `viewMatrices` `801A51C0`
-(`src/runtime/rebase_table.h:16-76`). 569 instruction deltas: `humanCars` 195, `hudPlayerRecords` 172, `hudRadars`
-43, `viewCameraObjects` 28, `viewModeTable` 27, others fewer; they fall in 78 functions (top: `uadashInitRearViewMirror`
-`800FB8AC` 53, `hudDisplayRadar` 38, `800F8370` 28) plus 29 in dead gap code. Three immediates set the player limit
-from 2 to 4: `uaInit` `8011975C`, `carTablesClear` `801198AC` (`3 x 0x814`), `viewCreate` `801558A4`
-(`rebase.py:28-33`). These addresses list every array whose size depends on the number of human players.
+**`src/rebase.json`.** 29 arrays doubled (`viewModeTable` 9 to 16 rows) and moved to `0x80DE0000..0x80DE5F50`:
+`humanCars` `80187B10` (`0x1028`) to `80DE0000`; `hudPlayerRecords` `801828F0` (2 x `0x76C`) to `80DE21D0`;
+`hudRadars` `801837C8` (`0x6E0`) to `80DE3F80`; `hudTargetNameSprites` `80182420` (`0x4B0`); `viewModeTable`
+`8017EC44`; `viewEyePositions` `801A51A8`; `viewMatrices` `801A51C0`; the rest are 2-entry word arrays (car
+objects/slots/types, pad configs, speeds, view objects/envs/modes, blink counters, radar arrows)
+(`rebase_table.h:16-76`). 569 instruction deltas (`humanCars` 195, `hudPlayerRecords` 172, `hudRadars` 43) in 78
+functions, led by `uadashInitRearViewMirror` `800FB8AC` (53) and `hudDisplayRadar` (38), plus 29 in dead gap code.
+Three immediates raise the 2-player limit to 4: `uaInit` `8011975C`, `carTablesClear` `801198AC`, `viewCreate`
+`801558A4` (`rebase.py:28-33`). Together this is the list of every array sized by the human-player count.
 
 ## Quality, maturity and risks
 
