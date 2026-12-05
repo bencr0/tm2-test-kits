@@ -134,7 +134,7 @@ OpenTM2 lists these as must-fix items before online play (`docs/ONLINE_PLAN.md:8
 | Rendering / draw distance | 30 far LOD, 31 far distance + caps, 46, 47 (400 render slots, 390 KB per-view buffers), 61/65 C emitter, 72/75 hidden areas, 92/93, 98, 99, 102, 105, 106, 110, 116, 122 | in build (`wc.py:180-187`; `port_config.c:42-53`) |
 | Cars / roster / slots | 9, 19, 32 (car groups, 16 cars, swap, texture banks), 33 (per-car specials/sound/Dark Tooth, drop-in), 35, 36, 42 (car numbers, mod cars 0x20+m), 70/71/73 (car and special profiles), 87, 108, 109, 118, 130 | in build (`wc.py:169-196`) |
 | AI | 17 (AI-on-AI /4: known), 22/101 (Roof Tops routes), 85 (start on route link), 91 (unjam), 114 (mod arena warp exits), 121 (Dark Tooth swoop), 123 (team locks, all target records), 125, 131 (AI burn in lava) | in build except 17 (an explanation) |
-| Rules / balance | 10, 14, 38 (hazards off), 40-42, 45, 63/96/100 (camera kept inside walls: retired, `src/vplus/vplus.c:167-169`), 67, 77, 95, 103, 107, 117, 120 (`RETAIL_BUGS.md` 45), 124, 126, 127, 132, 133 | in build |
+| Rules / balance | 10, 14, 38 (hazards off), 40-42, 45, 63/96/100 (camera kept inside walls: retired, `src/vplus/vplus.c:167-170`), 67, 77, 95, 103, 107, 117, 120 (`RETAIL_BUGS.md` 45), 124, 126, 127, 132, 133 | in build |
 | Online / rollback | 44 (where the game breaks determinism), 48 (fixed ticks), 50, 51, 54, 55, 57, 58, 60, 86 | in build (`port_config.c:54-87`) |
 | Menus / HUD / input / audio | 5, 7, 8, 34 (48 SPU voices), 66/121 (analog), 79, 81 | made |
 

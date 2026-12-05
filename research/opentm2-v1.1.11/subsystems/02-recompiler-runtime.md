@@ -318,28 +318,25 @@ Three immediates raise the 2-player limit to 4: `uaInit` `8011975C`, `carTablesC
 
 ## Quality, maturity and risks
 
-- **Mature core.** All 1,776 functions translate with no gaps and compile in about 8 s (`RECOMP_PROTOTYPE.md:19-21`).
-  Fixtures: 655 captured, 633 pass, 0 fail, 18 time out waiting for hardware, 4 interrupted; GTE set 310 of 310 clean
-  fixtures pass over 113 functions (`RECOMP_PROTOTYPE.md:32-51`). The decomp's own build matched retail frame for
-  frame for 1,040 frames, and the A/B check on `worldGroundHeightAt` `800EF340` found no difference in 1,000 calls
-  and caught both injected faults (`docs/HYBRID.md:54-61`).
-- **Not runnable from this archive.** Inputs (`ida_funcs.tsv`, `ida_names.tsv`, `retail_relocs.tsv`, the retail
-  EXE) come from the empty TM2-Decomp submodule; `capture_fixtures.py`, `trace_runtime.py` and the emulator harness
-  are not in the repository (`RECOMP_PROTOTYPE.md:15-16`, `:66-67`). There is no CI (only issue templates in `.github`).
-- **Possible bit-rot (unverified, not built):** `test_fixtures.py` links `runtime_stub.c` with `gte.c`, but `gte.c`
-  now calls `rt_vblanks_now()` (`src/runtime/gte.c:592`), which the stub does not define.
-- **Doc drift:** 2/3-VBlank frames in `RECOMP_INVENTORY.md:100-102` vs always 3 in `RUNTIME.md:78`; "8 MB" RAM in
-  `HYBRID.md:43` and `main.c:318` vs 16 MB in `psx_cpu.h:66`; `recompile.py:7-8` places `psx_cpu.h` under
-  `tools/recomp/runtime` (it is in `src/runtime`); `jalr` split 82/81 game/SDK in `RECOMP_INVENTORY.md:40` vs 76/87
-  by the JSON's library tags.
-- **Deliberate simplifications:** no cycle timing, no load delay slots, no overflow exceptions, no 2 MB RAM
-  mirroring, CD-ROM and MDEC ports not modelled. Fine for TM2 (proven by tests); risky only for hand-written assembly.
-- **IDA names are unreliable** (wrong examples above); the readable names in the symbol map are OpenTM2's own or
-  quoted from the decomp in comments. Several hooks' semantics live only in comments of very large files outside this
-  slice (`fixes.c`, `options.c`).
-- **Rebasing applies to the retail build only**; the play build uses the decomp variant's own layout, whose
-  `viewModeTable` keeps 9 rows (`rebase_table.h:12-14`, `HYBRID.md:69-77`). The play build embeds its own PS-X EXE
-  image (`recompile.py:440-448`).
+- **Mature core.** All 1,776 functions translate and compile in about 8 s (`RECOMP_PROTOTYPE.md:19-21`). Fixtures:
+  655 captured, 633 pass, 0 fail, 18 time out on hardware waits, 4 interrupted; GTE: 310 of 310 clean fixtures pass
+  over 113 functions (`RECOMP_PROTOTYPE.md:32-51`). The decomp's build matched retail for 1,040 frames, and the A/B
+  check on `worldGroundHeightAt` `800EF340` found no difference in 1,000 calls and caught both injected faults
+  (`docs/HYBRID.md:54-61`).
+- **Not runnable from this archive:** inputs (IDA lists, `retail_relocs.tsv`, the retail EXE) live in the empty
+  TM2-Decomp submodule; `capture_fixtures.py`, `trace_runtime.py` and the emulator harness are absent
+  (`RECOMP_PROTOTYPE.md:15-16`, `:66-67`). No CI (`.github` holds issue templates only).
+- **Possible bit-rot (unverified, not built):** `test_fixtures.py` links `runtime_stub.c` with `gte.c`, which now
+  calls `rt_vblanks_now()` (`src/runtime/gte.c:592`), not defined in the stub.
+- **Doc drift:** 2/3-VBlank frames (`RECOMP_INVENTORY.md:100-102`) vs always 3 (`RUNTIME.md:78`); "8 MB" RAM
+  (`HYBRID.md:43`, `main.c:318`) vs 16 MB (`psx_cpu.h:66`); `recompile.py:7-8` misplaces `psx_cpu.h`; `jalr` split
+  82/81 (`RECOMP_INVENTORY.md:40`) vs 76/87 by the JSON's library tags.
+- **Deliberate simplifications:** no cycle timing, load delay slots, overflow exceptions or RAM mirroring; CD-ROM and
+  MDEC ports not modelled. Proven fine for TM2; a risk only for hand-written assembly.
+- **IDA names are unreliable** (examples above); readable names in the symbol map are OpenTM2's or quoted from the
+  decomp, and many hooks are explained only in very large files outside this slice (`fixes.c`, `options.c`).
+- **Rebasing serves the retail build only**; the play build uses the decomp variant's layout (its `viewModeTable`
+  keeps 9 rows, `HYBRID.md:69-77`) and embeds its own PS-X EXE image (`recompile.py:440-448`).
 
 ## Relevance to the TM2 PC mod
 
@@ -348,23 +345,22 @@ this slice reads or patches the 1997 x86 exe, so the value is knowledge and tech
 
 - **N13 / F2 (difficulty, AI 1-10)**: knowledge. The PS1 difficulty is one byte, `sessionSettings+36` (0-2). The AI
   entry points above (`aiUpdateMood`, `aiWeaponFireDecide`, `aiCarDrive`, `aiFollowRouteTarget`,
-  `startNodePickRandom`, `humanCarNearest`) are named anchors for finding the PC counterparts and their per-difficulty
-  tables. Technique: list every reader of the difficulty byte (the inventory's constant tracking is the static
-  version; a hardware read breakpoint is the dynamic one).
-- **N4 (AI freeze)**: knowledge. `aiCarShouldUpdate(i)` `8011B7D8` is a per-car "update this car?" predicate (OpenTM2
-  returns false for AI records with `+0x501 == 4` in AI-vs-AI mode, `fixes.c:4804-4809`), and `aiWeaponFireDecide` is
-  the firing decision: the cleanest freeze and no-fire points if the PC exe has the same structure.
-- **N14 (bot driver, metrics)**: technique-port, high confidence. Reuse the pad-script idea (button timeline keyed to
-  VBlanks) and the stuck-car rule: less than 120 units moved in 45 VBlanks while driving, then reverse with the gun on
-  for 90 VBlanks and drive forward turning for 40, switching sides after 4 tries at one spot (`hle.c:26-90`). Hook the
-  frame boundary (`SetFrameStart`) rather than wall-clock time. Human `+0x6FC` position and `+0x9C` wreck flag,
-  `aiCarsRemaining` and the tick counter are the metric reads to look for in the PC exe.
-- **N12 / F1 / F3 / F4 (online)**: technique-port. Inventory every time and random source (as `RECOMP_INVENTORY.md:105-119`
-  does) before debugging desyncs; fingerprint the exe plus patch set (as the layout id does) so the two-PC test
-  refuses mismatched builds; exchange per-frame state hashes to locate the first divergent frame.
-- **Regression testing for every feature** (TEXT, COLORS, GLOW FX, frame-rate code): technique-port. A per-frame FNV-1a
-  hash of the car records read by the PowerShell test proves a visual patch did not change the simulation; known
-  noisy regions are excluded, as `main.c:318-330` does.
+  `startNodePickRandom`, `humanCarNearest`) are anchors for finding the PC counterparts and their tables. Technique:
+  list every reader of the difficulty byte (statically by constant tracking, dynamically by read breakpoint).
+- **N4 (AI freeze)**: knowledge. `aiCarShouldUpdate(i)` `8011B7D8` is a per-car "update this car?" predicate
+  (OpenTM2 returns false when AI record `+0x501 == 4` in AI-vs-AI mode, `fixes.c:4804-4809`); `aiWeaponFireDecide` is
+  the firing decision. These are the cleanest freeze and no-fire points if the PC exe has the same structure.
+- **N14 (bot driver, metrics)**: technique-port. Reuse the pad-script idea (button timeline keyed to VBlanks) and the
+  stuck-car rule: under 120 units moved in 45 VBlanks while driving, reverse with the gun on for 90 VBlanks, drive
+  forward turning for 40, switch sides after 4 tries at one spot (`hle.c:26-90`). Key to the frame boundary
+  (`SetFrameStart`), not wall-clock time. Metric reads: human `+0x6FC` position, `+0x9C` wreck flag,
+  `aiCarsRemaining`, the tick counter.
+- **N12 / F1 / F3 / F4 (online)**: technique-port. Inventory every time and random source
+  (`RECOMP_INVENTORY.md:105-119`) before chasing desyncs; fingerprint exe plus patch set (as the layout id does) so the
+  two-PC test refuses mismatched builds; exchange per-frame state hashes to find the first divergent frame.
+- **Regression testing** (TEXT, COLORS, GLOW FX, frame-rate code): technique-port. A per-frame FNV-1a hash of the car
+  records, read by the PowerShell test, proves a visual patch left the simulation unchanged (exclude noisy regions,
+  as `main.c:318-330` does).
 - **N5 (radar)**: knowledge. `hudRadarPlotCar`, `hudDisplayRadar`, `hudRadarInit`, the `0x370` radar record with 12
   blips.
 - **N7-N10 (fire)**: knowledge. `WeaponFlameUpdate` `8010A7A0`, ground fires `8010C160`, the burning-wreck rule
