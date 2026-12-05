@@ -6,7 +6,7 @@ All addresses below are PS1 retail (`SCUS_943.06`) addresses unless stated. None
 
 ## Summary
 
-The hybrid is OpenTM2's play build since 2026-10-11 (`docs/HYBRID.md:206-210`). Instead of recompiling the retail PS1 executable, it recompiles an executable that the TM2-Decomp project builds from its own C source. That source is essentially a full matching decompilation: 1947 of 1948 functions compile to retail's bytes (`docs/HYBRID.md:54-55`). OpenTM2 adds a small overlay. It has three new C units (247 lines), a 64-byte settings block and a 486-line patch to about 19 decomp files. Every change sits under `#ifdef TM2_PORT_HOOKS` (`decomp/README.md:9-10`). Most of OpenTM2's larger game changes (16 cars, Dark Tooth anywhere, balance, rollback, far distance) live upstream in the decomp as about 30 `TM2_PORT_*` defines, each made through a numbered "decomp request" (`tools/decomp/wc.py:167-196`). The verification is unusually strong. Builds are compared frame by frame with RAM state hashes and byte-exact screenshots, single functions are A/B-checked in a sandbox, and every check has a negative control (`docs/HYBRID.md:35-49`, `src/runtime/abcheck.c:1-16`). For the TM2 PC mod, the overlay itself is not reusable code (different executable, different CPU). Its value is knowledge: the PS1 names, addresses and record layouts of the AI update gate, AI aiming, radar plotting, camera and split-view code. It also shows that the PS1 game's simulation depends on what each machine draws, which is a concrete lead for F4/N12. The biggest research gain would come from fetching TM2-Decomp itself. It is an empty submodule in this archive, and GitHub access to it was not enabled for this session.
+The hybrid is OpenTM2's play build since 2026-10-11 (`docs/HYBRID.md:206-210`). Instead of recompiling the retail PS1 executable, it recompiles an executable that the TM2-Decomp project builds from its own C source. That source is essentially a full matching decompilation: 1947 of 1948 functions compile to retail's bytes (`docs/HYBRID.md:54-55`). OpenTM2 adds a small overlay. It has three new C units (247 lines), a 64-byte settings block and a 486-line patch to 20 decomp files (18 C units, one config table, one build tool). Every change sits under `#ifdef TM2_PORT_HOOKS` (`decomp/README.md:9-10`). Most of OpenTM2's larger game changes (16 cars, Dark Tooth anywhere, balance, rollback, far distance) live upstream in the decomp as 32 further `TM2_PORT_*` defines, each made through a numbered "decomp request" (`tools/decomp/wc.py:167-196`). The verification is unusually strong. Builds are compared frame by frame with RAM state hashes and byte-exact screenshots, single functions are A/B-checked in a sandbox, and every check has a negative control (`docs/HYBRID.md:35-49`, `src/runtime/abcheck.c:1-16`). For the TM2 PC mod, the overlay itself is not reusable code (different executable, different CPU). Its value is knowledge: the PS1 names, addresses and record layouts of the AI update gate, AI aiming, radar plotting, camera and split-view code. It also shows that the PS1 game's simulation depends on what each machine draws, which is a concrete lead for F4/N12. The biggest research gain would come from fetching TM2-Decomp itself. It is an empty submodule in this archive, and GitHub access to it was not enabled for this session.
 
 ## Files
 
@@ -21,7 +21,7 @@ The hybrid is OpenTM2's play build since 2026-10-11 (`docs/HYBRID.md:206-210`). 
 | `docs/HYBRID.md` | 233 | Design decision, build matrix, checks, pilot results, solved bugs, roadmap |
 | `tools/decomp/wc.py` | 262 | `sync` / `build` / `diff` of the decomp working copy; the list of decomp port defines |
 | `tools/decomp/publish.py` | 36 | Publishes `TM2_SOURCE_PORT.EXE` + `.json` + maps for OpenTM2's CMake |
-| `tools/test/compare_builds.py` | 554 | ~90 scripted scenarios run on two builds; state log + screenshot compare; baselines; parallel jobs |
+| `tools/test/compare_builds.py` | 554 | 114 scripted scenarios (98 named + 16 generated) run on two builds; state log + screenshot compare; baselines; parallel jobs |
 | `tools/test/changed_sites.py` | 37 | Flags return-address matches that fall inside functions the overlay changed |
 
 ## How it works
@@ -46,7 +46,7 @@ The hybrid is OpenTM2's play build since 2026-10-11 (`docs/HYBRID.md:206-210`). 
 - `fxSpritesDraw` (80110BE4): 1/16-pixel corners pushed to `PORT_PRECISE_RING` (lines 394-434).
 - `viewModeTable`: rows 9-12, the quarter views (lines 131-157).
 
-About ten hunks only add `#include "semantic/port_hooks.h"` (bitmap_init, car_damage, car_object_contact, car_restart, projectile_hit, screen_pause_menu, weapon_tick_init, world_update, ...). The code that uses `PORT_BOSS_ANYWHERE` and `portRadarPlot` there must already be upstream. `docs/CUSTOM_BATTLE.md:384-393` confirms this for Dark Tooth, and `src/vplus/four.c:837` says `portRadarPlot` is called from `worldUpdate`. The call site is not in this archive. Inference, not verified.
+Eight files' hunks only add `#include "semantic/port_hooks.h"` (bitmap_init, car_damage, car_object_contact, car_restart, projectile_hit, screen_pause_menu, weapon_tick_init, world_update). The code that uses `PORT_BOSS_ANYWHERE` and `portRadarPlot` there must already be upstream. `docs/CUSTOM_BATTLE.md:384-393` confirms this for Dark Tooth, and `src/vplus/four.c:837` says `portRadarPlot` is called from `worldUpdate`. The call site is not in this archive. Inference, not verified.
 
 **Verification.** Three layers are used:
 - **Per-frame state log.** `TM2PC_STATE_LOG` writes an FNV-1a hash per frame boundary over 0x80187B10..0x8018D674 (car records), with camera bytes masked and pointers mapped back to retail, plus the five 15x15 car-pair tables. `_FULL` hashes all 8 MB except known-noisy ranges, `_BLOCKS` adds per-64 KB hashes and `_DUMP` saves RAM (`src/main.c:289-343`; `docs/HYBRID.md:37-43`).
@@ -72,7 +72,7 @@ About ten hunks only add `#include "semantic/port_hooks.h"` (bitmap_init, car_da
 | Dark Tooth anywhere | Stage 2 on first death on any arena | patch 244-263 | shipped; superseded by `portCarOptions` bit 6 (`src/vplus/four.c:189-190`) |
 | Subpixel effect sprites | Smooth sprite corners (no wobble) | patch 394-434; `port_hooks.h:51-68` | shipped (off online: `port_config.c:115-123`) |
 | A/B function check | Sandbox compare per call | `src/runtime/abcheck.c` | shipped (tests) |
-| Scenario comparator + baselines | ~90 scenarios, 2 builds or baselines | `tools/test/compare_builds.py` | shipped (tests) |
+| Scenario comparator + baselines | 114 scenarios, 2 builds or baselines | `tools/test/compare_builds.py` | shipped (tests) |
 | Moved-call detector | Return-address matches in changed functions | `tools/test/changed_sites.py` | shipped (tests) |
 | Console comparison | Emulator harness pairing retail with candidate | `docs/HYBRID.md:49` | plan-only |
 
@@ -85,8 +85,8 @@ About ten hunks only add `#include "semantic/port_hooks.h"` (bitmap_init, car_da
 - **Player homing cone** (`weaponFindTarget*`). Ahead: local y >= 12, y >= |x|, y < 8001, and for AI targets also z < 401. Behind: the mirror image. The nearest qualifying target wins, AI cars before players (`fixes.c:4694-4697`).
 - **Moods and the pack director.** The mood byte is at AI +0x001: 0 = route ahead of the target, 1 = hunt (the only mood that drives straight at it), 2 = away (farthest route node, mines), 3 = random node. A "pack director" keeps about three cars hunting (`fixes.c:3468-3473`, citing decomp `AI_VS_AI.md` 7).
 - **Damage rules.** AI-on-AI damage is divided by 4 in `carApplyDamage`. This is why "computer cars fight each other slowly", decomp request 17 (`src/profile/feat_hooks.c:282`; `docs/CUSTOM_BATTLE.md:331`). An AI car is only hurt while in range of its own target (flag at AI +0x034: `fixes.c:3256-3257`, `3613`).
-- **AI record fields** (0x854 bytes, base 80188B5C, object pointers at 80188B38): dead flag +0x6C (`fixes.c:1973`), hp +0x5A0 and max hp +0x536 s16 (`fixes.c:3478-3479`), pos +0x73C/+0x740 (`fixes.c:4679-4680`), yaw +0x750 (`fixes.c:3551`), type +0x30 (`src/vplus/four.c:847`), stats block +0x4FC, state block +0x6C, weapons block +0x808 (patch 73-74), and fire chance at weapons +0x0A (`fixes.c:2885`).
-- **Dark Tooth.** Car type 0xF0, level 8. When the last enemy is down: if `wreck_timer <= 0` the game calls `carStatsDarkToothStage2`, `carBuildCollisionBox` and clears `dead`. Otherwise, while `wreck_timer >= 121`, it calls `carSpinOut(car, 0, 12, 0)`. `aiBossDefeatedFlag` stops it repeating (patch 248-266). Stage 2 is "the head on the car, 110 HP" (`docs/CUSTOM_BATTLE.md:379-382`).
+- **AI record fields** (0x854 bytes, base 80188B5C, object pointers at 80188B38): dead flag +0x6C (`fixes.c:1973`), hp +0x5A0 and max hp +0x536 s16 (`fixes.c:3478-3479`), pos +0x73C/+0x740 (`fixes.c:4679-4680`), yaw +0x750 (`fixes.c:3551`), type +0x30 (`src/vplus/four.c:850`), stats block +0x4FC, state block +0x6C, weapons block +0x808 (patch 73-74), and fire chance at weapons +0x0A (`fixes.c:2885`).
+- **Dark Tooth.** Car type 0xF0, level 8. When the last enemy is down: if `wreck_timer <= 0` the game calls `carStatsDarkToothStage2`, `carBuildCollisionBox` and clears `dead`. Otherwise, while `wreck_timer >= 121`, it calls `carSpinOut(car, 0, 12, 0)`. `aiBossDefeatedFlag` stops it repeating (patch 248-266). Stage 2 is "the head on the car, 110 HP" (`docs/CUSTOM_BATTLE.md:380-382`).
 
 ### Radar (N5)
 - **Plot function.** `hudRadarPlotCar(type, delta[3], yaw, radar)` is at 800FC928 and draws a 2x2 blip from two LINE_F2 primitives, coloured by car type (`port_radar.c:16`; `fixes.c:6494`; `four.c:833`).
@@ -98,7 +98,7 @@ About ten hunks only add `#include "semantic/port_hooks.h"` (bitmap_init, car_da
 ### Views and camera (F4)
 - **Camera functions.** `viewCarCameraUpdate(car, i)` at 80102BE8 switches on the car's `view` and calls `viewSetPosition(cam_pos, player)` (patch 39-60). The chase camera is `viewChaseCamera` at 80102CC4 (patch 68). View 7 is the spectator chase of `aiGetWatchedCar()` (`fixes.c:3553`, `3752`).
 - **Split mode.** `viewSplitScreenMode` is at 801809E4: 0 = one view, 1 = side by side (`hudDrawSplitVertical`), 2 = top/bottom (`hudDrawSplitHorizontal`). It also selects the chase offsets (patch 46-53, 216-229; `four.c:369`).
-- **View-mode table.** `viewModeTable` is at 8017EC44: 9 rows of 0x60 bytes. Each row holds H at +0x08/+0x0C, size at +0x10/+0x14, view w/h at +0x18/+0x1C, x/y at +0x20/+0x24, axis scales {4096, 3690, 3690} at +0x28, and cull planes at +0x30 (side, near) and +0x48 (top, bottom, far) (`docs/RENDER_PLAN.md:27-30`; `four.c:384-396`; patch rows 132-156). Row 1 has H 228 and side planes at (∓3355, 2349), which is ±35°.
+- **View-mode table.** `viewModeTable` is at 8017EC44: 9 rows of 0x60 bytes. Each row holds H at +0x08/+0x0C, 320x240 at +0x10/+0x14 (likely the screen size; unverified), view w/h at +0x18/+0x1C, x/y at +0x20/+0x24, axis scales {4096, 3690, 3690} at +0x28, and cull planes at +0x30 (right, left, near) and +0x48 (top, bottom, far) (`docs/RENDER_PLAN.md:27-30`; `four.c:384-396`; patch rows 132-156). Row 1 has H 228 and side planes at (∓3355, 2349), which is ±35°.
 - **Frame records** (`TM2BufferInitRecord`, 0x80 bytes): OT at +0x0 (4096 entries, `DrawOTag(ot+4095)`), packet start +0x4, cursor +0x8, end +0xC, DRAWENV +0x10, DISPENV +0x6C. `renderView0Frames[6]` at 8018118C holds view 1 A/B, view 2 A/B and mirror A/B. Retail packet buffers are 0x17CF0 bytes (`port_views.c:26-58,80-123`; `four.c:369-379`).
 - **Sky.** The sky dome is a per-view follow object: `csAlloc`, `f0 = 0xFFF`, `csSetModel(obj->f11C)` (patch 322-334).
 
@@ -109,13 +109,13 @@ The PS1 game changes its own state from inside drawing code:
 - Mine and flame ticks and lightning damage run per drawn view inside `streaksDraw` (`docs/HARDENING.md:49`; patch 274-282).
 - Radar blips draw `rand()` (`docs/HYBRID.md:163-168`).
 
-OpenTM2 needed fixes for all four before lockstep and rollback worked (`docs/ONLINE_PLAN.md:84-87`).
+OpenTM2 lists these as must-fix items before online play (`docs/ONLINE_PLAN.md:84-87`; `docs/HARDENING.md:47-49`) and moved the animators to a random stream of their own (`docs/HYBRID.md:222-223`).
 
 ### Car and match memory map (N14)
-- **Human cars.** `humanCars` at 80187B10, 2 records x 0x814. Fields: dead +0x9C, hp +0x1F0, pos +0x6FC, yaw +0x710, type +0x90. Camera/view bytes at +0x006..7, +0x00C..+0x08F and +0x10C..+0x113 are per-machine, not game state (`rebase_arrays.tsv:9`; `src/vplus/cars.h:23-37`; `four.c:830-847`; `fixes.c:4678`).
+- **Human cars.** `humanCars` at 80187B10, 2 records x 0x814. Fields: dead +0x9C, hp +0x1F0, pos +0x6FC, yaw +0x710, type +0x90. Camera/view bytes at +0x006..7, +0x00C..+0x08F and +0x10C..+0x113 are per-machine, not game state (`rebase_arrays.tsv:9`; `src/vplus/cars.h:23-38`; `four.c:830,845`; `fixes.c:4678`).
 - **Human stats blocks.** Stats +0x14C, state +0x9C, weapons +0x7C8. hp sits at stats +0xA4 in both human and AI records (patch 73-74; derived from +0x1F0 and +0x5A0).
-- **Counts and objects.** `humanCarTotal` 80181014, `aiCarTotal` 8018101C, `humanCarObject()` at 8011CB50, `carSlotObjects` 80187AD4 (`fixes.c:4675,4684`; `cars.h:14`).
-- **Car-pair tables.** 8018D674, 8018E100, 8018E484, 8018EF10 and 8018F0D4, each 15x15 entries of 12/4/12/2/4 bytes (`src/main.c:308-316`).
+- **Counts and objects.** `humanCarTotal` 80181014, `aiCarTotal` 8018101C, `humanCarObject()` at 8011CB50, `carSlotObjects` 80187AD4 (`fixes.c:1973,4675,4684`; `cars.h:14`).
+- **Car-pair tables.** 8018D674, 8018E100, 8018E484, 8018EF10 and 8018F0D4, each 15x15 entries of 12/4/12/2/4 bytes (`src/main.c:306-316`).
 - **Step timing.** Ticks measured per step: u16 at 8017EBF8. Steps are normally 3 ticks (20 steps/s); retail co-op ran 15 steps/s (`src/main.c:285-287`; `port_config.c:54-56`). The BIOS `rand()` seed is at 80009010 (`recompile.py:469-470`).
 - **Per-player arrays.** `hudPlayerRecords` 801828F0 (0x76C each), `viewCameraObjects` 80181110, `viewModes` 80181120, `viewMatrices` 801A51C0, ... (`rebase_arrays.tsv:9-37`).
 
@@ -123,7 +123,7 @@ OpenTM2 needed fixes for all four before lockstep and rollback worked (`docs/ONL
 - **Effect sprites.** `fxSpritesDraw` reads 8-byte frames (u, v, w, h, tpage, clut). It projects with `sx = ofsx + x*h1/z`, sizes sprites at `w*scale*h1/z >> 3` (clamped to 512), draws a POLY_FT4 with corners at +8/+16/+24/+32 (rotated by rcos/rsin when needed) and does `AddPrim(ot + z)` (patch 392-436). The tpage word carries the PS1 blend mode, which is where smoke's additive look comes from on PS1. That last point is general PS1 knowledge, not from this file.
 - **Streaks.** `streaksDraw` draws `fxSheetDisplay` (full-screen flash, `fxSheetStart(time,r,g,b)`), `weaponArcsDraw` (lightning) and 40 `bulletRecords` tracers (patch 270-285).
 - **Other names** visible in the patch: `groundFireSpawn`, `fxSmokeA48`, `fxExplosion96`, `debrisBurstAt`, `lightGetEnv`.
-- **Retail caps.** 280 meshes per view and 97,520 packet bytes per frame. A full queue dropped what it walked last, the player's own car first (`port_config.c:45-53`). Also 16 projectiles of 980 B, 4 shields, 12 radar blips, 9 AI records and 2 human records (`recompile.py:535-547`).
+- **Retail caps.** 280 meshes per view and 97,520 packet bytes per frame. A full queue dropped what it walked last, the player's own car first (`port_config.c:45-53`). Also 16 projectiles of 980 B, 4 shields, 12 radar blips, 9 AI records (`recompile.py:535-547`) and 2 human records (`rebase_arrays.tsv:9`).
 
 ### Decomp request catalogue (a map of understood systems)
 154 lines mention "decomp request" across 42 files, and 292 mention "request N". Requests 5-133 are referenced, many numbers more than once. Status follows from whether `wc.py` builds the request's define or the host reads its symbol. Unnumbered requests: a missed function 8015FCA0 (`docs/RECOMP_INVENTORY.md:135`), DMD relocation and a data-driven `arenaSetup` (`docs/ARENA_LOADING.md:115-120`), and drafts R1-R3 (near pass, draw caps, 60 fps record layouts: `docs/RENDER_PLAN.md:512-550`).
@@ -142,10 +142,11 @@ The decomp's own documents named in the tree (about 50, none present) include: `
 
 ## Quality, maturity and risks
 - **Mature and well tested.** Equal state and screenshots across 1P, 2P, 3P and 4P runs and a whole ~10,500-frame co-op tournament (`docs/HYBRID.md:120-129`). Negative controls are built in.
-- **Not buildable from this archive.** `references/TM2-Decomp` is empty, and the include-only hunks depend on upstream code. The toolchain is Windows-only (`cmd /c mklink /J`, `toolchain/python/python.exe`: `wc.py:32,83`) and needs the user's own PS1 executable (`README.md:52-53`).
+- **Not buildable from this archive.** `references/TM2-Decomp` is empty, and the include-only hunks depend on upstream code. The toolchain is Windows-only (`cmd /c mklink /J`, `toolchain/python/python.exe`: `wc.py:32,83`) and needs a player-supplied PS1 executable (`README.md:52-53`).
 - **Stale and superseded bits.** `portConfig.boss_anywhere` was replaced by `portCarOptions` bit 6 but is still written (`four.c:189-190`; `port_config.c:108`). `ARENA_LOADING.md:34` says request 114 is not done while `wc.py:191` builds it.
 - **Possible limit.** `portRadarPlot` loops AI cars only to `k < 9` (`port_radar.c:52`), while `portAiAim` uses `TM2_MAX_AI_CARS` (`port_ai.c:26`). With 16-car matches, AI cars 10-15 may be missing from radars 2-4. Not verified.
 - **Fragile return-address matching** in changed functions; `changed_sites.py` keeps an ALLOWED list of about 25 sites (`changed_sites.py:8-15`).
+- **Test-tool slip.** The scenario key `tour` is defined twice in `SCENARIOS` (`compare_builds.py:107` and `227`), so the King-of-the-Hill tour is silently replaced by the custom-tournament run.
 - **Determinism traps.** Drawing affects simulation (see above), so the comparisons pin `frame_rate = original`, `draw_distance = original`, `split = top_bottom` and `TM2PC_NO_PRECISE_C` (`compare_builds.py:268-275,347-349`).
 
 ## Relevance to the TM2 PC mod
