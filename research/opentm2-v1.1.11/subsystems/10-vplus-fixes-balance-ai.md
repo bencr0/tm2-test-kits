@@ -94,51 +94,51 @@ The switchable changes (`src/vplus/vplus.c:42-153`; I found where each is used b
 
 | Feature (key) | What it does | Where | Maturity |
 |---|---|---|---|
-| pause_quit_boom | Pause Resume/Quit play the menu explosion | wraps 80160428 when called from 801298D4; `fixes.c:36-112` | shipped |
-| axel_eyes | Axel's eyes white/brown, not red | patches the AX.TMS disc sector; `fixes.c:700-838` | shipped |
-| warthog_trim | Side trim painted as on PC | WH.TMS rows 84-87; `fixes.c:839-927` | shipped |
-| paris_sign | Password sign arrows corrected | texture patch, FNV-1a check; `fixes.c:928-995` | shipped |
-| la_quake_finale | Every LA quake ends with its full burst | wraps 800D5AF0; `fixes.c:669-698` | partial: never seen running |
+| pause_quit_boom | Pause Resume/Quit play the menu explosion | wraps 80160428 when called from 801298D4; `src/vplus/fixes.c:36-112` | shipped |
+| axel_eyes | Axel's eyes white/brown, not red | patches the AX.TMS disc sector; `src/vplus/fixes.c:700-838` | shipped |
+| warthog_trim | Side trim painted as on PC | WH.TMS rows 84-87; `src/vplus/fixes.c:839-927` | shipped |
+| paris_sign | Password sign arrows corrected | texture patch, FNV-1a check; `src/vplus/fixes.c:928-995` | shipped |
+| la_quake_finale | Every LA quake ends with its full burst | wraps 800D5AF0; `src/vplus/fixes.c:669-698` | partial: never seen running |
 | secret_cars_last | Secret drivers listed last | 8012305C, 8012CC10, 80122078 | shipped |
 | carsel_portraits | New portrait bar | 80123E1C, 80123AC8 | shipped |
 | carsel_multi | original/split/shared multiplayer car select | 80122124, 80155E80, 801372C4 | shipped |
-| duplicate_cars | Players may pick the same car | `fixes.c:252-298`; needs `portCarGroups` | experimental (greyed out without groups) |
-| carsel_sounds | Highlighted driver plays the special's sound (as in TM1) | `fixes.c:1122-1123` | shipped |
-| kill_message / kill_streaks | YOU KILLED; streak calls | `fixes.c:6275-6283` | shipped |
-| no_menu_timeout | Menus never time out | `ui/options.c:15180` | shipped |
-| lives_per_level | +2 lives per level (3 players +1, 4 players 0) | wraps 801334C0; `fixes.c:311-334` | shipped |
-| no_round_restarts | A lost life respawns instead of restarting the match | event filter 800D181C; `fixes.c:2414-2472` | shipped |
-| hide_locked_drivers | Locked drivers hidden | `ui/options.c:13732` | shipped |
-| carinfo_stats | CAR INFO pictures with measured ratings | `ui/options.c:14668-14688` | shipped (the doc names another key) |
-| santa | The PC version's Santa pedestrian in Antarctica | 801215EC, 80121A2C, 80120EF4; `fixes.c:1298-1345` | shipped (the doc says planned) |
-| health_heart | Heart on health pickups | `hd_textures.c:106` | shipped, off by default |
-| final_kill_cam | off/1/2/3 replays of the last kill | `killcam.c:431` | shipped |
-| spawn_spacing | Spawn at the clearest start point (700 clearance) | wraps 800F636C; `fixes.c:380-609` | shipped |
-| coop_spectate | Game over only when all players are out | `fixes.c:3789` | shipped |
-| photo_rewind | 30 s photo-mode rewind (about 150 MB) | `killcam.c:519` | shipped, off by default |
+| duplicate_cars | Players may pick the same car | `src/vplus/fixes.c:252-298`; needs `portCarGroups` | experimental (greyed out without groups) |
+| carsel_sounds | Highlighted driver plays the special's sound (as in TM1) | `src/vplus/fixes.c:1122-1123` | shipped |
+| kill_message / kill_streaks | YOU KILLED; streak calls | `src/vplus/fixes.c:6275-6283` | shipped |
+| no_menu_timeout | Menus never time out | `src/ui/options.c:15180` | shipped |
+| lives_per_level | +2 lives per level (3 players +1, 4 players 0) | wraps 801334C0; `src/vplus/fixes.c:311-334` | shipped |
+| no_round_restarts | A lost life respawns instead of restarting the match | event filter 800D181C; `src/vplus/fixes.c:2414-2472` | shipped |
+| hide_locked_drivers | Locked drivers hidden | `src/ui/options.c:13732` | shipped |
+| carinfo_stats | CAR INFO pictures with measured ratings | `src/ui/options.c:14668-14688` | shipped (the doc names another key) |
+| santa | The PC version's Santa pedestrian in Antarctica | 801215EC, 80121A2C, 80120EF4; `src/vplus/fixes.c:1298-1345` | shipped (the doc says planned) |
+| health_heart | Heart on health pickups | `src/vplus/hd_textures.c:106` | shipped, off by default |
+| final_kill_cam | off/1/2/3 replays of the last kill | `src/vplus/killcam.c:431` | shipped |
+| spawn_spacing | Spawn at the clearest start point (700 clearance) | wraps 800F636C; `src/vplus/fixes.c:380-609` | shipped |
+| coop_spectate | Game over only when all players are out | `src/vplus/fixes.c:3789` | shipped |
+| photo_rewind | 30 s photo-mode rewind (about 150 MB) | `src/vplus/killcam.c:519` | shipped, off by default |
 | taser_low / steady_shadow | Taser from the light bar; steady shadows | portVisual bits 1 and 7 | shipped |
 | camera_walls | Chase camera kept inside walls | portVisual bit 5 | retired |
-| carsel_borders | Borders in player colours | `ui/options.c:14762` | shipped |
-| glacier_fire | Antarctica floe fire missile collectible | node 80051B40 moved; `fixes.c:336-371` | shipped, forced on online |
+| carsel_borders | Borders in player colours | `src/ui/options.c:14762` | shipped |
+| glacier_fire | Antarctica floe fire missile collectible | node 80051B40 moved; `src/vplus/fixes.c:336-371` | shipped, forced on online |
 | passwords_off | Password menu removed | 8012E908 | shipped |
-| bal_held_shield | Shoot, shield and use energy while grabbed (no mines or jump) | wraps 8010388C, 801046FC; `fixes.c:1562-1667` | shipped |
+| bal_held_shield | Shoot, shield and use energy while grabbed (no mines or jump) | wraps 8010388C, 801046FC; `src/vplus/fixes.c:1562-1667` | shipped |
 | 21 portBalance keys | See the bit table and the baseline below | decomp C | shipped; code not in the archive |
 
 The always-on host changes:
 
 | Feature | What it does | Where | Maturity |
 |---|---|---|---|
-| Mood override | With no human alive a flee becomes a hunt; never two flees in a row | wraps aiUpdateMood 800E8A84; `fixes.c:5437-5459` | shipped |
-| Challenge/Survival pack | Every car hunts, backing off only below 30% HP | `fixes.c:3463-3550` | shipped |
-| Give-up rule | After 8 route points without a 10% gain or damage, the target is skipped for 600 VBlanks unless within 1,500 | `fixes.c:2112-2160` | shipped |
-| AI lives | Respawn after 7 s at the farthest start point, with 2 s of shield | `fixes.c:3248-3458` | shipped |
-| AI vs AI | Shots aim at the car's own target, no off-screen throttle, full damage | 80109F94, 8010A2AC, 8011B7D8; `feat_hooks.c:282-283`; `port_ai.c:14-66` | shipped |
-| Burning wrecks | A dead AI's wreck is judged by the nearest player | wraps 800E75F4; `fixes.c:8418-8440` | shipped |
-| Secret-arena AI | New routes; New York roof rules on Roof Tops | `secret_routes.c:1-146` | shipped |
-| Fire-timer clamp | Levels above 8 read as 7 in aiMovementUpdate | `mod_arena.c:272-285`; `secret_routes.c:119-139` | shipped |
-| Enemies HUD | Count capped at 12 | wraps 8011E16C; `fixes.c:3360-3396` | shipped |
-| Amazonia clear colour | Lava red replaces (60,45,20) to hide T-junction cracks | wraps 8015659C; `fixes.c:8354-8366` | shipped |
-| Battle modes | Last Car, Deathmatch, Juggernaut, Gun Game, Hunted, King of the Hill, Survival, teams, Versus | `fixes.c:1347-1440`, `fixes.c:5357-5967`, `fixes.c:6751-8100` | shipped (skimmed) |
+| Mood override | With no human alive a flee becomes a hunt; never two flees in a row | wraps aiUpdateMood 800E8A84; `src/vplus/fixes.c:5437-5459` | shipped |
+| Challenge/Survival pack | Every car hunts, backing off only below 30% HP | `src/vplus/fixes.c:3463-3550` | shipped |
+| Give-up rule | After 8 route points without a 10% gain or damage, the target is skipped for 600 VBlanks unless within 1,500 | `src/vplus/fixes.c:2112-2160` | shipped |
+| AI lives | Respawn after 7 s at the farthest start point, with 2 s of shield | `src/vplus/fixes.c:3248-3458` | shipped |
+| AI vs AI | Shots aim at the car's own target, no off-screen throttle, full damage | 80109F94, 8010A2AC, 8011B7D8; `src/profile/feat_hooks.c:282-283`; `decomp/files/src/port/port_ai.c:14-66` | shipped |
+| Burning wrecks | A dead AI's wreck is judged by the nearest player | wraps 800E75F4; `src/vplus/fixes.c:8418-8440` | shipped |
+| Secret-arena AI | New routes; New York roof rules on Roof Tops | `src/vplus/secret_routes.c:1-146` | shipped |
+| Fire-timer clamp | Levels above 8 read as 7 in aiMovementUpdate | `src/mods/mod_arena.c:272-285`; `src/vplus/secret_routes.c:119-139` | shipped |
+| Enemies HUD | Count capped at 12 | wraps 8011E16C; `src/vplus/fixes.c:3360-3396` | shipped |
+| Amazonia clear colour | Lava red replaces (60,45,20) to hide T-junction cracks | wraps 8015659C; `src/vplus/fixes.c:8354-8366` | shipped |
+| Battle modes | Last Car, Deathmatch, Juggernaut, Gun Game, Hunted, King of the Hill, Survival, teams, Versus | `src/vplus/fixes.c:1347-1440`, `src/vplus/fixes.c:5357-5967`, `src/vplus/fixes.c:6751-8100` | shipped (skimmed) |
 
 ## Game knowledge harvested
 
@@ -154,9 +154,9 @@ The always-on host changes:
 
 | Block | Human | AI | Contents |
 |---|---|---|---|
-| Type word | +0x90 | +0x30 | type<<4 (types 1-15, `fixes.c:5970-5971`) |
+| Type word | +0x90 | +0x30 | type<<4 (types 1-15, `src/vplus/fixes.c:5970-5971`) |
 | State | +0x9C | +0x6C | +0 dead, +0xD frozen, +0xE shield, +0x16 tornado, +0x1D claw, +0x1F falling, +0x24 sinking, +0x2C route group |
-| Control | +0xD0 | +0x44 | +0x1A fire, +0x1C special/energy; aiClearControls 800EC938 (`fixes.c:2729`) |
+| Control | +0xD0 | +0x44 | +0x1A fire, +0x1C special/energy; aiClearControls 800EC938 (`src/vplus/fixes.c:2729`) |
 | Stats | +0x14C | +0x4FC | schema below; HP s32 at +0xA4, damageable flag at +0xA8 |
 | Motion | +0x6FC | +0x73C | x, y, z (s32); heading at +0x14 |
 | Weapons | +0x7C8 | +0x808 | layout below |
@@ -189,7 +189,7 @@ Sources: `src/vplus/fixes.c:2863-2885`, `src/vplus/fixes.c:3607-3622`, `src/vplu
 
 `src/vplus/fixes.c:5437-5438` calls state 3 "flee", which conflicts with this table. A mood is re-rolled when its clock reaches the duration. A hunt lasts the value at +0x582, which is stats +0x86 (`src/vplus/fixes.c:5456-5458`). The retail pack director keeps about three cars hunting and sends the rest away or roaming (`src/vplus/fixes.c:3467-3468`). Its mechanism is not visible in this archive.
 
-**Personality** (`src/mods/mods.c:175-189`, `GUIDE.txt:144-163`):
+**Personality** (`src/mods/mods.c:175-189`, `assets/mods/characters/_TEMPLATE/GUIDE.txt:144-163`):
 
 | Field | Offset | Meaning | Stock range |
 |---|---|---|---|
@@ -245,7 +245,7 @@ Stats-block fields (`src/mods/mods.c:140-157`):
 | front / rear axle | 0x4E / 0x50 | 41-216 / 33-269 (stored negative) |
 | ride / roof height | 0x42 / 0x46 | 12-116 / 32-106 |
 
-From `GUIDE.txt:81-140`: step_height 40-160, a special recharge of 360 to 1600 frames (Thumper's 1600 frames is 80 s), and 3-5 specials. The rollover threshold is at +0x3E (`src/mods/mods.c:156-157`).
+From `assets/mods/characters/_TEMPLATE/GUIDE.txt:81-140`: step_height 40-160, a special recharge of 360 to 1600 frames (Thumper's 1600 frames is 80 s), and 3-5 specials. The rollover threshold is at +0x3E (`src/mods/mods.c:156-157`).
 
 The car numbers:
 - **Car select (0-14):** Hammerhead, Outlaw 2, Warthog, Mr. Grimm, Grasshopper, Thumper, Spectre, Roadkill, Twister, Axel, Mr. Slam, Shadow, Sweet Tooth, Minion, Dark Tooth.
@@ -254,10 +254,10 @@ The car numbers:
 In the documented car-select stat bars (a design whose code is not in `src/`), a full bar is 175 HP of armour, 47 damage per special (Thumper) or speed 141 (Twister) (`docs/VANILLA_PLUS.md:40`).
 
 **Mod cars** (`src/vplus/mod_cars.c`):
-- Numbers are 0x20+m, each on a base car, 128 at most; the data sits at 0x80E60000-0x81000000 (`mod_cars.c:27-33`).
-- `portCarProfile` (0xA0 bytes): recharge, pickup capacity, maximum specials, radar RGB, and {offset, width, value} patches to the stats block (`mod_cars.c:148-183`).
-- `portSpecialProfile` (0x48 bytes): type, AI ahead/behind, AI fire chance, fields (`mod_cars.c:187-208`).
-- Projectile models inside car files: types 1, 5, 8, 9, 11 and 13 (`mod_cars.c:363-425`).
+- Numbers are 0x20+m, each on a base car, 128 at most; the data sits at 0x80E60000-0x81000000 (`src/vplus/mod_cars.c:27-33`).
+- `portCarProfile` (0xA0 bytes): recharge, pickup capacity, maximum specials, radar RGB, and {offset, width, value} patches to the stats block (`src/vplus/mod_cars.c:148-183`).
+- `portSpecialProfile` (0x48 bytes): type, AI ahead/behind, AI fire chance, fields (`src/vplus/mod_cars.c:187-208`).
+- Projectile models inside car files: types 1, 5, 8, 9, 11 and 13 (`src/vplus/mod_cars.c:363-425`).
 - Retail packs the arena and then each car from 0x80019C40 up to the EXE, 6-10 cars (`src/vplus/fixes.c:1249-1296`).
 - A same-type second car without its own group shares the first car's tables. It was invisible, took no pickups and drove through walls (`docs/VANILLA_PLUS.md:41`).
 
@@ -344,7 +344,7 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
 
 **Coverage.**
 - Read closely: `vplus.c`, `vplus.h`, `cars.c`, `cars.h`, `port_config.c`, both docs, `secret_routes.c`, `port_ai.c`, and the AI, lives, targeting, wreck, mood, fire, pickup, weapon, controls and radar parts of `fixes.c`.
-- Skimmed: the battle modes, team recolour, Versus and drop-in (`fixes.c:5357-5967`, `fixes.c:6751-8100`), HUD customisation, and most of `mod_cars.c`.
+- Skimmed: the battle modes, team recolour, Versus and drop-in (`src/vplus/fixes.c:5357-5967`, `src/vplus/fixes.c:6751-8100`), HUD customisation, and most of `mod_cars.c`.
 - Not read: the decomp sources, `killcam.c`, and most of `four.c`.
 
 ## Relevance to the TM2 PC mod
@@ -363,7 +363,7 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
   - return 0 from the aiCarShouldUpdate equivalent;
   - clear the control block each tick;
   - copy OpenTM2's "out of play" state (+0x501 = 4, +0x034 = 0).
-- **N14 (bot metrics): knowledge.** The carApplyDamage signature and id map give a single damage-logging point. The AI trace and fire counter (`secret_routes.c:126-137`) show what to log.
+- **N14 (bot metrics): knowledge.** The carApplyDamage signature and id map give a single damage-logging point. The AI trace and fire counter (`src/vplus/secret_routes.c:126-137`) show what to log.
 - **N15 / N17 / N18 (stronger AI, levels, AI nodes): knowledge, plus a technique.** The route node and section-table formats, the start-point tables, the unfinished retail secret-arena routes, and the New York, unjam and give-up rules.
 - **N16 / F9 (per-car stats, vehicle templates): knowledge, plus a technique.** The stats schema with safe ranges, the geometry fields, and `portCarProfile`'s patch list as a data-driven car format.
 - **D7-D10 / F6 (imported cars): knowledge.**
@@ -372,8 +372,8 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
   - Retail fits only 6-10 cars, which is relevant to the TM2 PC mod's bigger model block.
 - **N5 / N6 (radar, colours): knowledge.**
   - The radar blip RGB location.
-  - The shield colour comes only from the primitive colour word (asset 2217, cloned per team, `fixes.c:6506-6608`).
-  - Team recolours use an HSV shift in VRAM (`fixes.c:7082-7370`).
+  - The shield colour comes only from the primitive colour word (asset 2217, cloned per team, `src/vplus/fixes.c:6506-6608`).
+  - Team recolours use an HSV shift in VRAM (`src/vplus/fixes.c:7082-7370`).
 - **N7-N10 (fire everywhere): knowledge.** The 4320 wreck rule, the lava rule, and the GroundFires hook (8010C160).
 - **D11 (car flicker): technique.** Drawing each view's own car first keeps queue or buffer overflow from dropping the player's car. This helps only if the flicker comes from overflow; untested.
 - **D1 (tunnel seam): technique, low confidence.** A clear colour that matches the surroundings hides T-junction cracks.
