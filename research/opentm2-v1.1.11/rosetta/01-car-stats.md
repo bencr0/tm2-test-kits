@@ -24,7 +24,7 @@ was patched.
 | Starting point | Roadmap item N16 says Thumper's stats are in the exe's "stats switch" at `0x438B21` |
 | OpenTM2 reference | The character-mod stat keys with offsets, widths and the stock cars' extremes: `src/mods/mods.c:137-189`, and the same numbers in `assets/mods/characters/_TEMPLATE/GUIDE.txt:76-122` |
 
-Method: static disassembly with Python, `pefile` and `capstone`. The scripts are in [`tools/rosetta/`](tools/rosetta/).
+Method: static disassembly with Python, `pefile` and `capstone`. The scripts are in [`tools/`](tools/).
 They read the exe named on the command line and never execute it.
 
 ## The stats function
@@ -96,7 +96,7 @@ gives what the PC exe's switch writes.
 Fields the PC exe writes that this pilot has not identified: `+0x02` (byte; 1 for Hammerhead, Axel, Minion and Dark
 Tooth), `+0x0E` (byte, 0-3), `+0x2A` (440-880), `+0x34`, `+0x44`, `+0x5E` (always 2), `+0x6A` (-70 to 75), `+0x6E`,
 and `+0xD4`-`+0xE0`. Their meanings should come from the decomp's `CAR_STATS.md` (see
-[handoff H01](handoffs/H01-decomp-and-psyz-survey.md)) and then be checked in game.
+[handoff H01](../handoffs/H01-decomp-and-psyz-survey.md)) and then be checked in game.
 
 ## The values, per car
 
@@ -168,14 +168,14 @@ Computer-driver personality. OpenTM2 explains these fields (`src/mods/mods.c:175
   Together with the game's difficulty setting, these are the first knobs for an AI DIFFICULTY 1-10 scale. On the
   PlayStation, the difficulty setting is byte `+36` of the settings block (`src/ui/options.c:130`); it still has to be
   found in the PC exe, and so do the level- and difficulty-based formulas that handoff
-  [H02](handoffs/H02-ai-difficulty-system.md) collects.
+  [H02](../handoffs/H02-ai-difficulty-system.md) collects.
 - **D9 and F6, new car slots.** Type codes run in steps of `0x10` from `0x10` to `0xF0`, so all 15 values are taken.
   New car slots will need either a code beyond `0xF0` or a different index, and every switch on the type code must
   learn it. That includes this one, the special-weapon code and the car-select tables. This is the same problem
   OpenTM2 solves for character mods (they add cars after the stock roster); see handoff
-  [H05](handoffs/H05-car-pipeline-and-new-car-slots.md).
+  [H05](../handoffs/H05-car-pipeline-and-new-car-slots.md).
 - **Method.** Locating PS1 facts through data shapes and documented values worked on the first target. This is the
-  method of handoff [H03](handoffs/H03-ps1-pc-rosetta-stone.md). The acceleration offset shows why each field still
+  method of handoff [H03](../handoffs/H03-ps1-pc-rosetta-stone.md). The acceleration offset shows why each field still
   needs its own check.
 
 ## Reproduce
@@ -184,15 +184,15 @@ Use a Python virtual environment with `pefile` and `capstone`. Run the scripts w
 exe's:
 
 ```bash
-python -I research/opentm2-v1.1.11/tools/rosetta/carstats.py TM2_V148x97n_windowed.exe carstats.json
+python -I research/opentm2-v1.1.11/rosetta/tools/carstats.py TM2_V148x97n_windowed.exe carstats.json
 ```
 
 ```bash
-python -I research/opentm2-v1.1.11/tools/rosetta/dis.py TM2_V148x97n_windowed.exe 0x438B21 0x100
+python -I research/opentm2-v1.1.11/rosetta/tools/dis.py TM2_V148x97n_windowed.exe 0x438B21 0x100
 ```
 
 ```bash
-python -I research/opentm2-v1.1.11/tools/rosetta/xref.py TM2_V148x97n_windowed.exe 0x43846C 0x439FA8
+python -I research/opentm2-v1.1.11/rosetta/tools/xref.py TM2_V148x97n_windowed.exe 0x43846C 0x439FA8
 ```
 
 `carstats.py` assumes this exe's layout: the compare tree starts at `0x438502` and the shared tail is at `0x438547`.

@@ -1,6 +1,6 @@
 # Rosetta tools: static helpers for locating PS1 knowledge in the 1997 PC exe
 
-Small Python scripts used by the [car stats pilot](../../ROSETTA_PILOT.md). They read an exe from disk and print what
+Small Python scripts used by the [car stats pilot](../01-car-stats.md). They read an exe from disk and print what
 they find. They never run the exe and never write to it.
 
 Set up a virtual environment with `pefile` and `capstone`. Run each script with `python -I`, from a folder that does

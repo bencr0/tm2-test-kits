@@ -10,7 +10,7 @@
 
 ## Summary
 
-OpenTM2's base layer is a small, well-built static recompiler: a 105-line MIPS I decoder and a 606-line Python
+OpenTM2's base layer is a small static recompiler: a 105-line MIPS I decoder and a 606-line Python
 translator turn all 1,776 functions of the PS1 executable into C functions `void F_xxxxxxxx(CPU *c)` working on a
 register array and guest RAM. A 619-line analyzer first writes a function inventory (`docs/recomp_inventory.json`):
 boundaries, 50 jump tables, 163 indirect calls, callbacks, BIOS and GTE use, and every time and randomness source. A
@@ -71,7 +71,7 @@ of the sorted function table that also routes A0/B0/C0 to the BIOS (`core.c:25-4
 results for divide-by-zero and overflow (`psx_cpu.h:147-171`); `break` (the compiler's 539 divide and overflow checks)
 becomes a logged trap (`core.c:55-61`); a word that is not an R3000 instruction is emitted as a trap
 (`recompile.py:124-128`). Load delay slots and add-overflow exceptions are not modelled (`recompile.py:18`,
-`:109-112`). Shape of the output (illustrative, hand-written from those rules, not copied from a generated file):
+`:109-112`). Shape of the output (hand-written from those rules, not copied from a generated file):
 
 ```c
 void F_80100000(CPU *c)
@@ -212,7 +212,7 @@ tables 15 x 15; `viewModeTable` 9 rows x `0x60` at `8017EC44` (`recompile.py:460
 into audio tracks 2-11 (`hle.c:444-449`, `RUNTIME.md:84`). Pad bits are the standard active-low PS1 layout
 (`hle.c:125-128`). Round end: a human's death schedules `rtScheduleEvent(1, 420)` (Deathmatch: event 3 or 4); a won
 level schedules event 3 after 420 ticks, 210 against Dark Tooth (`fixes.c:1869-1871`, `:3211-3219`). Car explosion
-sample `0x1264` (SPU address / 8) is started on several voices (`hw.c:197-206`). "Relocatable..." is printed when VRAM
+sample `0x1264` starts on several voices (`hw.c:197-206`). "Relocatable..." is printed when VRAM
 has no room for a car texture (`bios.c:23`). From the AI and rules hooks (cross-slice): `aiUpdateMood` has a "flee"
 state 3 (`fixes.c:5437-5438`); lava costs 3 HP every 61 ticks in `carGroundEffects` (`fixes.c:5640`); `roundIsWon` is
 set when no computer car is left and stops all damage (`fixes.c:8142-8145`); a dead car's wreck burns while within
@@ -326,15 +326,15 @@ Three immediates raise the 2-player limit to 4: `uaInit` `8011975C`, `carTablesC
 
 ## Relevance to the TM2 PC mod
 
-OpenTM2 runs only the PS1 executable; the PC version is used elsewhere for sharper art (`README.md:41-44`). Nothing in
-this slice reads or patches the 1997 x86 exe, so the value is knowledge and techniques, not code.
+OpenTM2 runs only the PS1 executable (the PC version supplies sharper art, `README.md:41-44`); nothing here reads or
+patches the 1997 x86 exe, so the value is knowledge and techniques, not code.
 
 - **N13 / F2 (difficulty, AI 1-10)**: knowledge. The PS1 difficulty is one byte, `sessionSettings+36` (0-2). The AI
   entry points above (`aiUpdateMood`, `aiWeaponFireDecide`, `aiCarDrive`, `aiFollowRouteTarget`,
   `startNodePickRandom`, `humanCarNearest`) are anchors for finding the PC counterparts and their tables.
 - **N4 (AI freeze)**: knowledge. `aiCarShouldUpdate(i)` `8011B7D8` is a per-car "update this car?" predicate (OpenTM2
   returns false when AI record `+0x501 == 4` in AI-vs-AI mode, `fixes.c:4804-4809`); `aiWeaponFireDecide` is the
-  firing decision. These are the cleanest freeze and no-fire points if the PC exe has the same structure.
+  firing decision: the cleanest freeze and no-fire points, if the PC exe has the same structure.
 - **N14 (bot driver, metrics)**: technique-port. Reuse the pad-script idea (button timeline keyed to VBlanks) and the
   stuck-car rule: under 120 units moved in 45 VBlanks while driving, reverse with the gun on for 90 VBlanks, drive
   forward turning for 40, switch sides after 4 tries at one spot (`hle.c:26-90`). Key to the frame boundary
@@ -367,6 +367,7 @@ this slice reads or patches the 1997 x86 exe, so the value is knowledge and tech
 4. Would the project consider contributing to or using OpenTM2 for features the PC mod lacks (rollback, 4 players, 16
    cars), or keep strictly to the PC exe?
 5. Do the PC `.DPC` models keep the PS1's 1-byte primitive-type dispatch (10 types in `8014EA60`/`801526CC`)?
+6. Is running OpenTM2 with a user-owned PS1 disc acceptable for research (reference traces, state hashes)?
 
 ## Task checklist for a future session
 
