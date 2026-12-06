@@ -53,7 +53,7 @@ The test hooks also encode much PS1 game knowledge: car-record fields, the damag
 - **Emulated time.** VSync is replaced, and "emulated time advances here, one VBlank at a time" (`docs/RUNTIME.md:41`).
   - Pacing to real time (59.826 Hz, `src/runtime/runtime.h:20`) is a separate wait (`src/main.c:393-452`).
   - `--headless` skips that wait (`src/main.c:404-405`).
-- **The game's step.** The game runs one step every 3 VBlanks (`docs/RUNTIME.md:78`). Every baseline confirms it: after the battle starts, each frame is exactly 3 VBlanks after the one before.
+- **The game's step.** The game runs one step every 3 VBlanks (`docs/RUNTIME.md:78`). Every baseline confirms it: after the battle starts, each frame is exactly 3 VBlanks after the one before (apart from the pause in `pause`).
 - **Headless mode.**
   - It uses the null GPU backend, which only counts draw commands and cannot take a screenshot (`capture` returns 0, `src/runtime/gpu_null.c:44`).
   - It is fast: "1,200 frames take 0.8 seconds headless" (`docs/RUNTIME.md:74`).
@@ -61,10 +61,10 @@ The test hooks also encode much PS1 game knowledge: car-record fields, the damag
 - **Determinism traps OpenTM2 found and pins down:**
   - Animation code on the drawing side draws from the game's one `rand()` stream (the BIOS LCG word at `0x80009010`). It now gets a stream of its own (`src/vplus/interp.c:735-759`).
   - Retail AI updates skip "unseen" cars, so they depend on the cameras (`docs/HARDENING.md:48`).
-  - The radar's `rand()` call runs once per view (`:47`).
+  - With 3-4 players, the radars call `rand()` once per radar per car, so the count follows the local views (`:47`).
   - Doubles are used in distance tests (`:55`).
   - The build disables fused multiply-adds (`-ffp-contract=off`, `CMakeLists.txt:220-224`).
-  - So every scenario forces `frame_rate = original`, `draw_distance = original`, `split = top_bottom` and `TM2PC_NO_PRECISE_C` (`compare_builds.py:268-275,347-349`).
+  - So the harness sets `TM2PC_NO_PRECISE_C` for every run and defaults every scenario to `frame_rate = original`, `draw_distance = original` and `split = top_bottom` (`compare_builds.py:268-275,347-349`). A few scenarios set their own (`one60`, `far`, `feed_side`); none of the 29 baselines does.
 
 ### 2. Driving a run without a human
 
@@ -77,9 +77,9 @@ The test hooks also encode much PS1 game knowledge: car-record fields, the damag
 | `--tape`, `--tape-vblank` | One hex pad word per frame boundary (or per VBlank). Player 1 is the low half, in the decoded format of `8014A31C` | `src/main.c:9-13,158-172,454-469` |
 | `TM2PC_SEED` | Seeds the port's own random picks (`SDL_srand`); the harness uses 7 | `options.c:10649`, `compare_builds.py:347` |
 | Cheats in `test_kills()` | `TEST_KILL "P@V"`: humans 1-16 through `carApplyDamage`; computer cars 50-58 (car k is 50+k) by zeroing health `+0x5A0`, unless `_BY` credits a player. Plus `_SELF`. `TEST_FEED` (only with `TEST_KILL`), `TEST_FREEZE`, `TEST_HURT`, `TEST_WIN_EVERY`, `TEST_WARP`, `TEST_EIFFEL`, `AI_TRACE` | `src/vplus/fixes.c:2796-2975` |
-| Fixed setup | `TEST_ARENA`, `TEST_P1_CAR`, `TEST_RANDOM_CAR`, `TEST_SURV_ROUND`, `UNLOCK_ALL`; test profiles `CBTest` and `Caesar` restored after every run; the ini is built from the play build's | `compare_builds.py:268-337` |
+| Fixed setup | `TEST_ARENA`, `TEST_P1_CAR`, `TEST_RANDOM_CAR`, `TEST_SURV_ROUND`, `UNLOCK_ALL` (the last used by `tm2pc-unlocked.bat`, not the harness); test profiles `CBTest` and `Caesar` restored after every run; the ini is built from the play build's | `compare_builds.py:63-265,268-337` |
 
-There are about 480 `TM2PC_*` switches: grep finds 484 distinct `getenv` names in `src/`, and note 17 counts 482 in the release exe. They are read through a hash table built once, before `main`, because calling `getenv` every frame took a third of a 4-player match's main thread (`src/runtime/env_cache.h:1-4`, `CMakeLists.txt:218-219`).
+There are about 480 `TM2PC_*` switches: grep finds 484 distinct `getenv` names in `src/`, and note 17 counts 482 in the release exe. They are read through a hash table built once, before `main`, because calling `getenv` every frame took a third of a 4-player match's main thread (`src/runtime/env_cache.h:1-4`, `env_cache.c:1-3`, `CMakeLists.txt:218-219`).
 
 ### 3. Observing: the state log and screenshots
 
@@ -99,7 +99,7 @@ There are about 480 `TM2PC_*` switches: grep finds 484 distinct `getenv` names i
 - **The rand seed is not hashed.** The comments say "the random state" (`main.c:289`, `docs/HYBRID.md:38`), but the default hash does not include the BIOS seed at `0x80009010`. A `rand()` divergence shows up only once it changes a car.
 - **Screenshots.**
   - `--shots "3600v,..."` takes a screenshot at a VBlank; a plain number means a frame boundary (`main.c:734-741`).
-  - The file is `vblank-NNNNN.bmp`, plus a `-vram.bmp` dump unless `TM2PC_SHOT_NO_VRAM` is set (`main.c:174-184`).
+  - The file is `vblank-NNNNN.bmp` (`frame-NNNNN.bmp` at a frame boundary), plus a `-vram.bmp` dump unless `TM2PC_SHOT_NO_VRAM` is set (`main.c:174-184`, `:397-399`, `:376-378`).
   - The capture is the frame as rendered, at the internal resolution (`third_party/patches/psyz-03-capture-scaled.patch`).
   - `TM2PC_LIVE_SHOT=N` rewrites `live.bmp` every N seconds, which can be watched while the PC is locked (`main.c:186-225`).
 - **Self-describing logs.** Every log carries:
@@ -129,7 +129,7 @@ There are about 480 `TM2PC_*` switches: grep finds 484 distinct `getenv` names i
 - **`--jobs N`** (`:457-499`):
   - Scenarios are split longest first, each to the least-loaded worker.
   - Each worker gets its own dev folder, synced by size and mtime, with files deleted when the source no longer has them (a stale test mod once changed one result, `:424-454`).
-- **The two-instance variant.** In `net_lockstep.py`, a host and a joiner on 127.0.0.1 compare their logs from the battle's first frame (`:35-39,67-75`).
+- **The two-instance variant.** In `net_lockstep.py`, a host and a joiner on one PC (UDP over the loopback address) compare their logs from the battle's first frame (`:35-39,67-75`).
 
 ### 5. The 29 baselines
 
@@ -214,7 +214,7 @@ My own parse of all 29 files (read as data, nothing run) found:
 | Parallel jobs | N dev folders, longest-first scheduling | `compare_builds.py:424-499` | shipped |
 | Menu, pad and screen scripts | Fixed-timing menu steps; VBlank-indexed pads for 4 players; unstick routine | `options.c:9305-9385`, `hle.c:26-152` | shipped |
 | Input tapes | Per frame or per VBlank pad words | `main.c:158-172,454-469` | shipped |
-| Test cheats | Kill, freeze, hurt, win-every, warp, Eiffel fall, AI trace, fire-request counter | `fixes.c:2796-2975`, `secret_routes.c:126-140` | shipped (disabled online, `HARDENING.md:84`) |
+| Test cheats | Kill, freeze, hurt, win-every, warp, Eiffel fall, AI trace, fire-request counter | `fixes.c:2796-2975`, `secret_routes.c:126-140` | shipped (no online gate found; see Maintenance cost) |
 | Function fixtures | Entry/exit state replay of single functions | `test_fixtures.py`, `fixture_runner.c` | partial (capture tools absent) |
 | Two-instance lockstep test | Host and joiner on one PC, logs compared | `tools/test/net_lockstep.py` | shipped (dev) |
 | Crash, freeze and slow-frame logs | Exe offsets and stack; 10 s watchdog; frame-time split | `main.c:39-59,623-644`, `hle.c:224-238` | shipped |
@@ -262,7 +262,7 @@ All addresses are retail PS1 addresses (SCUS-94306). The PC exe differs (see Rel
   - The level is at `0x8016475C+0x18` (`src/vplus/secret_routes.c:72`).
   - Route nodes `aiRouteNodes` at `0x801B1DE8`, 24 bytes each: x and y s32, z s16 at +8, link count s8 at +22. The node count is at `0x80180AD8`; start-point node ids at `0x801B2B28` (s16[15]) and their taken flags at `0x801B2B46` (`fixes.c:389-392,465-471`).
 - **Functions.**
-  - `carApplyDamage` `0x800E5628` takes (victim object id, amount, direction, type, attacker id) (`fixes.c:2850,2961-2969,3009-3012`). Type 0 is a quiet wreck and type 1 a weapon's death; attacker -1 means none. A human's object id is h+1 for h < 7, 9 for h = 7, and h+3 above that; computer car k is 50+k.
+  - `carApplyDamage` `0x800E5628` takes (victim object id, amount, direction, type, attacker id) (`fixes.c:2850,2961-2969,3009-3012,3052-3053`). Type 0 is a quiet wreck and type 1 a weapon's death; attacker -1 means none. A human's object id is h+1 for h < 7, 9 for h = 7, and h+3 above that; computer car k is 50+k.
   - The freeze "ice" `0x80124C00`, `worldWarpStart` `0x8011566C`, `eiffelTowerStartFall` `0x800D6710` (`fixes.c:2806,2813,2901`).
   - `worldGroundHeightAt` `0x800EF340`, which drives the heightmap grid (`fixes.c:1538-1547`).
   - `aiMovementUpdate` `0x800E8F38` (`secret_routes.c:131`), `aiCarShouldUpdate` `0x8011B7D8` (`src/overrides.json:79`), the spawn pick `0x800F636C` (`fixes.c:462`).
@@ -301,11 +301,11 @@ All addresses are retail PS1 addresses (SCUS-94306). The PC exe differs (see Rel
   - The docs say 8 MB of RAM; the code uses 16 MB (`psx_cpu.h:66`).
 - **Maintenance cost.**
   - When a balance change is intended, old baselines need a rules switch (`TM2PC_TEST_PRE42`, `src/vplus/vplus.c:311`) or a re-record.
-  - The test hooks change gameplay, so they are disabled online (`HARDENING.md:84`).
+  - The test hooks change gameplay. An open audit item says to disable them online (`HARDENING.md:4,83`), but `test_kills()` runs with no online check (`fixes.c:3190`), and `TEST_WARP` and `TEST_EIFFEL` are meant to run alike on every machine for online desync tests (`fixes.c:2799-2815`).
 
 ## Relevance to the TM2 PC mod
 
-The mod's build test today sends keys with SendInput, reads process memory without writing, and takes screenshots. It takes 40-60 minutes per build, and builds average 1.8 fix rounds. OpenTM2 suggests moving the driver and the observer inside the game.
+The mod's build test today sends keys with SendInput, reads process memory (writing only documented DEBUG bytes), and takes screenshots. A build takes about 2-2.5 hours from spec to release when it passes first time, and builds average 1.8 fix rounds. OpenTM2 suggests moving the driver and the observer inside the game.
 
 - **Build-chain testing (all items; handoff H08). Technique to port.** A test-mode patch, gated by one switch read once at start (the `env_cache` lesson), would provide:
   - a script of inputs by game frame, applied at the game's input-read function instead of SendInput, so it does not depend on window focus and works when the PC is locked;
@@ -316,8 +316,8 @@ The mod's build test today sends keys with SendInput, reads process memory witho
 
   On the PC side, the rosetta pilots found:
   - `rand()` at `0x4899C2`, seeded from the clock at battle start (`rosetta/02-ai-and-difficulty.md:329`, `rosetta/05-radar-views-hud.md:11`);
-  - human records of `0x898` bytes from `0x5030A8`, and AI records of `0x880` bytes at `0xE2110C` in the x97n kit;
-  - the mood clock adds the frame's ticks (`rosetta/02-ai-and-difficulty.md:628-636,791`).
+  - human records of `0x898` bytes from `0x5030A8`, and AI records of `0x880` bytes at `0xE2110C` in the x97n kit (`rosetta/02-ai-and-difficulty.md:628-636`);
+  - the mood clock adds the frame's ticks (`rosetta/02-ai-and-difficulty.md:791`).
 
   So the hash and the fixed timestep are within reach. A failing run would then name the first differing frame. This should cut both the test time and the number of fix rounds; that is an estimate, not a measurement.
 - **N14 (technique and knowledge).** OpenTM2 has no bot that plays like a human. It has:
@@ -328,7 +328,7 @@ The mod's build test today sends keys with SendInput, reads process memory witho
   - a fire-request counter (`secret_routes.c:126-140`).
 
   The metrics should come from in-game hooks on the PC equivalents of `carApplyDamage` and "destroyed", not from polling.
-- **N13/F2 (technique and knowledge).** A difficulty sweep needs A/B runs that differ only in the setting: the same seed, the same frame rate and camera settings, and the same scripts. Watch for draw-side `rand()` consumers: on the PC the radar draws `rand()%5` every frame (`rosetta/05`), so the 60/120/240 fps modes may change the stream. That is unverified.
+- **N13/F2 (technique and knowledge).** A difficulty sweep needs A/B runs that differ only in the setting: the same seed, the same frame rate and camera settings, and the same scripts. Watch for per-frame `rand()` consumers: on the PC the radar's `rand()%5` runs in the world update, once per frame for each pair of cars 400 or more apart in height, and pilot 05 found no battle draw code that reaches `rand()` (`rosetta/05-radar-views-hud.md:546-553`). So the 60/120/240 fps modes change the stream only if they run the world update more often. That is unverified.
 - **N4 (technique).** "Freeze" is proven when the hash of the AI records stays constant across frames while the hash of the human records changes. OpenTM2's freeze writes (`fixes.c:2887-2918`) and its `aiCarShouldUpdate` gate are leads.
 - **N12/F1/F3/F4 (technique).**
   - Two copies on one PC, with their logs compared from the battle start (`net_lockstep.py`), is the model for a two-instance DirectPlay test. Whether DirectPlay allows two copies on one PC is unknown.
@@ -347,7 +347,7 @@ The mod's build test today sends keys with SendInput, reads process memory witho
 ## Open questions
 
 1. Which time sources does the PC exe use for its frame step (`timeGetTime`, `QueryPerformanceCounter`, ticks at `0x4931D4`)? Can one patch freeze them into a fixed step?
-2. Does any PC drawing code, beyond the radar, call `rand()` once per drawn frame? Does the mod's 60/120/240 fps code multiply those calls?
+2. Does any PC battle code call `rand()` once per drawn frame (pilot 05 found none in the draw path; the radar's calls run in the world update)? Does the mod's 60/120/240 fps code multiply those calls?
 3. Can two instances of the PC exe run on one PC (DirectPlay, DirectDraw exclusive mode, a single-instance mutex)?
 4. What causes `mirrors` to part from `two` at frame 461? Does the PC exe have the same camera-dependent AI update, given that pilot 05 says the PC AI gate does not read the camera?
 5. Are the 29 baselines still valid for v1.1.11's balance changes (`BALANCE_CHANGES.md`)?
