@@ -125,7 +125,7 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 
 - Session settings `0x8016475C`: `+0` mode (2 co-op tournament, 3 challenge, 4 two-player Deathmatch; 0-1 undocumented), `+4` humans, `+5` opponents, `+8/+9` players 1-2 cars, `+24` level (`four.c:21, 64-68, 106, 117, 134`; `podium.c:90`). settingsGetOpponentCar `0x8013783C` (`four.c:171`).
 - humanCars `0x80187B10`, `0x814` a record (retail holds 2): `+0x90` type, `+0x14C` stats, `+0x1F0` HP, `+0x6FC` x/y/z, `+0x710` heading 0..4095, `+0xD9..+0xDB` view hotkeys, `+0xF0` move-code armed (`cars.h:23`; `four.c:660-716, 845`; `photo.c:415-417`; `humans.c:276-277`).
-- aiCars `0x80188B5C`, 9 x `0x854`: `+0x30` type, `+0x6C` destroyed, `+0x4FC` stats, `+0x5A0` HP, `+0x73C` position (`cars.h:24, 38`; `four.c:838-851`). aiCarObjects `0x80188B38`, humanCarObjects `0x80180FEC`, object `+8` visible (`podium.c:218-221`).
+- aiCars `0x80188B5C`, 9 x `0x854`: `+0x30` type, `+0x6C` destroyed, `+0x4FC` stats, `+0x5A0` HP, `+0x73C` position (`cars.h:24, 38`; `four.c:838-851`). aiCarObjects `0x80188B38`, humanCarObjects `0x80180FEC`, object `+8` visible (`podium.c:218-221, 378-384`).
 - Stats block: `+0x42` ride height, `+0x46` roof, `+0x48` wheel track, `+0x4E/+0x50` front/rear axle (`podium.c:206-212`).
 - humanCarTotal `0x80181014`, aiCarTotal `0x8018101C`, gameMode `0x80180FC4` (`humans.c:22`; `four.c:839`).
 - Views: view-mode table `0x8017EC44`, `0x60` a row (row 1 full, 2 top half, 5 left half); frame records in `0x80` pairs at `0x8018118C` (view 1), `0x8018128C` (view 2), `0x8018138C/0x8018140C` (mirror): `+0` order table, `+0x10` DRAWENV, `+0x6C` DISPENV (`four.c:369-397`; `photo.c:105-133`).
