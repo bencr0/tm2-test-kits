@@ -82,9 +82,9 @@ For the TM2 PC mod it is a source of design ideas and knowledge, not of code: ev
 
 **Colours** (`:114-117`): white labels, orange values and a copper highlight bar.
 
-**Wide windows.** The sides are glass extended, a blurred copy, or black (`:6259-6311`). The canvas is capped at 2560x1440 (`:9605-9616`).
+**Wide windows.** The sides are glass extended, a blurred copy, or black (`:6259-6311`). The canvas is capped at the pixel count of 2560x1440 (about 3.7 million, aspect kept), so a 5120x1440 screen gets about 3620x1018 (`:9605-9616`).
 
-**Assets.** `load_art` (`:6161-6230`) loads PNG pictures, the game's font sheets (`gfont_load`) and a TTF face.
+**Assets.** `load_art` (`:6161-6230`) loads BMP pictures from `ui/` (one PNG), the game's font sheets (`gfont_load`) and a TTF face.
 
 **Composing.** `compose()` (`:8920-9302`) caches each page's background. Eight special pages draw themselves (naming, portraits, save cards, movies, password, browser, lobby, votes). Rows can show binding columns (PlayStation symbols or Xbox letters), level bars and UNRANKED tags, with a portrait, the description and a state-dependent legend.
 

@@ -198,11 +198,11 @@ Sources: `src/vplus/fixes.c:2863-2885`, `src/vplus/fixes.c:3607-3622`, `src/vplu
 | hunt_time / attack_time / flee_time | 0x86 / 0x88 / 0x8A | ticks (most cars 600) | 300-3600 / 300-1800 / 300-600 |
 | retaliate | 0x8E | share of its health one car may take before it attacks that car | 7-100 |
 | pass | 0x90 | chance to try passing | 0-90 |
-| patience | 0x24 | how far a target may pull away before re-planning | 12-180 |
+| patience | 0x24 | how long a target may pull away before re-planning | 12-180 |
 
 **Firing.**
-- **fire_chance** is at weapons block +0x0A. Stock cars have 35 and the Challenge Match character driver 80. The first computer car in a Challenge Match always gets 100, whatever its car (`docs/MODDING.md:49-54`).
-- **Fire timers.** aiMovementUpdate (800E8F38) uses (8 − level)·60 + 180 and + 120 frames, which is 240/180 on Holland (level 7). At level 11 and above both reach 0, so a car lined up on a target fires every frame. OpenTM2 reads levels above 8 as 7 during that call (`src/mods/mod_arena.c:272-285`, `src/vplus/secret_routes.c:119-139`). The cooldown is AI +0x82E.
+- **fire_chance** is at weapons block +0x0A. Stock cars have 35 (a test mod character set to 80 read 80). The first computer car in a Challenge Match always gets 100, whatever its car (`docs/MODDING.md:49-54`).
+- **Fire timers.** aiMovementUpdate (800E8F38) uses (8 − level)·60 + 180 and + 120 frames, which is 240/180 on Holland (level 7). At level 11 and above both are 0 or less: on Roof Tops (12) a car lined up on a target fired every frame, on Cyburbia (11) now and then. OpenTM2 reads levels above 8 as 7 during that call (`src/mods/mod_arena.c:272-285`, `src/vplus/secret_routes.c:119-139`). The cooldown is AI +0x82E.
 - **Fire decision.** aiWeaponFireDecide (80103CA0) decides. Retail refills every AI car's ammo each tick and fires the special when no weapon is selected (`src/vplus/fixes.c:5806-5808`). Twister, Thumper and Mr. Slam fire their specials up close, outside it (`src/vplus/fixes.c:5828-5829`).
 - **Bullet life.** AI machine-gun bullets live 15 frames against a player's 12; bal_gun_range makes these 19 and 15 (`docs/VANILLA_PLUS.md:62`).
 
@@ -212,7 +212,7 @@ Sources: `src/vplus/fixes.c:2863-2885`, `src/vplus/fixes.c:3607-3622`, `src/vplu
   - Human h's id is h+1 for h < 7, 9 for h = 7, else h+3. AI car k's id is 50+k.
   - Type 1 is a weapon death with an explosion; type 0 is a quiet wreck (`src/vplus/fixes.c:3009`, `src/vplus/fixes.c:3053-3059`).
   - AI-on-AI hits are divided by 4. OpenTM2 multiplies the amount by 4 first when computer cars fight each other (`src/profile/feat_hooks.c:282-283`).
-- **Aimed shots.** Retail AI aimed shots steer at player 1. The target search (80109F94 ahead, 8010A2AC behind) works in the owner's matrix (+0x80, 4.12 fixed point). "Ahead" means y ≥ 12, y ≥ |x| and y < 8001, plus z < 401 for computer cars. The nearest wins, and computer cars are checked first (`src/vplus/fixes.c:4694-4697`). OpenTM2 aims at the car's own target instead (`decomp/files/src/port/port_ai.c:14-66`).
+- **Aimed shots.** Retail AI aimed shots steer at player 1. The target search (80109F94 ahead, 8010A2AC behind) works in the owner's matrix (+0x80, 4.12 fixed point). "Ahead" means y ≥ 12, y ≥ |x| and y < 8001, plus z < 401 for computer cars. The nearest wins, and computer cars are checked first (`src/vplus/fixes.c:4694-4697`). When computer cars fight each other, OpenTM2 aims at the car's own target instead (`src/vplus/fixes.c:4656-4693`, `decomp/files/src/port/port_ai.c:14-66`).
 - **Update throttle.** aiCarShouldUpdate (8011B7D8) skips unseen cars. OpenTM2 updates every car that is not broken up (`src/vplus/fixes.c:4656-4662`, `src/vplus/fixes.c:4804`).
 - **Wrecks.** An AI wreck burns only while its target is within 4320; otherwise it explodes at once (`src/vplus/fixes.c:8418-8422`).
 - **Lava.** 3 HP every 61 ticks, written straight to the record and bypassing carApplyDamage (`src/vplus/fixes.c:5644-5655`). In retail an AI car burned only near its target, and Minion never (`BALANCE_CHANGES.md:62-70`).
