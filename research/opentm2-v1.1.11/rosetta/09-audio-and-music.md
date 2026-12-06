@@ -8,7 +8,8 @@ menus after the title play sound 27 from the sound bank, as on the PlayStation. 
 DirectSound. Their sound codes are program numbers in one bank file, `GRY\UA2C.GRY`, and they are played through
 the PlayStation's own sound API with the same argument order: `soundPlay(code, distance, pan, volume)`. Several codes
 OpenTM2 names are found at work with the same numbers: the death screams 25/26, the menu loop 27 and Mr. Slam's lift
-57. Each car's engine and special sounds follow one arithmetic rule from the car type code. In the x97n test-kit exe the
+57. From Hammerhead to Shadow, each car's engine and special sounds follow one arithmetic rule from the car type code;
+Sweet Tooth, Minion and Dark Tooth are exceptions. In the x97n test-kit exe the
 CD search is patched to accept the game folder, so music plays only from a real disc in the default CD drive;
 otherwise the game stays silent and shows no error. The PlayStation-style music and effects volume setters are in the
 exe but nothing calls them; volume goes through the Windows mixer. The TM2 PC mod is not blank on audio: it already
@@ -25,8 +26,8 @@ This was a desk check made on 2026-12-06. The exe was disassembled, not run, and
 |---|---|
 | File | `TM2_V148x97n_windowed.exe`, the x97n test-kit exe of the TM2 PC mod (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
 | Imports used | `WINMM`: `mciSendCommandA`, `mciSendStringA`, `mciGetErrorStringA`, `aux*`, `mixer*`; `DSOUND`: `DirectSoundCreate`; `KERNEL32`: `GetDriveTypeA`; `ADVAPI32` (registry) |
-| OpenTM2 v1.1.11 (MIT), read as data | Music and CD audio: `src/runtime/cd_audio.c:1-11,450-457`, `src/music/music.c:1-23,43-61,251-253`, `src/mods/mod_arena.c:287-290`, `docs/ARENA_LOADING.md:42-44`; title and menu music, the music object and the volumes: `src/ui/options.c:10798-10831,13405-13438`; the sound API: `src/vplus/fixes.c:37-38,609-657,1148-1149,5033`, `src/vplus/four.c:332-353`, `src/ui/options.c:7606-7612,15782`; character sounds: `src/vplus/mod_sounds.c:1-15`, `src/mods/mod_wav.c`, `src/mods/mods.h:81`, `docs/MODDING.md:37-48,169-170`; settings block: `src/profile/profile_hooks.c:8-10` |
-| Earlier pilots used | [01](01-car-stats.md) (stats block at car `+0x138`, type codes), [02](02-ai-and-difficulty.md) (settings block `0x624EA8`, level byte `0x624EC7`, mode byte `0x624EA8`), [03](03-weapons-and-specials.md) (gun fire `0x443C9C`, special-fire switch `0x4401FC` and its per-car cases) |
+| OpenTM2 v1.1.11 (MIT), read as data | Music and CD audio: `src/runtime/cd_audio.c:1-11,450-457`, `src/music/music.c:1-23,43-61,251-253`, `src/mods/mod_arena.c:287-290`, `docs/ARENA_LOADING.md:42-44`; title and menu music, the music object and the volumes: `src/ui/options.c:10796-10833,10877-10879,13405-13438`; the sound API: `src/vplus/fixes.c:37-38,609-657,1148-1149,5033`, `src/vplus/four.c:332-353`, `src/ui/options.c:7606-7612,15782`; character sounds: `src/vplus/mod_sounds.c:1-15`, `src/mods/mod_wav.c`, `src/mods/mods.h:81`, `docs/MODDING.md:37-48,169-170,192-194`; settings block: `src/profile/profile_hooks.c:8-10` |
+| Earlier pilots used | [01](01-car-stats.md) (stats block at car `+0x138`, type codes), [02](02-ai-and-difficulty.md) (settings block `0x624EA8`, level byte `0x624EC7`, mode byte `0x624EA8`), [03](03-weapons-and-specials.md) (gun fire `0x443C9C`, special-fire switch `0x4401FC` and its car tree from `0x440621`), [06](06-car-slots-and-car-files.md) (computer-car count `0x624EAA`) |
 
 Method: static disassembly with Python, `pefile` and `capstone`, from import slots, strings, relocations, vtables and
 argument shapes. New scripts: `audio_iatcalls.py`, `audio_vcalls.py`, `audio_callargs.py` and `audio_grydump.py` in
@@ -37,22 +38,22 @@ argument shapes. New scripts: `audio_iatcalls.py`, `audio_vcalls.py`, `audio_cal
 
 | id | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
 |---|---|---|---|---|
-| F1 | Music is CD-DA from the disc's audio tracks, and the game loops a track itself (`src/runtime/cd_audio.c:1-11`) | CD class, static object `0xC850BC`: open `0x4B858C`, close `0x4B8694`, play `0x4B86DC`, operation dispatcher `0x4B8B40`, monitor thread `0x4B902C` | All 25 `mciSendCommandA` calls sit in `0x4B8604`-`0x4B9067`: `MCI_OPEN` of `"cdaudio"` or of `X:` as device type `0x204` (CD audio), time format 10 (TMSF), `MCI_PLAY` from track N to N+1; every 3000 ms the thread replays a stopped track | high |
+| F1 | Music is CD-DA from the disc's audio tracks, and the game loops a track itself (`src/runtime/cd_audio.c:1-11`) | CD class, static object `0xC850BC`: open `0x4B858C`, close `0x4B8694`, play `0x4B86DC`, operation dispatcher `0x4B8B40`, monitor thread `0x4B902C` | All 25 `mciSendCommandA` calls sit in `0x4B8604`-`0x4B9067`: `MCI_OPEN` of `"cdaudio"` or of the drive letter alone (`"%c"`) as device type `0x204` (CD audio), time format 10 (TMSF), `MCI_PLAY` from track N to N+1; every 3000 ms the thread replays a stopped track | high |
 | F2 | The music object `D_80180BCC` keeps its vtable at object `+8`; slot 2 with 11 starts the title music, slot 3 stops it (`src/ui/options.c:10815,10823,13408,13433`) | Music object: vtable `0x4E62AC` stored at `+8` by `0x4B92B0`; pointer in `0x626014` | Slots: `+0` empty, `+4` play(track) `0x4B92E0`, `+8` pause `0x4B931C`, `+0xC` resume `0x4B9334`; current track at `+4` | high |
 | F3 | `roundStartMusic(level)`: "the music mode is level + 1"; levels 1-8 are the arenas, 10-12 the secret ones, which "play another arena's track" (`src/mods/mod_arena.c:287`, `docs/ARENA_LOADING.md:42-44`, `src/music/music.c:51`) | `0x473F60`, called once at match start (`0x475E17`) with the level byte `0x624EC7` | Track = level + 1; level 10 -> 8, 11 -> 2, 12 -> 6 (Holland's, Los Angeles' and New York's tracks); mode byte 0 -> 10; boss flag -> 11 | high |
-| F4 | The title starts music slot 2 with 11; choosing an item stops it (slot 3, 11) and starts the submenus' loop, sound 27; left alone, the music fades (`src/ui/options.c:10802,13405-13438`) | Title screen `0x478D6D`-`0x478E4B` | Play track 11; then either a fade (`0x46FDF8`) or `soundPlay(0x1B, 0, 0, 99)` + update + flush; then pause track 11 | high |
+| F4 | The title starts music slot 2 with 11; choosing an item stops it (slot 3, 11) and starts the submenus' loop, sound 27, with `soundPlay(27, 0, 0, 99)`, update and flush; left alone, it goes to the attract demo and first calls `800D3A44` with `VOL_SERIAL`, then slot 3 with 11 (`src/ui/options.c:10801-10807,10877-10879,13405-13438`) | Title screen (`0x4780FC`), music at `0x478D6D`-`0x478E4B` | Play track 11; then, on menu exit code 3 (the attract demo `0x477B90` is next), a fade of the CD volume (`0x46FDF8`), else `soundPlay(0x1B, 0, 0, 99)` + update + flush; then pause track 11 | high (the demo reading: medium) |
 | F5 | Dark Tooth fight: flag `audioDarkToothMusicFlag` (`80180A05`), "music modes 11 then 10, alternating as each song ends" (`src/music/music.c:251-253`) | Flag byte `0x621181` (get `0x46FC04`, set `0x46FC0C`, clear `0x46FC14`); end callback `0x46FCC0`, installed at `0x459E65` | `0x473F60` picks 11 when the flag is set; the callback toggles `0x4E7CC4` (starts at 11) between 10 and 11 and plays it | high |
-| F6 | The CD volume `VOL_SERIAL` (`80180E0C`) is clamped, and "the upper clamp is overwritten by the lower one" (`src/ui/options.c:10816-10831`) | CD volume `0xC85098`, limits `0xC8507C` (low) and `0xC85080` (high); applied with `auxSetVolume` through `0x4B8F48` | The same lost upper clamp (`cmp` with no branch) in the setter `0x46F9A8` and in nine inline copies; the music volume `0x4E7CC0` (starts at 127) and the effects volume `0xC8508C` have setters with no callers | high |
+| F6 | The CD volume `VOL_SERIAL` (`80180E0C`) is clamped, and "the upper clamp is overwritten by the lower one" (`src/ui/options.c:10816-10831`) | CD volume `0xC85098`, limits `0xC8507C` (low) and `0xC85080` (high); applied with `auxSetVolume` through `0x4B8F48` | The same lost upper clamp (`cmp` with no branch) in the setter `0x46F9A8`, in the uncalled CD-volume setter `0x485E10` and in nine inline copies; `auxSetVolume` always gets the unclamped value; the music volume `0x4E7CC0` (starts at 127) and the effects volume `0xC8508C` have setters with no callers | high |
 | F7 | (PC only) The PC game looks for its CD with `GetDriveTypeA` | Five drive-search loops `0x498F7D`-`0x4998D3`; drive letter `0xA3A5D0` | In x97n every loop starts at `0x2E` (`'.'`), and the CD-ROM test is NOPed: the game folder is the "CD". A non-letter makes the CD class open the default `cdaudio` device | high (code); origin open |
 | F8 | (PC only) Movies | Movie player `0x4B9BF8`-`0x4BA357` | 27 `mciSendStringA` commands (`open %s alias mov ...`, `setaudio mov volume to %i`); in x97n each calls the mod's logger `0xE13100` (`TM2MCI.LOG`), which forwards to `mciSendStringA` | high |
 | F9 | (PC only) The PlayStation mixes on its SPU | DirectSound object `0xC850EC`; set-up `0x4B94F4` | `DirectSoundCreate`, `SetCooperativeLevel(2)` (priority), primary buffer flags `0xC1`, format 11025 Hz, 16 bits, stereo, played looping; the "could not be initialized" message (index 21) is never shown | high |
 | F10 | Samples are kept in sound RAM: `UACORE.VAB` from boot plus the arena's bank; a sound is a program ("program 0x1B" = sound 27) (`src/vplus/mod_sounds.c:3`, `src/vplus/fixes.c:37-38`) | One bank, `GRY\UA2C.GRY` (folder slot 5, from the registry value `Sounds`); loader `0x4BB1F0` | Magic `0x03067027`; programs (instances, one tone, voices), then waves with a PCM format header; one DirectSound buffer per voice; at most 70 waves and `0x2625A0` bytes of wave data | medium-high |
-| F11 | `soundPlay(code, port, pan, volume)` `800D3334`, `soundStop` `800D3464`, `soundUpdate` `800D34C0`, `soundFlush` `800D34E8`, player loops `800D3244`/`800D328C` (`src/vplus/fixes.c:609,657,1148-1149`, `src/vplus/four.c:332,349`) | `soundPlay` `0x46F8B0` (EAX code, EDX distance, EBX pan, ECX volume); `soundStop` `0x46F918`; update `0x46F94C`; flush `0x46F958`; player loops `0x46F840`/`0x46F860`; instance loops `0x46F878`/`0x46F898` | The same argument order in Watcom's registers; OpenTM2's `soundPlay(0x18, 0, 0, 99)` then update and flush appears as-is (`0x45EEFC`-`0x45EF33`); the code indexes the program table (`code * 12` at `0x4BB9C4`) | high |
-| F12 | `carDestroyed`: sound 25 (male) at distance / 3 and volume 47, sound 26 (female) at distance / 2 and volume 99, by car type (`src/vplus/fixes.c:634-643`) | `0x45A51D`-`0x45A572` | Types `0x30`, `0x60`, `0xA0` get `0x1A` at distance / 2; the others get `0x19` at distance / 3. Both use volume 99, not 47 | high |
-| F13 | Mr. Slam's lift is sound 57, started by `weaponSlamSwingUpdate` each frame the claw closes (`src/vplus/fixes.c:620`) | Code `0x39` (57) in the per-frame routine `0x430BB4` (and `0x4316B4`); special sounds in the fire switch `0x4401FC` | Special sound = `2 * (type >> 4) + 33` for every case pilot 03 located; for Mr. Slam (`0xC0`) that is 57. Mr. Slam's fire case arms the state block that gates `0x430BB4` | high |
+| F11 | `soundPlay(code, port, pan, volume)` `800D3334`, `soundStop` `800D3464`, `soundUpdate` `800D34C0`, `soundFlush` `800D34E8`, player loops `800D3244`/`800D328C` (`src/vplus/fixes.c:609,657,1148-1149`, `src/vplus/four.c:332,349`) | `soundPlay` `0x46F8B0` (EAX code, EDX distance, EBX pan, ECX volume); `soundStop` `0x46F918`; update `0x46F94C`; flush `0x46F958`; player loops `0x46F840`/`0x46F860`; instance loops `0x46F878`/`0x46F898` | The same argument order in Watcom's registers; OpenTM2's `soundPlay(0x18, 0, 0, 99)` has a PC twin with the same arguments (`0x45EEFC`-`0x45EF33`, inlined, with an instance counter); the code indexes the program table (`code * 12` at `0x4BB9C4`) | high |
+| F12 | `carDestroyed`: sound 25 (male) at distance / 3 and volume 47, sound 26 (female) at distance / 2 and volume 99, by car type; the female cars are Grasshopper, Outlaw 2 and Twister (`src/vplus/fixes.c:634-647`, `docs/MODDING.md:192-194`) | `0x45A51D`-`0x45A572` | Types `0x30`, `0x60`, `0xA0` (Outlaw 2, Grasshopper, Twister) get `0x1A` at distance / 2; the others get `0x19` at distance / 3. Both use volume 99, not 47 | high |
+| F13 | Mr. Slam's lift is sound 57, started by `weaponSlamSwingUpdate` each frame the claw closes (`src/vplus/fixes.c:620`) | Code `0x39` (57) in the per-frame routine `0x430BB4` (and `0x4316B4`); special sounds in the fire switch `0x4401FC`, and Hammerhead's in `0x41A3F4`-`0x41A456` | Special sound = `2 * (type >> 4) + 33` for all 12 cars from Hammerhead to Shadow (10 fire cases, Hammerhead's ram code and Mr. Slam's claw update); for Mr. Slam (`0xC0`) that is 57. Not universal: Sweet Tooth's case plays `0x3D`, Minion's `0x0D`. Mr. Slam's fire case arms the state block that gates `0x430BB4` | high |
 | F14 | A car's engine is a looping sample whose pitch follows the engine's revs (`src/vplus/mod_sounds.c:6-10`) | Per-car sound update `0x45B5F0`; code tree `0x45B7EC`-`0x45B923` | Engine code = `2 * (type >> 4) + 32` (Sweet Tooth `0x3C`, Minion `0x41`, Dark Tooth none); pitch = speed x 100 / stats `+0xB4`, at most 99, passed in the volume slot; the play routine uses it as pitch for exactly these codes | medium |
-| F15 | Player loops 0 (turbo) and 32 (exhaust flame, burn and lava loop) (`src/vplus/four.c:336`) | Turbo loop type 0 in `0x4168E4`; machine-gun loop type 9 in gun fire (`0x443D80`); loop `0x20` in `0x45B5F0` | `0x472F8C` sets a flag byte for types 0, 9 and `0x20`; type 9 becomes code `0x11` for the second player | medium |
-| F16 | (PC only; OpenTM2 calls the battle path "placed by the listener", `src/ui/options.c:7608`) | Listener `0x4B8010`; distance cut-off `0xC85040` = 2250; positional play `0x4B9168` | Volume = v x 127 / 99 x (2250 - d) / 2250; pan = asin(x / d) x 255 / pi; DirectSound volume = 2000 x ln(v / 127); piecewise-linear pan | high (code) |
+| F15 | Player loops 0 (turbo) and 32 (exhaust flame, burn and lava loop) (`src/vplus/four.c:336`) | Turbo loop type 0 in `0x4168E4`; machine-gun loop type 9 in gun fire (`0x443D80`); code `0x20` as a plain `soundPlay` in `0x45B5F0` | For side 0, `0x472F8C` sets a flag byte for types 0, 9 and `0x20` (`0x621184`, `0x621186`, `0x621182`, through setters) and plays the type; for other sides it plays only type 9, as code `0x11` (flag `0x621188`). No caller starts type `0x20` as a player loop | medium |
+| F16 | (PC only; OpenTM2 calls the battle path "placed by the listener", `src/ui/options.c:7609`) | Listener `0x4B8010`; distance cut-off `0xC85040` = 2250; positional play `0x4B9168`; voice volume applied in `0x4BBAF8` | Volume = v x 127 / 99 x (2250 - d) / 2250; pan = asin(x / d) x 255 / pi; DirectSound volume = 2000 x ln(v / 127); piecewise-linear pan | high (code) |
 | F17 | (PC only) OpenTM2 has its own music, effects and movie volumes (`src/runtime/cd_audio.c:450-457`) | Audio dialog (`shelldb3\audio_bg.pcx`); mixer code `0x485FD4`-`0x4897F0`; registry `UserVolume`, `SoundCardID`, `GameVolume` | Sets the Windows mixer's speakers volume, bass and treble, the CD-audio line (`0x1005`) and the wave-out line (`0x1008`); plays CD track 5 as a preview | medium |
 | F18 | (PC only) The TM2 PC mod's audio code | `0x4B9240` -> `0xE10800`/`0xE10820`; `0x12AC800`; `0x475E46`; NOPs at `0x4751F8`, `0x47521F`; `0xE13100`, `0x4BA15C` | A NULL guard in `soundStop`; WALL SOUND: `LEVELDB\DISH.WAV` read, parsed and played looping through a buffer made on the game's DirectSound object; DirectSound no longer shut down around one movie wrapper | high |
 
@@ -63,8 +64,9 @@ argument shapes. New scripts: `audio_iatcalls.py`, `audio_vcalls.py`, `audio_cal
   `0x4B855B`, and a destructor record `{3, 0x4B8694, 0xC850BC}` at `0x4E628C` closes it at exit.
 - **Fields:** `+0` MCI device id, `+4` from-track, `+8` to-track, `+0xC` the saved CD volume, `+0x10`/`+0x14` the
   thread handle and id, `+0x18` "opened", `+0x1C` volume control on, `+0x20` the end-of-track callback.
-- **Open (`0x4B858C`).** With a drive letter `A`-`Z` it opens `"X:"` as an element of type id `0x204`
-  (`MCI_DEVTYPE_CD_AUDIO`), shareable, with flags `0x3302`. Otherwise it opens the device type `"cdaudio"` by name.
+- **Open (`0x4B858C`).** With a drive letter `A`-`Z` it opens the letter alone as an element (format `"%c"` at
+  `0x4E36F4`, bytes `25 63 00`, so `"X"`, not `"X:"`) of type id `0x204` (`MCI_DEVTYPE_CD_AUDIO`), shareable, with
+  flags `0x3302`. Otherwise it opens the device type `"cdaudio"` by name.
   It then saves the CD's aux volume and sets the time format:
 
 ```
@@ -118,8 +120,10 @@ The vtable at `0x4E62AC` holds `0x4B9380` (an empty function), `0x4B92E0` (play)
 (resume). OpenTM2 calls the PlayStation's slots 2 and 3 to start and stop the title music
 (`src/ui/options.c:13408,13433`). The PC calls `+4` and `+8` with the same track, 11 (F4). So the PC's slot index is
 one less, as expected if the PS1's vtable has one more entry at its head; that is an inference. `audio_vcalls.py`
-lists every call: play at `0x46FCEC`, `0x46FD88`, `0x473FE5`, `0x478D7A` (11) and `0x486F61` (5); pause at
-`0x474374`, `0x474F34`, `0x475E5D`, `0x478E4B` (11) and `0x4877C5`; resume at `0x474452`.
+lists the calls through slots `+4` to `+0xC`: play at `0x46FCEC`, `0x46FD88`, `0x473FE5`, `0x478D7A` (11) and
+`0x486F61` (5); pause at `0x474374`, `0x474F34`, `0x475E5D`, `0x478E4B` (11) and `0x4877C5`; resume at `0x474452`.
+Its list misses two more calls, to slot 0, the empty function: `call dword ptr [edx]` at `0x473E4F` and `0x47725E`,
+each right after the sound set-up `0x472EC0`.
 
 ### F3. Each level's track: `roundStartMusic`
 
@@ -166,16 +170,20 @@ Hong Kong, (9: a mod hook), Suicide Swamp, Cyburbia and Roof Tops. There is no d
 The reading of the three secret-arena names is an inference; the mapping itself is the code above. OpenTM2's own rule
 is "level + 1" with level 13 having no music, and OpenTM2 gives each secret arena its own settings row because they
 play other arenas' tracks (`src/mods/mod_arena.c:287`, `src/music/music.c:51`). The track-10 case for mode 0 is a
-lead: OpenTM2 names settings mode 1 the tournament (`src/profile/profile_hooks.c:9`) but not mode 0.
+lead: OpenTM2 names settings mode 1 the tournament (`src/profile/profile_hooks.c:9`) but not mode 0. On the PC, the
+attract demo (F4) stores 0 in the mode byte and then runs the match start (`0x477C7B` `xor ah, ah`, `0x477C83`
+`mov [0x624ea8], ah`, `0x477D32` `call 0x475d34`; a twin at `0x477F38`-`0x477FE8`). So the demo plays track 10 by
+this rule (medium: static path only). The other writers of the mode byte store 7, 6, 5, 1 or a register's value;
+whether any of them stores 0 was not traced.
 
 ### F4. Title music and the menu loop
 
 ```
 00478d75  mov edx, 0xb
 00478d7a  call dword ptr [ebx + 4]       ; play track 11
-00478d7d  call 0x46f9dc                  ; music volume -> clamp -> 0xC85098 -> auxSetVolume
+00478d7d  call 0x46f9dc                  ; music volume: a clamped copy to 0xC85098, the unclamped value to auxSetVolume (F6)
 ...
-00478e11  cmp al, 3                      ; [0x50FB1C] == 3: left alone?
+00478e11  cmp al, 3                      ; menu exit code [0x50FB1C] == 3: the attract demo is next
 00478e1a  call 0x46fdf8                  ; fade the CD volume down
 00478e21  mov ecx, 0x63                  ; else: soundPlay(0x1B, 0, 0, 99)
 00478e26  mov eax, 0x1b                  ;   sound 27, the menus' loop
@@ -186,11 +194,22 @@ lead: OpenTM2 names settings mode 1 the tournament (`src/profile/profile_hooks.c
 00478e4b  call dword ptr [ebx + 8]       ; pause track 11
 ```
 
-The PlayStation title does the same: it plays slot 2 with 11 at the CD volume. Left alone, it calls `800D3A44` with
-`VOL_SERIAL` and then slot 3 with 11. On a choice it calls slot 3 with 11 and starts sound 27, the submenus' loop
-(`src/ui/options.c:10802,13405-13438`). The PC's fade `0x46FDF8` lowers the CD volume one step at a time from
-`0xC85098`. Each step is followed by a busy loop of 800 calls, not a timer. Sound 27 is also started at `0x481324`,
-`0x4824E6`, `0x485029` and `0x485060`, and stopped at `0x478120` and `0x484FCD`.
+The PlayStation title does the same: it plays slot 2 with 11 at the CD volume. Left alone, it goes to the attract
+demo: it calls `800D3A44` with `VOL_SERIAL` and then slot 3 with 11. On a choice it calls slot 3 with 11 and starts
+sound 27, the submenus' loop, with `soundPlay(27, 0, 0, 99)`, `soundUpdate` and `soundFlush`, as the PC does
+(`src/ui/options.c:10801-10807,10877-10879,13405-13438`). OpenTM2 does not say what `800D3A44` does. On the PC,
+`0x46FDF8` is a fade: it lowers the CD volume one step at a time from `0xC85098` to 0 through `auxSetVolume`, with a
+busy loop of 800 calls after each step, not a timer. That `800D3A44` is also a fade is an inference from the PC.
+
+- **Exit code 3 leads to the attract demo.** `[0x50FB1C]` is the exit code of the menu object `0x50FAD8` (`+0x44`).
+  Code 3 sends the menu to the screen in its field `+0xF88` (`0x46ACD3`). The title's menu set-up passes the title
+  screen `0x4780FC` and, for code 3, `0x477B90` (`0x478F20`-`0x478F3B`; stored at `0x46A0C2`). `0x477B90` saves the
+  settings block, sets the mode byte to 0, picks random computer cars with `rand()` (`0x4899C2`), runs the match start
+  `0x475D34` and then restores the block (`0x477B98`-`0x477D5E`). That is an attract demo, which fits OpenTM2's "left
+  alone: the attract demo" (`src/ui/options.c:13431`). What sets exit code 3 (presumably an idle timer) was not
+  traced, so the "left alone" reading is medium.
+- **Sound 27 elsewhere.** It is also started at `0x481324`, `0x4824E6`, `0x485029` and `0x485060`, and stopped at
+  `0x478120` and `0x484FCD`.
 
 ### F5. The Dark Tooth fight's two songs
 
@@ -209,7 +228,9 @@ The PlayStation title does the same: it plays slot 2 with 11 at the CD volume. L
 
 The fight starts on track 11 (F3), and each song's end then plays 10, 11, 10 and so on. That is OpenTM2's "music modes
 11 then 10, alternating as each song ends: TMLOGO, the menus' track, then TMLEVELS" (`src/music/music.c:251-253`).
-`0x46FD5C` is a second copy of the toggle. The toggle variable is never reset, so a second fight in the same session
+The flag is set at `0x4764DA`, in a match set-up that has just written 1 to the computer-car count `0x624EAA`
+(`0x4764AD` `mov dh, 1`, `0x4764B1` `mov [0x624eaa], dh`; pilot 06): a one-on-one match, as the Dark Tooth fight is.
+`0x46FD5C` is a second copy of the toggle, with no references. The toggle variable is never reset, so a second fight in the same session
 may start its alternation on the other song (not checked).
 
 ### F6. The volume variables and the lost upper clamp
@@ -221,7 +242,9 @@ may start its alternation on the other song (not checked).
 00473ffb  mov ebx, dword ptr [0xc8507c]  ; lower limit
 00474001  cmp eax, ebx
 00474003  jge 0x474007
-0047400a  mov dword ptr [0xc85098], eax  ; CD volume
+00474007  mov edx, dword ptr [esp]       ; the unclamped value again
+0047400a  mov dword ptr [0xc85098], eax  ; CD volume (clamped from below only)
+0047400f  mov eax, edx                   ; auxSetVolume is computed from the unclamped value
 00474011  shl eax, 0x10 ; sub eax, edx   ; x 0xFFFF
 00474020  idiv ebx                       ; / 100 (ebx = 0x64), capped at 0xFFFF
 00474039  shl eax, 0x10 ; add edi, eax   ; the same value for left and right
@@ -231,17 +254,22 @@ may start its alternation on the other song (not checked).
 - **The same bug in both games.** OpenTM2 writes the PlayStation's clamp out with the same flaw: "as the game: the
   upper clamp is overwritten by the lower one" (`src/ui/options.c:10831`). The PC's `0x46F9A8` (it stores into
   `0xC8508C`) has it too, as do nine inline copies (`0x46FCF4`, `0x46FD90`, `0x46FE0F`, `0x473FED`, `0x474377`,
-  `0x47445A`, `0x474F39`, `0x478D82`, `0x478E50`). At `0x475E60`, where the value is the constant 0, the compiler kept
+  `0x47445A`, `0x474F39`, `0x478D82`, `0x478E50`) and a standalone CD-volume setter, `0x485E10`, that nothing calls
+  (it stores `0xC85098` and calls `0x4B8F48`). At `0x475E60`, where the value is the constant 0, the compiler kept
   both stores: `0xC85098` first gets the upper-clamped value, then the lower-clamped original overwrites it
   (`0x475E79`, `0x475E87`), which is OpenTM2's wording exactly. A bug that survives in two compilers' output points to
   one C source.
+- **The clamp only reaches the stored copy.** Every copy reloads the unclamped input before it scales it for
+  `auxSetVolume` (`0x474007` `mov edx, [esp]`; `0x478DA4` reloads `[esp+0x5A0]`; `0x485E2E` `mov edx, [esp]`). So
+  only `0xC85098` (the fade's start and the saved setting) is clamped, and only from below. The CD gets the input x
+  `0xFFFF` / 100, capped at `0xFFFF`, in both channels.
 - **Which PS1 variable is which.** `0xC85098` plays the role of `VOL_SERIAL`: it feeds the fade, as `VOL_SERIAL`
   feeds the PlayStation's `800D3A44` in F4. The settings block saves `0xC85098` at `+0x32` (`0x624EDA`) and
   `0xC8508C` at `+0x33` (`0x624EDB`) (`0x47474D`-`0x474760`, `0x4772D4`-`0x4772EF`). So `0xC8508C` is probably the
   effects volume (`VOL_SFX`). The block layout differs from the PlayStation's, as pilot 02 found for the level and
   difficulty.
-- **Nothing calls the setters.** No call, jump or pointer reaches the effects-volume setter `0x46F9A8` or the
-  music-volume setter `0x46F9D4`. The same holds for DirectSound's master-volume functions `0x4B9A4C`, `0x4B9A90`
+- **Nothing calls the setters.** No call, jump or pointer reaches the effects-volume setter `0x46F9A8`, the
+  music-volume setter `0x46F9D4` or the CD-volume setter `0x485E10`. The same holds for DirectSound's master-volume functions `0x4B9A4C`, `0x4B9A90`
   and `0x4B9B34`. So the music volume `0x4E7CC0` keeps its initial 127 (more than 100, so the CD gets full scale), and
   `0xC8508C` reaches no sound.
 
@@ -264,6 +292,8 @@ may start its alternation on the other song (not checked).
 - **All five loops have the change.** They start at `0x2E`, and their CD-ROM tests are NOPed (`0x498F7D`,
   `0x499445`, `0x4995B9`, `0x49971A`, `0x499892`). A real loop would count `A`-`Z` (`cmp ebx, 0x5a`), so this is a
   no-CD patch in the x97n exe. A stock exe has to show whether it came from the TM2 PC mod or from an older patch.
+  A sixth `GetDriveTypeA` call (`0x499869`) sits in a small helper, `0x49984C`, that tests one letter for
+  `DRIVE_CDROM` (`cmp eax, 5; sete al`). It is not patched, and no call, jump or pointer reaches it.
 - **Error paths.** With the patch, the search succeeds on its first try, so the "CDROM Error: The game disk is not in
   the CDROM drive" box (message index 22, retry or cancel; table `0x4E8840`, function `0x4BC660`) is not reached from
   the search at `0x499036`. The title's check at `0x478EF7` goes through the patched search `0x499884` as well.
@@ -308,8 +338,10 @@ four arguments to `mciSendStringA` and appends the command and the result to `TM
 The object is `0xC850EC`, with a destructor record `{3, 0x4B93CC, 0xC850EC}` at `0x4E62BC`. `0x472EC0` sets the
 distance cut-off (F16) and jumps to `0x4B90D0`, which runs the set-up and then stores 3 in the sound level
 `0xC850E0` whatever the result. Every sound call checks that level (`0x4B9150`). The message "DirectSound could not be
-initialized. The game will continue without sound effects." (index 21) has no caller. The wrappers for each
-`IDirectSoundBuffer` method sit at `0x4B9780`-`0x4B9A44`. `SetPan` (`0x4B99F8`) negates the pan when the object's
+initialized. The game will continue without sound effects." (index 21) has no caller. The range `0x4B9780`-`0x4B9A44`
+holds the wrappers for the `IDirectSound` calls (`DirectSoundCreate` `0x4B9780`, `SetCooperativeLevel` `0x4B9790`,
+`CreateSoundBuffer` `0x4B97B0`, `DuplicateSoundBuffer` `0x4B990C`) and for each `IDirectSoundBuffer` method.
+`SetPan` (`0x4B99F8`) negates the pan when the object's
 `+0x1C` flag (`0xC85108`) is set, so a swapped-stereo option exists, but no original code sets it (only the
 constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC8D`).
 
@@ -368,10 +400,12 @@ constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC
   `0x46F840` (one stack argument, the side), and `soundStopPlayerLoop(type, side)` is `0x46F860`. The instance loops
   `0x46F878`/`0x46F898` match OpenTM2's calls to `800D32BC`/`800D3304` with instance 20 + side
   (`src/vplus/four.c:332-353`).
-- **A PS1 call found as-is.** OpenTM2's call `soundPlay(0x18, 0, 0, 99)` (`src/vplus/fixes.c:5033`), always followed
-  by `soundUpdate` and `soundFlush` (`src/ui/options.c:15782`), appears in that shape. For example at
-  `0x45EEFC`-`0x45EF33`: code `0x18`, distance 0, pan 0, volume `0x63`, then `0x47314C` (update) and vtable slot 1
-  (flush, an empty function on the PC).
+- **A PS1 call found with the same arguments.** OpenTM2 calls `soundPlay(0x18, 0, 0, 99)`
+  (`src/vplus/fixes.c:5033`). The PC plays code `0x18` with distance 0, pan 0 and volume `0x63` at
+  `0x45EEFC`-`0x45EF33`, in an inlined call that passes an instance counter (`[0x4E7554]`, incremented each time)
+  instead of -1. It then calls `0x47314C` (update) and vtable slot 1 (flush, an empty function on the PC). OpenTM2
+  follows some other calls with `soundUpdate` and `soundFlush` the same way, for example `soundPlay(27, 0, 0, 99)` and
+  `soundPlay(29, 0, 0, 99)` (`src/ui/options.c:10877-10879,15782`), but not the call at `fixes.c:5033`.
 - **The PS1's "port" argument is a distance.** OpenTM2 scales it by 2/3 or 3/2 when it swaps the screams. On the PC
   it feeds the distance attenuation (F16).
 - **Codes are program numbers.** The request routine `0x4BB9C4` takes `program = manager[+4] + code * 12` and queues a
@@ -396,9 +430,10 @@ constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC
 0045a572  call 0x46f8b0                  ; soundPlay
 ```
 
-The codes and the distance divisors are OpenTM2's for `carDestroyed` (`src/vplus/fixes.c:634-643`). The male volume
-differs: 99 here against OpenTM2's 47. OpenTM2 lists no female cars; here they are type codes `0x30`, `0x60` and
-`0xA0`. Three more calls play `0x19` at volume 50 and double distance (`0x471EC7`, `0x472190`, `0x472466`). For
+The codes and the distance divisors are OpenTM2's for `carDestroyed` (`src/vplus/fixes.c:634-647`). The male volume
+differs: 99 here against OpenTM2's 47. OpenTM2's modding guide names the cars that get the female scream:
+Grasshopper, Outlaw 2 and Twister (`docs/MODDING.md:192-194`). Those are exactly the PC's type codes `0x60`, `0x30`
+and `0xA0`, a further independent match. Three more calls play `0x19` at volume 50 and double distance (`0x471EC7`, `0x472190`, `0x472466`). For
 code `0x19` at a volume other than 99, the play routine `0x472ED0` swaps in volume 75 and pitch 99 (`0x472F43`-`0x472F55`).
 OpenTM2 says the pedestrians use the male scream's sample (`docs/MODDING.md:192-194`); these three calls are
 probably theirs (not traced).

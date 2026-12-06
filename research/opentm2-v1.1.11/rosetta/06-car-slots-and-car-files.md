@@ -8,11 +8,15 @@ type codes (`0x10`-`0xF0`), with the same mapping between them. The session load
 `CARSDB\<code>.TPC` and `.DPC` load into packed buffers, with load groups 0 (arena), 1, 2, ... (cars). The PC model
 container is "DCPM", version `0x43`, with the PlayStation "DXSP" header layout. The loader relocates each model in
 place, using the base address in the file header. The textures are "TCPM", version `0x43`. Every car-number table
-has 14 or 15 entries. Eleven switches stop at `cmp 0xE`. The loaded-model table holds 15 models (`cmp 0xF`), and the
-car-object array holds 8 cars. The stock model buffer was very likely 1,200,000 bytes at `0x626018`. The mod replaced
-it with its 8 MB `.tm2dpc` section. The mod adds car numbers 15-63, each a 64-byte record at `0xE1B000`, and 16 of
-them are filled in. Their model ids `0x14xx`-`0x1Dxx` are remapped to a base type when the model is installed. A new
-type code beyond `0xF0` would need changes in every place listed under "What this means for the roadmap".
+has 14 or 15 entries. Eleven switches stop at `cmp 0xE`. The loaded-model table holds 15 models (`cmp 0xF`). The 8
+car objects (`0x898` bytes each) hold only the humans' cars. Computer cars use separate `0x880`-byte records: the stock
+resets clear 11 of them, and in x97n they sit in the mod's `.tm2bss` section, where the mod walks up to 14. The stock
+model buffer was very likely 1,200,000 bytes at `0x626018`. The mod replaced it with its 8 MB `.tm2dpc` section. The
+mod adds car numbers 15-63, each a 64-byte record at `0xE1B000`, and 16 of them are filled in. Their model ids
+`0x14xx`-`0x1Dxx` are remapped to a base type when the model is installed. The mod also rewrote 1,045 absolute
+operands in place to point into its own sections, so the stock addresses and sizes of those tables (the computer-car
+records among them) need a stock exe. A new type code beyond `0xF0` would need changes in every place listed under
+"What this means for the roadmap".
 
 ## What was examined
 
@@ -20,14 +24,15 @@ type code beyond `0xF0` would need changes in every place listed under "What thi
 |---|---|
 | File | the x97n test-kit exe, `TM2_V148x97n_windowed.exe` (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
 | Build | Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000` (`0x480000` bytes), `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000` (`0x800000` bytes, no file data) |
-| Code read | The session loader `0x4753A4`-`0x475A7C` and the car setup `0x475AF8`; the model install `0x4502B0`, its node walker `0x49EEE0` (start only) and object callback `0x44F20C`; the texture install `0x496FD8`; the model table `0x457428`; the car-object code `0x457468`-`0x45832A`; car select and line-up code `0x47766C`-`0x4777EB`, `0x47DEB8`-`0x47DF36`, `0x481AB7`; the ending code `0x485290`; the shell scene loader `0x4740A8`; the mod's car hooks in `.tm2mod` and `.tm2code` |
-| Method | Static only, with Python, `pefile` and `capstone`: linear and string-annotated disassembly, a byte-pattern scan for switches, jump-table dumps, direct-call cross-references, and the exe's base-relocation table. The `.reloc` table still lists every absolute operand of the original code, including operands the mod's hooks have overwritten. This shows what each hook displaced |
-| OpenTM2 v1.1.11 (MIT licence), read as data | `src/mods/mods.c:19-22` (car numbers 0-14); `tools/asset_check/hd_audit.c:100-102` (the PC disc's `CARSDB` files); `src/vplus/fixes.c:1170` (carIndexToType), `:1249-1259` (session load, 737,300 bytes from `0x80019C40`), `:1337-1345` (assetInstallImage, "DXSP" check, exit(-1)); `tools/art/santa.py:24,64-74` and `src/assets/uibuild.c:2010-2047` (DXSP and TXSP headers); `src/vplus/mod_cars.c:1-19,240,248,289-299,344-346,393-394,417-423` (mod cars, picture and movie tables, settings bytes, load groups, special templates); `src/vplus/four.c:55-60` (tournamentOpponentCount); `src/ui/options.c:1431-1449` (password decoder), `:6799-6816` (carIsSelectable), `:9407-9412` (movie player, winner movies). Short quotes in this note are from OpenTM2 by Tokatta007, MIT |
-| Searched for | The two-letter car codes and `CARSDB\`, `BIOS\`, `Movies\` strings; `cmp reg, 0xE` / `0xF` before a jump table; the magics "DCPM", "TCPM", "DXSP", "TXSP" and the version `0x43`; the stride `0x898` with its loop bounds; references to the settings block `0x624EA8`; `rand()` (`0x4899C2`) callers near the line-up code; references into `0x626018`-`0x9F6918` |
+| Code read | The session loader `0x4753A4`-`0x475A7C` and the car setup `0x475AF8`; the model install `0x4502B0`, its node walker `0x49EEE0` (start only) and object callback `0x44F20C`; the texture install `0x496FD8`; the model table `0x457428`; the car-object code `0x457468`-`0x45832A`; the computer-car setup `0x458340`-`0x458468`, the resets `0x4575C0`, the human count `0x475D34` and the computer-car stats call in `0x43B0CC`; car select and line-up code `0x47766C`-`0x4777EB`, `0x47DEB8`-`0x47DF36`, `0x481A23`-`0x481AE3`; the ending code `0x485290` and the movie player `0x4751DC`; the shell scene loader `0x4740A8`; the mod's car hooks in `.tm2mod` and `.tm2code`, including its hooks on the texture install (`0x496FE0`), on sprintf (`0x4B27E6`), on the stats tail (`0xE11700`), on carIsSelectable (`0xE1AA70`, `0xE12BA1`) and the opponent caps (`0xE12E5A`) |
+| Method | Static only, with Python, `pefile` and `capstone`: linear and string-annotated disassembly, a byte-pattern scan for switches, jump-table dumps, direct-call cross-references, and the exe's base-relocation table. The `.reloc` table still lists every absolute operand of the original code, including operands the mod's hooks have overwritten. This shows what each hook displaced. It also shows 1,045 operands in `BEGTEXT` and `DGROUP` that the mod rewrote in place to point into its own sections, 982 of them into `.tm2bss` (`cars_inplace.py`). Their stock values are not in the file any more |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `src/mods/mods.c:19-22` (car numbers 0-14); `tools/asset_check/hd_audit.c:100-104` (the PC disc's `CARSDB` files); `src/vplus/fixes.c:1170` (carIndexToType), `:1249-1259` (session load, 737,300 bytes from `0x80019C40`), `:1337-1345` (assetInstallImage, "DXSP" check, exit(-1)); `tools/art/santa.py:24,64-74` and `src/assets/uibuild.c:2010-2047` (DXSP and TXSP headers); `src/vplus/mod_cars.c:1-19,240,248,289-299,344-346,393-394,417-423` (mod cars, picture and movie tables, settings bytes, load groups, special templates); `src/vplus/four.c:55-60` (tournamentOpponentCount); `src/ui/options.c:1431-1449` (password decoder), `:6799-6816` (carIsSelectable), `:9407-9412` (movie player, winner movies). Short quotes in this note are from OpenTM2 (MIT licence) |
+| Searched for | The two-letter car codes and `CARSDB\`, `BIOS\`, `Movies\` strings; `cmp reg, 0xE` / `0xF` before a jump table; the magics "DCPM", "TCPM", "DXSP", "TXSP" and the version `0x43`; the strides `0x898` and `0x880` with their loop bounds; references to the settings block `0x624EA8`; `rand()` (`0x4899C2`) callers near the line-up code; references into `0x626018`-`0x9F6918` |
 
 Name used below: the **car number** is the car-select index 0-14 (OpenTM2's "car-select numbers"). The **type code**
-is `0x10`-`0xF0`. The **slot** is a car object in the match (0-7). The **model index** is an entry in the
-loaded-model table (0-14).
+is `0x10`-`0xF0`. The **human slot** i is one of the 8 car objects (0-7), which hold the humans' cars. The
+**computer index** j numbers the computer cars, which have their own records (F9). The **model index** is an entry in
+the loaded-model table (0-14).
 
 ## Findings
 

@@ -530,8 +530,8 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   sets a start-point list per level variant, with 8 to 15 entries (19 setters from `0x43BDD4` to `0x43CD01`), and
   deals them out at random (`0x43289C`: `rand() % count`, then the first free flag). The picker is called by the
   Endurance re-deal (`0x432823`, F7), the player setup (`0x437B5B`, and `0x437C12`, which picks again when another
-  player's car is closer than 400), the computer-car setup (`0x43B097`) and the TM2 PC mod's own respawn (`0xE16DF3`, see "Not
-  found / open").
+  player's car is closer than 400), the computer-car setup (`0x43B097`) and the TM2 PC mod's own respawn
+  (`0xE16DF3`, see "Not found / open").
 - **The limit.** There are 15 used flags and at most 15 start points, the same number as the car slots (F3). Which
   variant goes with which level was not traced.
 
@@ -602,8 +602,8 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   arrays have 8 entries and are cleared at each level start (`0x4576B7`: `cmp eax, 0x20`).
 - **A leaver's car is wrecked.** In a match, the stock code sets the leaver's HP to -1, so the normal death path
   destroys the car (and in modes 5 and 6 may end the match, F7). In the x97n exe the leaver path first runs the mod's
-  hook at `0x4641D7` (`call 0x12AC4D0`), which checks whether the leaver was the host. OpenTM2 instead hands the car to a computer driver
-  (`src/vplus/fixes.c:7797`).
+  hook at `0x4641D7` (`call 0x12AC4D0`), which checks whether the leaver was the host. OpenTM2 instead hands the car
+  to a computer driver (`src/vplus/fixes.c:7797`).
 - **The host change is handled.** On `DPSYS_HOST` the new host sets its own host flag (the same flag the create path
   sets at `0x4AA6B0`), announces itself and resets the per-player tables. This is DirectPlay's host migration
   reaching the game. The TM2 PC mod hooks this message and `DPSYS_SESSIONLOST` for its HOST LEFT page.
