@@ -36,9 +36,9 @@ PC mod's tuned stack. Some terms:
 
 | Area | OpenTM2 v1.1.11 (source) |
 |---|---|
-| Modes | Tournament, Challenge Match with custom game types (Deathmatch, Juggernaut, Gun Game, Hunted, King of the Hill, teams), custom and Versus tournaments, Survival (`README.md:16-28`; [note 09](../subsystems/09-ui-modes-local-play.md)) |
+| Modes | Tournament, Challenge Match with custom game types (Deathmatch, Juggernaut, Gun Game, Hunted, King of the Hill, teams), custom and Versus tournaments, Survival (`README.md:18-28`; [note 09](../subsystems/09-ui-modes-local-play.md)) |
 | Picture | Video defaults: widescreen on, borderless window, no wobble, depth buffer on, 60 fps, farthest draw distance (`src/settings.c:68`); resolution auto or 1-8 times 240 lines (`src/settings.c:72-74`; F9 cycles it, `src/runtime/gpu_psyz.c:360`); textures "sharpest" uses 108 of the 1997 PC version's arena textures (`docs/FIRST_RUN_SETUP.md:76-84`); Direct3D 12 or Vulkan (`src/settings.c:91-92`) |
-| Local play | Up to four players in split screen and up to 16 cars (`README.md:17`) |
+| Local play | Up to four players in split screen and up to 16 cars (`README.md:19`) |
 | Online | Rollback over UDP, a server browser, friends, playlists, a relay when direct connection fails ([note 12](../subsystems/12-netcode.md), [note 13](../subsystems/13-master-server-ranked.md)); both players need the exact same exe (`src/net/lobby.c:93-114`, `:721-723`); online always applies its balance rules (`src/vplus/vplus.c:306`) |
 | Extras | Kill cam, replays of every match, photo mode with rewind ([note 11](../subsystems/11-vplus-features-routes-hud.md)); mods for characters, skins and arenas ([note 15](../subsystems/15-mods-system.md)) |
 
@@ -145,7 +145,8 @@ that hide behind walls, and the DEBUG pages ([FEATURE_GAPS](../FEATURE_GAPS.md) 
 **Phase 6: mods**
 
 - [ ] 18. Install one character mod and one arena mod into OpenTM2's `mods/characters/` and `mods/arenas/` folders. The
-      `mods/README.txt` and the `_TEMPLATE` guides explain the files; `OpenTM2.exe --check-mod` checks a folder. Use only
+      `mods/README.txt` and the `_TEMPLATE` guides explain the files; `OpenTM2.exe --check-mod <folder>` checks one
+      (`src/main.c:691`). Use only
       mods the owner chose and keep them private. Check that each appears in the Options pages, then play one match
       with each. Note how easy it was and what broke.
 
