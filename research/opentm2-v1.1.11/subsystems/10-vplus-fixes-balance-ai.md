@@ -321,14 +321,14 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
   - Paris 3, Amazonia 4, New York 5, Antarctica 6, Holland 7.
   - Hong Kong 8, Dark Tooth's level (`src/vplus/fixes.c:3312`).
   - Suicide Swamp 10, Cyburbia 11, Roof Tops 12.
-  - Los Angeles and Moscow are probably 1-2 (unconfirmed); level 9 is unknown.
+  - Los Angeles 1, Moscow 2; level 9 has no arena (`src/ui/options.c:494-496`).
 
 ## Quality, maturity and risks
 
-**Maturity.** The code is mature and instrumented. The test switches are `TM2PC_TEST_PRE42`, `TM2PC_BAL_OFF`, `TM2PC_BAL2_OFF`, `TM2PC_RETAIL_MOODS`, `TM2PC_TEST_AI_FIRE`, `TM2PC_AI_TRACE`, `TM2PC_MINE_DEBUG` and `TM2PC_TEST_VISUAL_MASK`. Comments cite decomp documents that are not in the archive (AI_VS_AI.md, AI_LIVES.md, BALANCE.md, CAR_STATS.md, SURVIVAL.md).
+**Maturity.** The code is mature and instrumented. Test switches include `TM2PC_TEST_PRE42`, `TM2PC_BAL_OFF`, `TM2PC_BAL2_OFF`, `TM2PC_RETAIL_MOODS`, `TM2PC_TEST_AI_FIRE`, `TM2PC_AI_TRACE`, `TM2PC_MINE_DEBUG` and `TM2PC_TEST_VISUAL_MASK` (the slice's code reads over 100 `TM2PC_` variables). Comments cite decomp documents that are not in the archive (AI_VS_AI.md, AI_LIVES.md, BALANCE.md, CAR_STATS.md, SURVIVAL.md).
 
 **Documentation drift.**
-- `docs/VANILLA_PLUS.md:79` calls bits 9 and 14 reserved, but `src/vplus/vplus.c:286` uses them.
+- `docs/VANILLA_PLUS.md:79` calls bits 9 and 14 reserved, but `src/vplus/vplus.c:287`, `src/vplus/vplus.c:296` and `src/vplus/vplus.c:299` use them.
 - The doc's `carsel_stats` key (`docs/VANILLA_PLUS.md:40`) is not in `src/`.
 - Santa is listed as planned (`docs/VANILLA_PLUS.md:86-93`).
 - `vplus.h` comments say 5 mines, Grasshopper 18 and Shadow 28. The v1.1.11 log says 3, 20 and 25.
@@ -363,10 +363,10 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
   - return 0 from the aiCarShouldUpdate equivalent;
   - clear the control block each tick;
   - copy OpenTM2's "out of play" state (+0x501 = 4, +0x034 = 0).
-- **N14 (bot metrics): knowledge.** The carApplyDamage signature and id map give a single damage-logging point. The AI trace and fire counter (`src/vplus/secret_routes.c:126-137`) show what to log.
+- **N14 (bot metrics): knowledge.** The carApplyDamage signature and id map give a single damage-logging point. The AI trace (`src/vplus/fixes.c:2863-2885`) and fire counter (`src/vplus/secret_routes.c:126-137`) show what to log.
 - **N15 / N17 / N18 (stronger AI, levels, AI nodes): knowledge, plus a technique.** The route node and section-table formats, the start-point tables, the unfinished retail secret-arena routes, and the New York, unjam and give-up rules.
 - **N16 / F9 (per-car stats, vehicle templates): knowledge, plus a technique.** The stats schema with safe ranges, the geometry fields, and `portCarProfile`'s patch list as a data-driven car format.
-- **D7-D10 / F6 (imported cars): knowledge.**
+- **D9-D10 / F6 (imported cars): knowledge.**
   - Car groups prevent the shared-table failure.
   - VRAM limits the car types per arena.
   - Retail fits only 6-10 cars, which is relevant to the TM2 PC mod's bigger model block.
@@ -374,11 +374,11 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
   - The radar blip RGB location.
   - The shield colour comes only from the primitive colour word (asset 2217, cloned per team, `src/vplus/fixes.c:6506-6608`).
   - Team recolours use an HSV shift in VRAM (`src/vplus/fixes.c:7082-7370`).
-- **N7-N10 (fire everywhere): knowledge.** The 4320 wreck rule, the lava rule, and the GroundFires hook (8010C160).
+- **N7-N10 (fire F2-F5: glow, smoke, trails, car fire): knowledge, mostly for N10.** The 4320 wreck rule, the lava rule, and the GroundFires hook (8010C160, `src/profile/feat_hooks.c:734-761`).
 - **D11 (car flicker): technique.** Drawing each view's own car first keeps queue or buffer overflow from dropping the player's car. This helps only if the flicker comes from overflow; untested.
 - **D1 (tunnel seam): technique, low confidence.** A clear colour that matches the surroundings hides T-junction cracks.
 - **D2 (front-end text colour): knowledge, low confidence.** The font templates at 0x80187238.
-- **N12 / F1 / F3 / F4 (online): technique.** The host forces one rule set, hooks use no host random numbers, and settings that change the simulation are disabled online.
+- **N12 / F1 / F4 (online): technique.** The host forces one rule set, hooks use no host random numbers, and settings that change the simulation are disabled online.
 
 ## Open questions
 

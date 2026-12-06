@@ -59,7 +59,7 @@ The test hooks also encode much PS1 game knowledge: car-record fields, the damag
   - It is fast: "1,200 frames take 0.8 seconds headless" (`docs/RUNTIME.md:74`).
   - The scenario harness still runs windowed, in real time, because it compares screenshots.
 - **Determinism traps OpenTM2 found and pins down:**
-  - Animation code on the drawing side draws from the game's one `rand()` stream (the BIOS LCG word at `0x80009010`). It now gets a stream of its own (`src/vplus/interp.c:735-758`).
+  - Animation code on the drawing side draws from the game's one `rand()` stream (the BIOS LCG word at `0x80009010`). It now gets a stream of its own (`src/vplus/interp.c:735-759`).
   - Retail AI updates skip "unseen" cars, so they depend on the cameras (`docs/HARDENING.md:48`).
   - The radar's `rand()` call runs once per view (`:47`).
   - Doubles are used in distance tests (`:55`).
@@ -70,8 +70,8 @@ The test hooks also encode much PS1 game knowledge: car-record fields, the damag
 
 | Hook | Behaviour | Where |
 |---|---|---|
-| `TM2PC_UI_SCRIPT` | Menu presses, one comma-separated token per step from tick 600. Each is held 3 ticks then released for 9; `-` waits; each step is logged as "script: step N x on PAGE" | `src/ui/options.c:9305-9309,9353-9389` |
-| Screen scripts | `TM2PC_CARSEL_SCRIPT` and `_P2.._P4`, `TM2PC_P2_SCRIPT..P4`, `TM2PC_PAUSE_SCRIPT[_AFTER]`, `TM2PC_TMENU_SCRIPT`, `TM2PC_NET_SCRIPT` | `options.c:14395-14399,15854-15855` |
+| `TM2PC_UI_SCRIPT` | Menu presses, one comma-separated token per step from tick 600. Each is held 3 ticks then released for 9; `-` waits; each step is logged as "script: step N x on PAGE" | `src/ui/options.c:9305-9309,9353-9385` |
+| Screen scripts | `TM2PC_CARSEL_SCRIPT` and `_P2.._P4`, `TM2PC_P2_SCRIPT..P4`, `TM2PC_PAUSE_SCRIPT[_AFTER]`, `TM2PC_TMENU_SCRIPT`, `TM2PC_NET_SCRIPT` | `options.c:14396-14398,15854-15855` |
 | `TM2PC_PAD1..4_SCRIPT` | `"V:cross+up,V2:-"` holds buttons from VBlank V to the next entry. Parsed once (re-parsing cost a third of a frame, `hle.c:120-121`) and masked into the active-low pad word | `src/runtime/hle.c:92-152,163` |
 | `TM2PC_PAD_SCRIPT_BATTLE` | Counts VBlanks from each battle's start. A car that moved under 120 units in 45 VBlanks backs out for 90 VBlanks, then drives on turning for 40 (`UNSTICK_*`) | `hle.c:26-89` |
 | `--tape`, `--tape-vblank` | One hex pad word per frame boundary (or per VBlank). Player 1 is the low half, in the decoded format of `8014A31C` | `src/main.c:9-13,158-172,454-469` |
@@ -212,7 +212,7 @@ My own parse of all 29 files (read as data, nothing run) found:
 | Scenario harness | 114 scenarios (98 named, 16 generated; `tour` defined twice); a/b compare | `compare_builds.py:63-265,366-387` | shipped (dev only) |
 | Baselines | `--record` and `--check` of 29 scenarios, prefix compare, too-few-frames guard, screenshot hashes | `compare_builds.py:390-421` | shipped (dev only) |
 | Parallel jobs | N dev folders, longest-first scheduling | `compare_builds.py:424-499` | shipped |
-| Menu, pad and screen scripts | Fixed-timing menu steps; VBlank-indexed pads for 4 players; unstick routine | `options.c:9305-9389`, `hle.c:26-152` | shipped |
+| Menu, pad and screen scripts | Fixed-timing menu steps; VBlank-indexed pads for 4 players; unstick routine | `options.c:9305-9385`, `hle.c:26-152` | shipped |
 | Input tapes | Per frame or per VBlank pad words | `main.c:158-172,454-469` | shipped |
 | Test cheats | Kill, freeze, hurt, win-every, warp, Eiffel fall, AI trace, fire-request counter | `fixes.c:2796-2975`, `secret_routes.c:126-140` | shipped (disabled online, `HARDENING.md:84`) |
 | Function fixtures | Entry/exit state replay of single functions | `test_fixtures.py`, `fixture_runner.c` | partial (capture tools absent) |
@@ -227,7 +227,7 @@ My own parse of all 29 files (read as data, nothing run) found:
 All addresses are retail PS1 addresses (SCUS-94306). The PC exe differs (see Relevance).
 
 - **Car records.** `humanCars` `0x80187B10`, `0x814` bytes each; computer cars `0x80188B5C`, `0x854` each (`src/vplus/cars.h:23-38`, `src/runtime/rebase_table.h:16`). Camera and view bytes `+0x006..7`, `+0x00C..+0x08F` and `+0x10C..+0x113` are not game state (`cars.h:28-37`).
-- **Human fields used by the test hooks** (`fixes.c:2823-2826,2898-2903,2943-2971`, `hle.c:52-57`):
+- **Human fields used by the test hooks** (`fixes.c:2825-2826,2898-2901,2943-2969`, `hle.c:56-64`):
 
   | Offset | Field |
   |---|---|
@@ -241,7 +241,7 @@ All addresses are retail PS1 addresses (SCUS-94306). The PC exe differs (see Rel
   | `+0x1F0` | health |
   | `+0x6FC` | x, y, z position |
 
-- **Computer-car fields** (`fixes.c:2856-2884,2906-2911`, `secret_routes.c:133`, `fixes.c:4807`):
+- **Computer-car fields** (`fixes.c:2859,2868-2884,2907-2910`, `secret_routes.c:129`, `fixes.c:4807`):
 
   | Offset | Field |
   |---|---|
@@ -258,18 +258,18 @@ All addresses are retail PS1 addresses (SCUS-94306). The PC exe differs (see Rel
   | `+0x82E` | weapon cooldown |
 
 - **Globals.**
-  - `humanCarTotal` `0x80181014`, computer-car count `0x8018101C`, `aiCarTargets` `0x801879FC` (-1: the nearest player) (`fixes.c:2840,2869,2875`; `main.c:303`).
+  - `humanCarTotal` `0x80181014`, computer-car count `0x8018101C`, `aiCarTargets` `0x801879FC` (-1: the nearest player) (`fixes.c:2838,2841,2872`; `main.c:303`).
   - The level is at `0x8016475C+0x18` (`src/vplus/secret_routes.c:72`).
   - Route nodes `aiRouteNodes` at `0x801B1DE8`, 24 bytes each: x and y s32, z s16 at +8, link count s8 at +22. The node count is at `0x80180AD8`; start-point node ids at `0x801B2B28` (s16[15]) and their taken flags at `0x801B2B46` (`fixes.c:389-392,465-471`).
 - **Functions.**
-  - `carApplyDamage` `0x800E5628` (victim id, damage, 0, 0, attacker; -1 means none) (`fixes.c:2852,2965-2971`).
-  - The freeze "ice" `0x80124C00`, `worldWarpStart` `0x8011566C`, `eiffelTowerStartFall` `0x800D6710` (`fixes.c:2805,2812,2902`).
+  - `carApplyDamage` `0x800E5628` takes (victim object id, amount, direction, type, attacker id) (`fixes.c:2850,2961-2969,3009-3012`). Type 0 is a quiet wreck and type 1 a weapon's death; attacker -1 means none. A human's object id is h+1 for h < 7, 9 for h = 7, and h+3 above that; computer car k is 50+k.
+  - The freeze "ice" `0x80124C00`, `worldWarpStart` `0x8011566C`, `eiffelTowerStartFall` `0x800D6710` (`fixes.c:2806,2813,2901`).
   - `worldGroundHeightAt` `0x800EF340`, which drives the heightmap grid (`fixes.c:1538-1547`).
-  - `aiMovementUpdate` `0x800E8F38` (`secret_routes.c:134`), `aiCarShouldUpdate` `0x8011B7D8` (`src/overrides.json:79`), the spawn pick `0x800F636C` (`fixes.c:463`).
+  - `aiMovementUpdate` `0x800E8F38` (`secret_routes.c:131`), `aiCarShouldUpdate` `0x8011B7D8` (`src/overrides.json:79`), the spawn pick `0x800F636C` (`fixes.c:462`).
   - The feat hooks wrap launch `0x801052BC`, weapon hit `0x800DC65C`, destroyed `0x8011BE10` and pickup `0x8010AFC8` (`overrides.json:23-37`).
 - **Random numbers.**
   - BIOS `rand`: `seed = seed*0x41C64E6D + 0x3039`, which returns `(seed>>16)&0x7FFF`, with the seed at `0x80009010` (`src/runtime/bios.c:103-115`).
-  - The animations draw from it: `0x80151BC4`, `0x80151CB8`, `0x80151DF4` (`interp.c:741-758`).
+  - The animations draw from it: `0x80151BC4`, `0x80151CB8`, `0x80151DF4` (`interp.c:741-759`).
 - **Timing.**
   - The frame limiter `0x800D1628` waits for 3 fields, at a cap of 20 fps (`RUNTIME.md:78`).
   - The game's tick word, logged per frame, is at `0x8017EBF8` (`main.c:285-287`).

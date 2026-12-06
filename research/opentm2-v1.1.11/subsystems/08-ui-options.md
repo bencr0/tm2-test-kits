@@ -196,7 +196,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 | Custom music [music] | Per arena and menu: Default, Random, In order, Folder random, Folder in order, Song, Off; When a song ends; Include the arena's original song (`:834-905, 5909-5938`) |
 | Controls [controls], profile | Controllers; Player; Profile; Controller type: auto, PlayStation, Xbox (auto); Menu hints; Analog steering (on); Analog throttle (on); Disable backwards steering (on); Jump on L1 + R1 (off); Jump-Weapon Switch Safety: off, 50-250 ms (50); Easy Energy Attacks (off); Vibration 0-100% (100); Light bar: player/team colour, health, off; Layout: Standard, Run 'N Gun, Control Freak, Deadly Force, Custom (Standard) `keypad1`; 12 actions × 3 columns `p1_accelerate`, `p1_accelerate_key`...; 9 energy attacks; Start, Select, Scoreboard, Text chat, Push to talk; Previous/Next song `next_song`; Quit (`:5939-6071`; `docs/OPTIONS.md:37`) |
 | Controllers [controls] | Player 1-4 controller; connected list with lit dots; Recheck (`:6072-6094`) |
-| Vanilla Plus [vanilla_plus] | Mode: Original, Vanilla Plus, Custom `preset`; then 52 changes by category, on/off. Exceptions: car select multi (3 values), final kill cam (off, 1-3 shots), duplicate cars (locked) (`:6095-6121`) |
+| Vanilla Plus [vanilla_plus] | Mode: Original, Vanilla Plus, Custom `preset`; then 51 changes by category, on/off (52 defined, the camera-walls one retired: `src/vplus/vplus.c:170`). Exceptions: car select multi (3 values), final kill cam (off, 1-3 shots), duplicate cars (locked) (`:6095-6121`) |
 | Mods [mods] | Mod Cars in Random (on) `random_characters`; Mod Skins in Random `random_skins`; Skins, Vehicles, Arenas lists (`:5239-5295`; `src/mods/mods.c:580-591`) |
 | Online Settings [network] | Player ID; Show my username; High Ping Assist: off, auto `high_ping_assist`; Discord status `discord`; Discord join `discord_join`; Master servers; Mod download limit 10 MB to no limit (50) `mod_download_limit`; Friend requests (`:5329-5371`) |
 | Replays [replays] | Always record `record`; Replays kept 10-200 `keep`; per replay: Watch, Start from, Rename, Delete (`:5180-5238`) |
@@ -214,7 +214,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 - Byte 0 appears to be the mode, with 3 for Challenge (`:16993`).
 - The setters are in section 6.
 
-**Shell screens.** Title `8012DF84`, 1 Player `8012E908`, 2 Player `8012F5F8`, Options `80133C08`, attract `8012DE3C`, History `8013629C`, credits `80136A3C`, car select `801307EC` (ending at opponent select `80131EEC`), level select `8012FD30`, session runner `8012BE5C`, pause `80129528`, message lines `8012B5FC`, scroll text `80136BB0`, main loop `800D1318`, pad wait `801290CC`, screen wait `801291CC` (`src/overrides.json:33-119`). The game goes to the attract demo after 2020 idle VBlanks (`:10806-10807`).
+**Shell screens.** Title `8012DF84`, 1 Player `8012E908`, 2 Player `8012F5F8`, Options `80133C08`, attract `8012DE3C`, History `8013629C`, credits `80136A3C`, car select `801307EC` (ending at opponent select `80131EEC`), level select `8012FD30`, session runner `8012BE5C`, pause `80129528`, message lines `8012B5FC`, scroll text `80136BB0`, main loop `800D1318`, pad wait `801290CC`, screen wait `801291CC` (`src/overrides.json:33-119`; attract, History and credits, which are not wrapped: `:10813, 132, 13486`). The game goes to the attract demo after 2020 idle VBlanks (`:10806-10807`).
 
 **Passwords** (`:1431-1449`). Six base-5 symbols:
 
@@ -245,7 +245,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 - Car textures limit the total per arena, humans included: Paris 8, Hong Kong 9, Antarctica 10 (`:1541-1543`). The UI says computer cars go "up to 9; Paris 7, Hong Kong 8" (`:2214`).
 - With Dark Tooth (31 images), `boss_room` by level is {0,3,10,0,6,3,6,9,3,0,0,0,0} (`:1600-1612`).
 
-**Car order (inferred, `:2476-2480`):** Hammerhead, Outlaw 2, Warthog, Mr. Grimm, Grasshopper, Thumper, Spectre, Roadkill, Twister, Axel, Mr. Slam, Shadow, Sweet Tooth, Minion, Dark Tooth. This fits the password range (0-11) and the pause menu skipping cars 12 and 13.
+**Car order** (the game's car numbers 0-14, 14 being Dark Tooth: `src/profile/profile.c:35-38, 58`; the same list at `:2478-2480`): Hammerhead, Outlaw 2, Warthog, Mr. Grimm, Grasshopper, Thumper, Spectre, Roadkill, Twister, Axel, Mr. Slam, Shadow, Sweet Tooth, Minion, Dark Tooth. This fits the password range (0-11) and the pause menu skipping cars 12 and 13. Car select's columns start at Roadkill (7) (`:6789`).
 
 **Other rules:**
 
@@ -261,7 +261,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 
 **Scene-graph layout** (`team_walk`, `:15236-15266`), as node type: count offset / children offset. Type 0 (mesh): +0x10 / +0x0C (primitives); 1: +0x14 / +0x18; 3: +0x0B / +0x20; 4: +0x12 / +0x14; 5: +0x26 / +0x28; 9: +6 / +0x10.
 
-**Flags.** `0x801809E4` == 1 means a vertical split; `80181014` holds the human count (`:19879-19929`).
+**Flags.** `0x801809E4` == 1 means a vertical split (`:18616`); `80181014` holds the human count (`:19920`).
 
 ## Quality, maturity and risks
 
