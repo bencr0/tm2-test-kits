@@ -25,7 +25,7 @@ from OpenTM2's own source and documents.
 | File | `TM2_V148x97n_windowed.exe`, the x97n test-kit exe |
 | MD5 | `c4128b3ae5cd3172788f9174036a1f13` (checked) |
 | Layout | Image base `0x400000`; code `BEGTEXT` `0x410000`; data `DGROUP` `0x4E0000`; `.bss` `0x4F0000`; the TM2 PC mod's sections `.tm2mod` `0xE10000`, `.tm2code` `0x12A0000` and others |
-| OpenTM2 references | Special fields and templates `src/mods/mods.c:228-248`; their stock values `assets/mods/characters/_TEMPLATE/GUIDE.txt:106-120`; weapon block, energy kinds, ricochet pool and the LA quake fix in `src/vplus/fixes.c`; projectile, splash and damage hooks in `src/profile/feat_hooks.c`; balance changes in `BALANCE_CHANGES.md` and `docs/VANILLA_PLUS.md:36-71`; special damages in `src/profile/battle.h:92-93` |
+| OpenTM2 references | Special fields and templates `src/mods/mods.c:228-248`; their stock values `assets/mods/characters/_TEMPLATE/GUIDE.txt:106-120`; weapon block, energy kinds, ricochet pool and the LA quake fix in `src/vplus/fixes.c`; projectile, splash and damage hooks in `src/profile/feat_hooks.c`; balance changes in `BALANCE_CHANGES.md` and `docs/VANILLA_PLUS.md:36-71`; special damages in `src/profile/battle.h:92-93`; block offsets and the bullet pool in the port's patch to the decomp, `decomp/patches/0001-port-hooks.patch` |
 | Method | Static disassembly with Python, `pefile` and `capstone`: a linear listing of `BEGTEXT`, relocation-based cross-references, and walks of the `switch` compare trees. New scripts `tools/weap_*.py` (see [tools/README.md](tools/README.md)) |
 
 ## Findings
@@ -37,17 +37,17 @@ is `+0x138` and `+0x4EC`; the state block is `+0x9A` and `+0x68`.
 | id | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
 |---|---|---|---|---|
 | F1 | The game logic steps at 20 frames per second (`docs/RUNTIME.md:78`) | Tick function `0x4931D4` returns word `[0x4E8300]`, set at `0x49314D`-`0x4931A4` | Ticks per frame = 60 / fps (at least 1). Every matched time value below is 3 × OpenTM2's frame count | high |
-| F2 | Weapon block: `+0` infinite, `+5` rear fire, `+0x0B` most specials, `+0x0C` energy kind, `+0x0D` selected (8 = none), `+0x0E` ammo by weapon id (0 = specials), `+0x22` held, `+0x24` capacity, `+0x2C` frames per special (`src/vplus/fixes.c:1559`, `:1673`, `:1679-1681`, `:1718-1720`, `:5000-5001`) | Block init `0x43807C` (`EAX` car, `EDX` block, `BL` human); callers `0x43787B` (human, `+0x848`) and `0x43AF7C` (AI, `+0x834`) | Same offsets. Start values 2 specials, 2 fire missiles, 1 napalm, held 5, energy kind 107 (none), as in `src/vplus/fixes.c:1689` | high |
+| F2 | Weapon block: `+0` infinite, `+5` rear fire, `+0x0B` most specials, `+0x0C` energy kind, `+0x0D` selected (8 = none), `+0x0E` ammo by weapon id (0 = specials), `+0x22` held, `+0x24` capacity, `+0x2C` frames per special (`src/vplus/fixes.c:1559`, `:1673`, `:1679-1681`, `:1718-1720`, `:5000-5001`); the block is at human `+0x7C8`, computer car `+0x808` (`decomp/patches/0001-port-hooks.patch:73-74`) | Block init `0x43807C` (`EAX` car, `EDX` block, `BL` human); callers `0x43787B` (human, `+0x848`) and `0x43AF7C` (AI, `+0x834`) | Same offsets. Start values 2 specials, 2 fire missiles, 1 napalm, held 5, energy kind 107 (none), as in `src/vplus/fixes.c:1689` | high |
 | F3 | Special recharge 360 (Sweet Tooth) to 1600 (Thumper) frames, most 3 to 5 (`GUIDE.txt:106-107`); Twister 18 s, Hammerhead 60 s, Outlaw 2 55 s, Mr. Grimm 70 s, Thumper 80 s, Minion 18 s (`BALANCE_CHANGES.md:126,148,154,159,170,176`) | Per-car compare tree `0x438119`-`0x43831B` inside `0x43807C`: `+0x2C` recharge in ticks, `+0x0B` most, `+0x24` = 24 | 8 values exact at 3 × frames (= 60 × seconds); most 3 to 5 | high |
 | F4 | `weaponTick` refills a computer car's ammo to 1 every tick (`docs/CUSTOM_BATTLE.md:597-598`; `src/vplus/fixes.c:1568`) | `0x43F3F8`-`0x43F493` in weaponTick `0x43E6E0` | Refill loop for computer cars or the infinite flag; recharge counter `+0x2E` += ticks; energy `+0x30` += ticks, at most 3000 | high |
 | F5 | Fire missile 7, homing 10 (`BALANCE_CHANGES.md:106-107`, `docs/VANILLA_PLUS.md:56`); freeze missile 7 (`GUIDE.txt:115`); type codes 10 fire, 11 homing, 12 power, 14 freeze, 15 napalm (`src/profile/feat_hooks.c:165-169`) | Pickup fire `0x444004` (`EAX` car, `EDX` weapon id, `BL` human) | `push 7` before the fire spawn, `push 0xA` before the homing spawn, freeze 7; the spawns write the same type codes. Power 15 and napalm 10 have no OpenTM2 number | high |
 | F6 | Projectiles: 16 records, type `+0x02`, damage `+0x0A`, shooter `+0x42` (`src/profile/feat_hooks.c:24-27`, `:153`); life "most 50; the spiral and boomerang 200", speed limit 150 (`GUIDE.txt:109-111`) | Pool of 16 × `0x4BC` bytes at `0x4F11DC`; 13 spawn functions `0x413F4C`-`0x4146F8` | Same count and the same three offsets (records are 1212 bytes, not 980); life 50 and 200, speed at most 150 | high |
-| F7 | Most damage on one car: Mr. Grimm 40, Roadkill 40, Minion 37, Shadow 25, Outlaw 2 20, Warthog 18, Sweet Tooth 15, Axel 15, Spectre 12 (`src/profile/battle.h:92-93`) | Special-fire cases in weaponFireSelected `0x4401FC` (car tree from `0x440621`) | Damage pushes: Sweet Tooth 15, Warthog 3 × 6, Mr. Grimm 40, Spectre 12, Axel 15, Minion 3 × 10 + 7; Roadkill 10 a hit | high |
+| F7 | Most damage on one car: Thumper 47, Mr. Grimm 40, Roadkill 40, Minion 37, Shadow 25, Outlaw 2 20, Warthog 18, Sweet Tooth 15, Axel 15, Spectre 12 (`src/profile/battle.h:92-93`) | Special-fire cases in weaponFireSelected `0x4401FC` (car tree from `0x440621`) | Damage pushes: Sweet Tooth 15, Warthog 3 × 6, Mr. Grimm 40, Spectre 12, Axel 15, Minion 3 × 10 + 7; Roadkill 10 a hit; Thumper's case not read | high |
 | F8 | Taser reach 80 and arc 40; Axel's shockwave radius 800 and height 200 (`GUIDE.txt:112-114`); taser "2 hits totaling 20" (`BALANCE_CHANGES.md:155`) | Outlaw 2 case `0x440820`, arc update `0x4469BC`; Axel case `0x441E1D` | `cmp eax,0x50`; arc timer `0x78` = 120 ticks = 3 × 40; arc hit 10; `cmp eax,0x320`, `cmp eax,0xC8`, damage 15 | high |
 | F9 | Energy-attack kinds 100 freeze, 101 mines, 102 napalm, 103 shield, 104 jump, 105 invisibility, 106 volley (`src/vplus/fixes.c:1355`, `:5000`, `:5165`); HUD messages "Enemies: 1".."Enemies: 12", then "Missiles Loaded" 13, "Homers Loaded" 14 (`src/vplus/fixes.c:3386-3387`) | Dispatch `0x443C75` in `0x44342C`, table `0x44340C`; message table `0x4E68AC` | `lea eax,[ecx-0x64]; cmp eax,7`; 107 = none (the init value); messages 51-58 name the seven energy attacks; 13 and 14 match | high |
 | F10 | The energy jump costs 120 (`BALANCE_CHANGES.md:166`) | Costs inside the energy cases; cap `0x43F48C` | Jump and mines 360 (= 3 × 120); freeze, napalm, shield and invisibility 1200; volley 2700; full energy 3000 | medium |
 | F11 | The ice freeze lasts 300 ticks (`GUIDE.txt:116`); a grab freezes the car with `+0xA9` for 60 ticks (`src/vplus/fixes.c:1565`) | Projectile hit `0x4127FD`-`0x412871`; countdown `0x415FAC` (human), `0x422F3A` (AI); a 60-tick freeze at `0x44BFB0` | Type 14 sets a 300-tick timer at stats `+0x1A`; the frozen flag is state `+0x0D` (human `+0xA7`; the PS1's `+0xA9` is also state `+0x0D`); a second freeze (probably Mr. Slam's claw) sets that flag with 60 ticks | high |
-| F12 | Machine guns: a 50% chance of full damage per connecting bullet (`BALANCE_CHANGES.md:108`, `docs/VANILLA_PLUS.md:61`); a player's bullet lives 12 frames, a computer car's 15, and the PC version's fly 25% farther (`docs/VANILLA_PLUS.md:62`, `BALANCE_CHANGES.md:88`) | Bullet spawn `0x412DC4` (40 × `0x38` at `0x4F0910`); move and hit `0x412FB8`; gun fire `0x443C9C` | `call rand; test al,1; je` before the damage call; life 15 for a player and 20 for a computer car (id 50 and up): 12 × 1.25 = 15 | high |
+| F12 | Machine guns: a 50% chance of full damage per connecting bullet (`BALANCE_CHANGES.md:108`, `docs/VANILLA_PLUS.md:61`); a player's bullet lives 12 frames, a computer car's 15, and the PC version's fly 25% farther (`docs/VANILLA_PLUS.md:62`, `BALANCE_CHANGES.md:88`); 40 bullet records (`decomp/patches/0001-port-hooks.patch:284-285`) | Bullet spawn `0x412DC4` (40 × `0x38` at `0x4F0910`); move and hit `0x412FB8`; gun fire `0x443C9C` | `call rand; test al,1; je` before the damage call; life 15 for a player and 20 for a computer car (id 50 and up): 12 × 1.25 = 15; 40 records on both | high |
 | F13 | Shadow's special and the remote bomb do extra damage on slanted surfaces, otherwise 25 at most (`BALANCE_CHANGES.md:22`, `:113`, `:141`); one splash function serves remote bombs and Shadow, `(pos, owner, big)` (`src/profile/feat_hooks.c:199-202`); blast 25, radius 75 (`GUIDE.txt:118-119`) | Splash `0x449F10`; Shadow's call `0x44229B` (`BX`=0); remote bombs and mines in `0x448118` (`BX`=1) | Radius 75 or 100; damage = 25 − d/4, or 50 − d/4 when the target's state `+0x0A` is set; that flag means "a wheel rests on a polygon surface" | medium |
 | F14 | The LA quake's finale end time is kept in a signed byte, so a quake whose lanes finish after frame 107 skips its finale; event `+1` alive, `+6`/`+7` lanes done, `+10` time, finale 20 frames, events 1 and 2 (`docs/VANILLA_PLUS.md:36`, `src/vplus/fixes.c:669-697`) | Level 1 events update `0x4116B0` (records 1-2 of `0xC4` bytes at `0x4F0420`); the bug at `0x41190D`-`0x41194B` | Identical code: `movsx` of byte `+2`, `add al,0x14`, byte store, compare with the time at `+0xA`, clear `+1` | high |
 | F15 | The ricochet bomb hits its own car right after launch, when fired while driving fast (`BALANCE_CHANGES.md:112`, `src/vplus/vplus.c:101-103`); its pool is "n slot pointers, then n shots of 48 bytes, life at +4", 32 in retail (`src/vplus/fixes.c:2933`, `BALANCE_CHANGES.md:46`) | Fire case `0x4427B3`; owner checks `0x44AF7B`-`0x44AF9C` (computer cars) and `0x44B9A9`-`0x44B9CA` (players); pool at `0x4FF8A8` | Same table shape with 10 slots; life starts at 1200 ticks; the owner is skipped only while life > 1195 (AI owner) or > 1020 (player owner), with no distance test | medium |
@@ -102,6 +102,11 @@ block is at `+0x7C8`, so those are block `+0x0C` and `+0x05`. The PC uses every 
 weaponTick selects the special when `+0x0D` is 8 or more (`0x43F463`-`0x43F479`), pickup fire picks the rear launcher
 from block `+5`, and the energy dispatch reads its kind from `+0x0C`. The start values match "the start's 2 fire
 missiles and napalm (ammo[1], ammo[5])" (`src/vplus/fixes.c:1689`).
+
+The records around the blocks differ. OpenTM2's patch to the decomp gives the stats, state and weapon blocks as human
+`+0x14C`, `+0x9C`, `+0x7C8` and computer car `+0x4FC`, `+0x6C`, `+0x808` (`decomp/patches/0001-port-hooks.patch:73-74`).
+The PC's are `+0x138`, `+0x9A`, `+0x848` and `+0x4EC`, `+0x68`, `+0x834`. Every offset inside a block that this
+pilot checked is the same on both.
 
 ### F3. Special recharge and maximum per car
 
@@ -279,8 +284,8 @@ that fire a projectile push its damage just before the spawn call:
 
 Seven of the eight agree exactly. Roadkill's 40 is "most damage on one car", so the boomerang may hit up to four
 times; this was not traced. Hammerhead's case (`0x440817`) fires nothing: it only adds a special back. Shadow's case
-is `0x442226` (F13). Grasshopper's (`0x44111A`), Thumper's (`0x4418B2`), Twister's (`0x441CD1`) and Mr. Slam's
-(`0x4421A6`) were not read.
+is `0x442226` (F13). Grasshopper's (`0x44111A`), Thumper's (`0x4418B2`; 47 in OpenTM2's list), Twister's
+(`0x441CD1`) and Mr. Slam's (`0x4421A6`) were not read.
 
 ### F8. The taser and Axel's shockwave
 
@@ -397,6 +402,10 @@ weapon hit when a sub-step touches a car. A coin flip comes first:
 
 `0x4899C2` is the C library's `rand()` (`seed * 0x41C64E6D + 0x3039`, bits 16-30). This is the retail "50% chance of
 full damage" that Vanilla Plus replaces with half damage (`BALANCE_CHANGES.md:108`, `docs/VANILLA_PLUS.md:61`).
+
+The PC keeps 40 bullet records of `0x38` bytes at `0x4F0910`: the spawn's search for a free one ends at
+`0x412DE3 cmp eax, 0x8c0` (40 × 56). OpenTM2's patch to the decomp walks the same 40 records by their life
+(`for (i = 0; i < 40; i++)`, `decomp/patches/0001-port-hooks.patch:284-285`).
 
 The bullet spawn (`0x412DC4`) sets the life in frames from the owner id:
 
@@ -537,8 +546,8 @@ the PC's 3-second window is the same is open.
 
 The bomb's damage grows with its age: `(1200 − life) × 30 / 1200`, at least 15 (`0x44B45D`-`0x44B4A1`), so 15 for the
 first 10 seconds, then up to 30. OpenTM2 describes the PlayStation ricochet as "7 up as it ages"
-(`src/vplus/fixes.c:5392-5393`): the growth is the same idea, but the PC's floor of 15 is higher. A hit calls the weapon hit through the mod's hook at `0x44B130` (`0xE15540`, which
-jumps to `0x415D1C`).
+(`src/vplus/fixes.c:5392-5393`): the growth is the same idea, but the PC's floor of 15 is higher. A hit calls the
+weapon hit through the mod's hook at `0x44B130` (`0xE15540`, which jumps to `0x415D1C`).
 
 ### F16. The two damage functions
 
@@ -629,8 +638,8 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
 - **Roadkill's 40.** The PC boomerang does 10 a hit. Whether it hits up to four times, or something multiplies it,
   was not traced. The boomerang's turn-back distance of 300 (field 13) was not found: no `0x12C` constant near
   `0x413F7C` or Roadkill's case.
-- **Grasshopper's leap damage** (15 retail, `BALANCE_CHANGES.md:163`). Her case (`0x44111A`) was read only far enough to
-  see the leap state at `0x4FFE34` and a range of 400. Thumper's, Twister's and Mr. Slam's cases were not read.
+- **Grasshopper's leap damage** (15 retail, `BALANCE_CHANGES.md:163`). Her case (`0x44111A`) was read only far enough
+  to see the leap state at `0x4FFE34` and a range of 400. Thumper's, Twister's and Mr. Slam's cases were not read.
 - **The burn time.** The napalm spawns write 100 to projectile `+0x46`; the hit code sets the burning flag (human
   `+0xB4`) at `0x4128BE`. The countdown was not traced.
 - **The shield's 540 ticks** (table `0x4FFAC8`, set at `0x44375E`) and the invisibility's 360 have no PlayStation

@@ -141,7 +141,7 @@ It holds no battle statistics. A `GameType` (`src/profile/battle.h:27-73`) is a 
 | Challenge Match rule sets, tournaments, playlist | 7 built-in + 24 own game types; Custom/Versus Tournament stages; 16-match host playlist | `battle.c:161-726`; `battle.h:158-202` | shipped |
 | Online identity | 5-byte friend code, 16-byte secret, opt-in name in stats | `profile.c:640-674` | shipped |
 | Test hooks | Teleport, grid scan, camera trace, LA section map, burn, 1-HP computer cars | `feat_hooks.c:622-758` | experimental (env only) |
-| Movies menu | Video player with locked entries | `docs/PROFILES.md:107-108` | unknown (not checked) |
+| Movies menu | Video player with locked entries | `docs/PROFILES.md:109-110` | unknown (not checked) |
 
 ## Game knowledge harvested
 
@@ -161,7 +161,7 @@ All addresses here are PS1 RAM (USA retail). The PC exe uses other addresses; se
 | `80181014` / `8018101C` | humanCarTotal / aiCarTotal | `feat_hooks.c:34`, `363` |
 | `80187B10` | Human car records, 0x814 bytes each, 2 in retail | `rebase_table.h:16`; `cars.h:23` |
 | `80188B5C` | Computer car records, 0x854 bytes each, 9 in retail | `feat_hooks.c:20`; `runtime.h:147` |
-| `801A5B08` | Projectile records, 980 bytes each, 16 in retail | `feat_hooks.c:24-27`; `runtime.h:143` |
+| `801A5B08` | Projectile records, 980 bytes each, 16 in retail | `feat_hooks.c:24-27`; `runtime.h:144` |
 | `801AB810` | Eiffel Tower falling (u8) | `feat_hooks.c:28`, `226` |
 | `801AB438` | LA quake event records, 196 bytes each | `feat_hooks.c:671-682` |
 | `8012BE5C` session runner | Returns 3 for a win, 1 for a loss | `options.c:15897-15898` |
@@ -209,7 +209,7 @@ The block-relative column may carry over to the PC exe. Stats block: human `+0x1
 - **Wreck blasts** call the damage function but are not hits (`feat_hooks.c:296`, `308`).
 - **Retail bug:** lightning damage is credited to the last taser user (decomp `RETAIL_BUGS.md` 7; `feat_hooks.c:271-279`).
 - **Retail quirk:** the killer byte is written only when a car with an attacker brings the car down, is never read by the game, and survives into the next life (`feat_hooks.c:538-541`).
-- **Timing:** the gameplay clock counts VBlanks, 60 a second (`feat_hooks.c:239`, `357`); game logic runs at 20 steps a second (`fixes.c:1428`); a pickup returns after 200 steps, 10 s (`fixes.c:1353`, `1414`).
+- **Timing:** the gameplay clock counts VBlanks, 60 a second (`feat_hooks.c:239`, `357`); game logic runs at 20 steps a second (`fixes.c:1428`); a pickup returns after 200 steps, 10 s (`fixes.c:1353`, `1416`).
 
 ### Tournament, specials and modes
 
@@ -228,7 +228,7 @@ The block-relative column may carry over to the PC exe. Stats block: human `+0x1
 - **Small gaps.** Freeze kills have no feat or stat of their own (`feat_hooks.c:516-534`). Pickups count for players 1-2 only (`:583`). The frozen check assumes object id = index + 1 (`:561`). `cur_attacker_override` is unused (`:134`). An Easy win does not set `FEAT_TOURNAMENT_WON` (`profile.c:1303-1308`), though the goal text says just "Win a tournament." (`profile.c:213`).
 - **Checks.** The keys are in the public source, so the checks only deter casual editing (`docs/PROFILES.md:52-56`). The feats/stats hash loads host-endian words with `memcpy` (`feats.c:262-266`), the progress hash little-endian ones (`profile.c:390-393`), so feats checks would differ on a big-endian host. Feats that fail are cleared, not restored from a backup.
 - **Backups and names.** Backups rotate on every save and a match saves several times, so the five may cover only the last minutes. Windows reserved names such as `CON` pass `profile_name_ok`.
-- **Doc drift.** `docs/PROFILES.md` lists the secret levels as to-do, but the arena list already uses the count (`options.c:1462-1464`); `docs/PORTRAIT_UNLOCKS.md:28-29` says Santa is not restored, but `fixes.c:1298` restores him; the settings file is both `tm2pc.ini` and `OpenTM2.ini`.
+- **Doc drift.** `docs/PROFILES.md` lists the secret levels as to-do, but the arena list already uses the count (`options.c:1462-1464`); `docs/PORTRAIT_UNLOCKS.md:27-28` says Santa is not restored, but `fixes.c:1298` restores him; the settings file is both `tm2pc.ini` and `OpenTM2.ini`.
 - **Second-hand claims.** The decomp documents cited (`GAME_EVENTS.md`, `RETAIL_BUGS.md`, `AI_VS_AI.md`, `CAR_STATS.md`) are in an empty submodule, so those claims are unverified here.
 
 ## Relevance to the TM2 PC mod
@@ -243,7 +243,7 @@ The block-relative column may carry over to the PC exe. Stats block: human `+0x1
 - **N12 / F1 (online). Low; knowledge.** Results count only when two machines agree; per-PC options (here the unlock flags) are kept out of the synchronised state.
 - **F4 (far view). Low; tooling.** The `TM2PC_CAM_TRACE` columns.
 - **What the PC mod lacks entirely.** Profiles and persistent unlocks (Sweet Tooth and Minion would need the PC's equivalent of `D_80180D04/05`), achievements, a stats screen, a kill feed, Deathmatch/Juggernaut/Gun Game/Hunted/King of the Hill/teams/sudden death, tournament saves. An external stats tracker in the test kit is cheap, a kill feed could reuse the mod's HUD text and name tags, and the game modes are XL.
-- **Adopting or contributing.** OpenTM2 already uses PC-version data (Santa); our PC-layout findings could be offered back. Code reuse is limited to generic MIT parts (crash-safe INI save, SipHash check pattern).
+- **Adopting or contributing.** OpenTM2 already uses PC-version data (Santa); the TM2 PC mod's PC-layout findings could be offered back. Code reuse is limited to generic MIT parts (crash-safe INI save, SipHash check pattern).
 
 ## Open questions
 
