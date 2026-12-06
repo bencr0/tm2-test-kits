@@ -519,8 +519,10 @@ The ricochet case of weaponFireSelected (`0x4427B3`) takes a free slot from 10 o
 a 48-byte record at `0x4FF8D0 + 48 × slot`: the owner at `+2`, the life at `+4` = 1200 ticks (`0x4428FD`), and the
 object pointer at `+0x2C`. OpenTM2's test code describes the PlayStation pool exactly so: "n slot pointers, then n
 shots of 48 bytes, life at +4" (`src/vplus/fixes.c:2933`). OpenTM2 gives the PlayStation pool as 32 slots before
-its 16-car change (`BALANCE_CHANGES.md:46`), presumably the retail size. The PC pool has 10: the slot pointers end
-where the records start (`0x4FF8D0` − `0x4FF8A8` = 40 bytes), and the update loop stops at `0x1E0` = 10 × 48.
+its 16-car change (`BALANCE_CHANGES.md:46`), presumably the retail size. The PC pool has 10. The slot pointers end
+where the records start (`0x4FF8D0` − `0x4FF8A8` = 40 bytes). The setup creates 10 objects (`0x447E77`-`0x447F06`,
+`cmp edx, 0x28`) and clears 10 records (`0x447D36`-`0x447D46`, `cmp eax, 0x1e0`), and the update loop also stops at
+`0x1E0` = 10 × 48.
 
 The update, `0x44AD14`, is one of the per-frame weapon-object updates called in a row from `0x459EF7`-`0x459F15`. It
 counts each bomb's life down by ticks (`0x44B446`) and checks every car. A car whose id is the owner's is skipped only
