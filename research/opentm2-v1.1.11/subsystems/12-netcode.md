@@ -6,7 +6,7 @@
 
 OpenTM2 ships a finished, well-tested rollback netcode built around the PS1 game's fixed 20 steps a second (`src/net/session.h:16`).
 - **Topology.** One machine hosts and relays every machine's inputs: a star of up to 16 machines and 16 players over one UDP socket with its own reliable channel (`src/net/session.h:6-26`).
-- **Rollback.** Each machine schedules its own inputs 1 step (50 ms) ahead and guesses a missing remote input as "the last one again". It re-runs up to 8 steps (400 ms) when a guess was wrong, or up to 16 for other machines' players under Play On's slack (`src/net/game_tm2.c:907-911,997-1003`, `src/net/rollback.c:183-226,241-246`, `src/net/rb_state.c:34`).
+- **Rollback.** Each machine schedules its own inputs 1 step (50 ms) ahead and guesses a missing remote input as "the last one again". It re-runs up to 8 steps (400 ms) when a guess was wrong, or up to 16 for other non-host machines' players under Play On's slack (`src/net/game_tm2.c:907-911,997-1003`, `src/net/rollback.c:183-226,241-246`, `src/net/rb_state.c:34`).
 - **State and desyncs.** A state is the PS1 RAM spans that a generated region table marks, plus the port's own blocks. Every 8th confirmed step the clients send a hash, and the host resyncs a machine that differs with its own state, whole or as a delta (`src/net/rb_state.c:1-15`, `src/net/session.c:1094-1155`).
 - **Around it:** host migration, mid-match joining (watch, then play from the next match or Versus stage) and rejoin, moderation, LAN discovery, hole punching with a relay fallback, UPnP, friends, Discord presence and Opus voice. A toy-game network simulator (11 scenarios) and multi-copy Python harnesses test it all.
 
@@ -85,7 +85,7 @@ The window was added after six states (7.5 MB) sent at once starved one machine 
 
 ### Game-loop integration
 
-- **Hooks.** `netplay_poll` runs every VBlank (`src/runtime/hle.c:198`). `rbs_live_step` and `netplay_frame` run at SetFrameStart; a re-run there skips them and only re-hashes the kill cam, runs the feats frame and calls the game's own SetFrameStart (`src/runtime/hle.c:292-303`). Inputs pass through the kill cam's seam, `netplay_input(kind, player, live)` (`src/vplus/killcam.c:356-359`).
+- **Hooks.** `netplay_poll` runs every VBlank (`src/runtime/hle.c:198`). `rbs_live_step` and `netplay_frame` run at SetFrameStart; a re-run there skips them: it re-hashes the kill cam, runs the feats frame and calls the game's own SetFrameStart (`src/runtime/hle.c:292-303`). Inputs pass through the kill cam's seam, `netplay_input(kind, player, live)` (`src/vplus/killcam.c:356-359`).
 - **Inputs.** Four 16-bit words per player (`src/net/game_tm2.c:136-146,230-249`):
   - buttons, active-low (neutral 0xFFFF; Start, 0x0008, forced off online);
   - steering (neutral 4096);

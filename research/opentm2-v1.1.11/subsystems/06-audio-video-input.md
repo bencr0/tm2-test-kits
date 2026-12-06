@@ -80,13 +80,13 @@ unmapped. For the TM2 PC mod it offers:
 PSY-Z's audio thread pulls `Psyz_CdPullSamples` (`:541-584`):
 
 - XA wins while a movie runs.
-- Pause and the port's menus give silence but keep the place (`:553-561`).
+- Pause gives silence and keeps the place; the port's menus only mute the music, which runs on (`:553-561`).
 - A 4,410-frame fade-out precedes movies (`:562-571`); each new start fades in over 256 frames (`:572-576`).
 - `music_pull` loops a file, or reads 588-frame raw sectors and loops to the game's start point (`:586-639`).
 
 `cd_audio_position` (`:321-334`) reports the sector being played. For a file it reports
-`custom_start + min(seconds played, 75)`, always inside the game's own track, so the game's loop and resume logic
-never restarts it.
+`custom_start + min(sectors played, 75)` (at most one second in), always inside the game's own track, so the game's
+loop and resume logic never restarts it.
 
 Host volumes (`:450-536`): music, effects and videos (0-100) use the gain `p²·32768/10000` (`:461`). Voices whose
 start-address register is `0xEF4C` (the menu loop) count as music. All other voices are effects, trimmed to 841/1000,
@@ -94,8 +94,9 @@ or -1.5 dB (`:477-516`).
 
 ### 3. Custom music (`music.c`, `decoders.c`)
 
-There are 19 slots, keyed by the disc's `.DA` names (`src/music/music.c:42-71`). Each one is resolved through
-`\NAME.DA;1` and the audio track that holds its LBA (`:194-207`). The grammar (`:7-13`; writer `:175-192`):
+There are 19 slots (`src/music/music.c:42-71`): the disc's 11 `.DA` names plus 8 rows of the port's own (secret
+arenas, mod arenas, podium, menu loop, Minion, showdown). A disc row is resolved through `\NAME.DA;1` and the audio
+track that holds its LBA (`:194-207`). The grammar (`:7-13`; writer `:175-192`):
 
 ```ini
 [music]
@@ -184,7 +185,8 @@ There is also `order:FOLDER`, plus `at_end = next|repeat` and `include_original 
 - **Analog.**
   - Steering: 0..4096 of full lock, minimum 400 (`src/runtime/input.c:403-413`).
   - Trigger throttle: 1024..4096 (`:418-438`).
-  - The amounts go through decomp port symbols (`src/vplus/humans.c:51-55`); each PC sends amounts, not buttons.
+  - The amounts go through decomp port symbols (`src/vplus/humans.c:51-55`); each PC sends amounts, not buttons
+    (`:241-244`).
 - **Also:** energy attacks on buttons (`src/runtime/input.c:460-511`), retail cheats kept working (`:337-343`), extra
   controls (`:556-595`), Controls-page helpers (`:605-801`).
 
@@ -200,10 +202,10 @@ Per VBlank, for each local human's car record (`src/vplus/rumble.c:100-156`):
 | Machine guns | the gun-side byte toggled | 0/0.22, 90 ms |
 | Held by the Slam claw or a tornado | flag set | 0.5/0.3, 80 ms |
 
-The strongest effect wins, scaled by the player's chosen strength. Motors get 120 ms pulses renewed within 60 ms, so
-a stalled game stops them (`:69-90`). The light bar shows the player's or team's colour, health (green from 41%,
-yellow from 13%, flashing red below) or nothing (`:157-170`). Nothing is written to the game. Rumble is off in
-menus, pause, kill-cam replays, replays and while spectating (`:1-14, 109`).
+Each motor takes the strongest active effect, scaled by the player's chosen strength. Motors get 120 ms pulses
+renewed within 60 ms, so a stalled game stops them (`:69-90`). The light bar shows the player's or team's colour,
+health (green from 41%, yellow from 13%, flashing red below) or nothing (`:157-170`). Nothing is written to the game.
+Rumble is off in menus, pause, kill-cam replays, replays and while spectating (`:1-14, 109`).
 
 ### 8. `render_spu_sounds.py`
 
@@ -251,7 +253,7 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
   - The pause menu sends no Pause command: it mutes the CD and later replays from the saved second
     (`docs/RUNTIME.md:84`), so a start past the first second is a resume.
   - CdGetToc must report whole seconds, or every report is rejected and the song restarts
-    (`src/runtime/hle.c:499-503`).
+    (`src/runtime/hle.c:499-503`, `docs/RUNTIME.md:84`).
 - **Dark Tooth fight.** `audioDarkToothMusicFlag` (`0x80180A05`) alternates music modes 11 and 10 as each song ends:
   TMLOGO, then TMLEVELS (`src/music/music.c:251-253`).
 - **Levels.** The secret arenas are levels 10-12 (Suicide Swamp, Cyburbia, Roof Tops) and play other arenas' tracks.
@@ -342,8 +344,9 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
 ## Quality, maturity and risks
 
 - **Mature and defensive.** Stale decodes are dropped, failed files fall back to the disc track, fades avoid pops,
-  rumble is read-only and mod files are validated. No unit tests ship; pad scripts drive the build-comparison tests
-  (`tools/test/compare_builds.py:64-156`, `tools/test/net_lockstep.py:54`).
+  rumble is read-only and mod files are validated. No unit tests for this slice ship (only the `--test-mod-sound`
+  self-test); pad scripts drive the build-comparison tests (`tools/test/compare_builds.py:64-156`,
+  `tools/test/net_lockstep.py:54`).
 - **Narrow scope.** The reader takes raw 2352-byte images only (`src/runtime/cd.c:13, 157-162`). Movie XA ignores the
   file and channel numbers and the rate and depth bits (`src/runtime/movie.c:130-138`). Only frame versions 1-2 decode
   (`src/runtime/mdec.c:176-177`). That is fine for TM2, but it matters for reuse on other discs (F5).

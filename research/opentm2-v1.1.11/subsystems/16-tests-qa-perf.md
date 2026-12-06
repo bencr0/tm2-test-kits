@@ -71,7 +71,7 @@ The test hooks also encode much PS1 game knowledge: car-record fields, the damag
 | Hook | Behaviour | Where |
 |---|---|---|
 | `TM2PC_UI_SCRIPT` | Menu presses, one comma-separated token per step from tick 600. Each is held 3 ticks then released for 9; `-` waits; each step is logged as "script: step N x on PAGE" | `src/ui/options.c:9305-9309,9353-9385` |
-| Screen scripts | `TM2PC_CARSEL_SCRIPT` and `_P2.._P4`, `TM2PC_P2_SCRIPT..P4`, `TM2PC_PAUSE_SCRIPT[_AFTER]`, `TM2PC_TMENU_SCRIPT`, `TM2PC_NET_SCRIPT` | `options.c:14396-14398,15854-15855` |
+| Screen scripts | `TM2PC_CARSEL_SCRIPT` and `_P2.._P4`, `TM2PC_P2_SCRIPT..P4`, `TM2PC_PAUSE_SCRIPT[_AFTER]`, `TM2PC_TMENU_SCRIPT`, `TM2PC_NET_SCRIPT`, `TM2PC_LOBBY_SCRIPT` | `options.c:11378-11380,11396,11452-11454,11955,13210,14011,14397-14398,15855` |
 | `TM2PC_PAD1..4_SCRIPT` | `"V:cross+up,V2:-"` holds buttons from VBlank V to the next entry. Parsed once (re-parsing cost a third of a frame, `hle.c:120-121`) and masked into the active-low pad word | `src/runtime/hle.c:92-152,163` |
 | `TM2PC_PAD_SCRIPT_BATTLE` | Counts VBlanks from each battle's start. A car that moved under 120 units in 45 VBlanks backs out for 90 VBlanks, then drives on turning for 40 (`UNSTICK_*`) | `hle.c:26-89` |
 | `--tape`, `--tape-vblank` | One hex pad word per frame boundary (or per VBlank). Player 1 is the low half, in the decoded format of `8014A31C` | `src/main.c:9-13,158-172,454-469` |
