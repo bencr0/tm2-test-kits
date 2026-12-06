@@ -677,7 +677,7 @@ average 1.8 fix rounds.
 - **OpenTM2:** it names the cause. A polygon's slot is its deepest depth shifted by its mesh's shift, so a car spans
   only about 25 slots, and parts that share a slot swap as the car turns (`src/vplus/precise.c:17-22`). Its fixes: 4x
   finer slots for the car-select car (`precise.c:66-74`; `src/ui/options.c:15372`, `:15479`), then its depth buffer,
-  with ties inside a slot going to the later polygon (`src/runtime/gpu.c:378-385`).
+  with ties inside a slot going to the later polygon (`src/runtime/gpu.c:378-386`).
 - **In the PC exe ([rosetta/07](rosetta/07-draw-order-and-depth.md) F4-F10):** the same cause, constant for constant.
   The slot function `0x48F798` is OpenTM2's formula; Direct3D draws slot 4095 first; inside a slot the newest
   primitive is drawn first. Two fix options:
@@ -797,8 +797,8 @@ average 1.8 fix rounds.
 
 ### F6. More Head-On, Harbor City and Rogue Trip cars as real cars
 
-- **OpenTM2:** as D9. OpenTM2 holds 128 car slots, but only on the PS1 base with decomp work
-  ([15](subsystems/15-mods-system.md)).
+- **OpenTM2:** as D9. OpenTM2 holds 128 mod cars (`src/vplus/mod_cars.c:33`), but only on the PS1 base, with decomp
+  work ([15](subsystems/15-mods-system.md)).
 - **In the PC exe ([rosetta/06](rosetta/06-car-slots-and-car-files.md), [rosetta/08](rosetta/08-players-cars-and-match-rules.md)):**
   - Each extra car needs its own base type to meet the others in one match (`0xE117C0`; slots bind by type).
   - Records can go up to car number 63.
@@ -835,8 +835,8 @@ average 1.8 fix rounds.
 
 ### F9. Prototype vehicle templates in Blender, back into `T0.DPC` and `T0.TPC`
 
-- **OpenTM2:** a worked example of rebuilding a model file with re-based pointers, `santa()` in
-  `src/assets/uibuild.c` (MIT; one billboard pedestrian, not a full car). The texture file layout, red-high 15-bit
+- **OpenTM2:** a worked example of rebuilding a model file with re-based pointers, `santa()`
+  (`src/assets/uibuild.c:2002-2081`; MIT; one billboard pedestrian, not a full car). The texture file layout, red-high 15-bit
   colours and colour 0 as see-through. Export rules: keep the base car's node tree and numbers, body texture as image
   0, team-paint palette ranges, size limits ([07](subsystems/07-assets-disc-uibuild.md),
   [15](subsystems/15-mods-system.md), [17](subsystems/17-windows-release-binary.md)). OpenTM2 has no model writer.
@@ -913,7 +913,7 @@ average 1.8 fix rounds.
 ### B5. Online Esc menu and HOST LEFT page
 
 - **OpenTM2:** the online menu has RESUME, OPTIONS, PLAYERS, TEXT CHAT and QUIT, and the match never stops
-  (`src/ui/options.c:17695-17697`). While a player is in it, that player's car gets neutral input
+  (`src/ui/options.c:17694-17697`). While a player is in it, that player's car gets neutral input
   (`src/net/game_tm2.c:1714`). On QUIT, a computer driver takes the car.
 - **In the PC exe:** a leaver's car is wrecked (health -1); the new host's handling and the mod's HOST LEFT hooks are
   located ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F15). A computer driver taking over is impractical
