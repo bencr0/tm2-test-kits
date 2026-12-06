@@ -142,7 +142,10 @@ only in range of its own target", the computer car's control block, the lava and
 - [ ] 5. Write a table of OpenTM2's AI wraps (`src/overrides.json` lines in Inputs): what each changes, whether it is
   AI behaviour or match bookkeeping, and the PC twin from the table above (or "not found").
 - [ ] 6. If H01 is done, copy in its answers on the fire-interval base (`D/round_reset.c:74`), the percent table, the
-  dead compares and the level-3 and level-8 rules. Otherwise list them as open, with the decomp file to read.
+  dead compares and the level-3 and level-8 rules. Otherwise list them as open, with the decomp file to read. One cross
+  check for the fire chance: OpenTM2 measured "stock cars 35" in a Challenge Match (`docs/MODDING.md:52-53`, arena and
+  difficulty not stated). The PC formula gives 35 for, say, a base-17 car on Moscow at Medium (17 + 6 + 12) or Mr. Slam on
+  Los Angeles at Medium (20 + 3 + 12); see whether the decomp's formula agrees.
 
 ### Phase B: the locate plan for the missing pieces (feeds H03)
 

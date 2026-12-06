@@ -7,14 +7,18 @@ do, and when it counts as done. Most phases start from a patch point that the ni
 already located in the 1997 PC exe, so the first step is usually a read-only check in game, not a search. The tasks
 come from the [roadmap mapping](ROADMAP_MAPPING.md), the [feature gaps](FEATURE_GAPS.md), the [strategy](STRATEGY.md),
 the [game knowledge](GAME_KNOWLEDGE.md), the pilots' next steps and the task checklists of the
-[subsystem notes](README.md#subsystem-notes), merged and deduplicated. Nothing here is decided until the owner answers
-the questions in [workstream 0](#0-decisions-for-the-owner) and [QUESTIONS.md](QUESTIONS.md).
+[subsystem notes](README.md#subsystem-notes), merged, deduplicated and checked against the pilots. Nothing here is
+decided until the owner answers the questions in [workstream 0](#0-decisions-for-the-owner) and
+[QUESTIONS.md](QUESTIONS.md).
 
-## Contents
+## Workstreams and their dependencies
+
+Phase IDs such as `B.2` and owner decisions such as `OD3` are explained under
+[How to read these checklists](#how-to-read-these-checklists).
 
 | Workstream | Goal in brief | Handoffs |
 |---|---|---|
-| [0 Decisions for the owner](#0-decisions-for-the-owner) | The answers that unblock or redirect the rest | (all decision-gated ones) |
+| [0 Decisions for the owner](#0-decisions-for-the-owner) | The answers that unblock or redirect the rest | H09, H11, H12, H13 wait on it |
 | [A Knowledge extraction and the decomp](#a-knowledge-extraction-and-the-decomp) | Verified, located facts about the PC exe | H01, H03 |
 | [B AI and difficulty](#b-ai-and-difficulty) | Working OPPONENT AI rows, AI DIFFICULTY 1-10, a measuring bot | H02 (H10) |
 | [C Levels and arenas](#c-levels-and-arenas) | The level study and test levels the AI can drive | H04 |
@@ -22,76 +26,17 @@ the questions in [workstream 0](#0-decisions-for-the-owner) and [QUESTIONS.md](Q
 | [E Rendering and FX](#e-rendering-and-fx) | The located picture fixes, then depth and widescreen | H06 |
 | [F Online](#f-online) | A measured two-PC test and the fixes it points to | H07 |
 | [G Testing and QA](#g-testing-and-qa) | Faster, repeatable, self-checking game tests | H08 |
-| [H Distribution and legal hygiene](#h-distribution-and-legal-hygiene) | Kits without game files, credits and checksums | H13 |
+| [H Distribution and legal hygiene](#h-distribution-and-legal-hygiene) | Kits without game files; credits and checksums | H13 |
 | [I Collaboration](#i-collaboration) | Session coordination; a light exchange with OpenTM2 | H12 |
 | [J Optional adoption of OpenTM2](#j-optional-adoption-of-opentm2) | A cheap, safe test of whether OpenTM2 should take any part | H09, H10, H11 |
-| [K Match modes, rules and players](#k-match-modes-rules-and-players) | New match types, retail-bug fixes, more cars | H14 |
+| [K Match modes, rules and players](#k-match-modes-rules-and-players) | New match types, retail-bug fixes, more cars, player extras | H14 |
 | [L Audio and music](#l-audio-and-music) | Music without the CD, separate volumes, sound packs | H15 |
 
 At the end: [where each roadmap item lives](#where-each-roadmap-item-lives) and the [sources](#sources).
 
-## How to read these checklists
-
-- **Phase IDs** are a workstream letter, a dot and a number: `B.2` is phase 2 of workstream B. Roadmap items keep
-  their own IDs without a dot, so `F.1` (a phase) and `F1` (host migration) are different things. ROADMAP_MAPPING's
-  labels for features already built (B1-B10) are written "built area B6".
-- **Needs** names what must be finished first: phases, owner decisions (`OD1`-`OD22`, in
-  [workstream 0](#0-decisions-for-the-owner)) or things only the owner has. "(needs X.n)" after one item is that
-  item's own dependency.
-- **Done when** is the acceptance test. A phase is done only when every point holds and its result is written down:
-  in the [address map](rosetta/README.md#address-map), the handoff's progress log or the release notes.
-- **Effort** uses the [roadmap mapping's scale](ROADMAP_MAPPING.md#how-to-read-this-document): S is one or two builds,
-  M a few builds, L a build chain of a week or more, XL open-ended. A build takes about 2-2.5 hours when it passes
-  first time. Desk research is counted in sessions.
-- **Kinds of check:** *(static)* is desk work on a copy of the exe with the [rosetta tools](rosetta/tools/README.md);
-  *(in game)* is a read-only memory read or screenshot by the owner's scripted test kit; *(two PCs)* needs both online
-  PCs.
-- **Addresses** come from the x97n test-kit exe, the mod build the pilots disassembled. They are static findings, not
-  yet verified in game. The mod moved some arrays and rewrote about 1,045 operands, so "stock" values need a stock
-  1997 exe ([A.3](#a3-recheck-on-a-stock-1997-exe)).
-
-**Terms used below:**
-
-| Term | Meaning |
-|---|---|
-| Pilot | A desk check that looked for OpenTM2's PlayStation facts in the PC exe ([rosetta/](rosetta/README.md)); cited as pilot 01-09 and their findings F1, F2 ... |
-| Decomp | TM2-Decomp, the OpenTM2 author's C rewrite of the PlayStation game, which compiles back to the original bytes. OpenTM2's release build uses it. It is not in the archives. |
-| Hook, code cave, immediate | A hook redirects code into the mod's own code; a code cave is spare space for that code; an immediate is a number written inside an instruction. |
-| Base car | A stock car whose stats, special and sounds an added car borrows. The mod and OpenTM2 both add cars this way. |
-| ORIGINAL row | The mod's rule: every change sits behind an in-game option whose ORIGINAL setting restores today's behaviour exactly. |
-| Ordering table | The game's list of 4096 depth slots. Polygons go into a slot by depth and are drawn far to near ("painter's order"). |
-| Depth buffer (Z-buffer) | A depth value kept per pixel, so near surfaces hide far ones whatever the draw order. |
-| Deterministic | The same inputs always give the same game. |
-| State hash | A checksum of the game state (here FNV-1a, a simple fast hash), compared between runs or PCs. |
-| Negative control | A deliberate fault that a check must catch, to prove the check works. |
-| `TERRAIN` files | Each arena's `.PTS` route points, `.GRP` sections and `.RMP` surfaces, the same on the PlayStation and the PC. |
-| MCI | The Windows multimedia interface; the PC exe plays CD music and movies through it. |
-| Hor+ | A wider view to the sides at the same height, instead of a stretched picture. |
-
-## Rules for every phase
-
-- **A Rosetta step in every spec.** Before a build relies on an OpenTM2 or decomp fact, find it in the PC exe, prove
-  it from the instructions, and confirm it with a read in game ([method](rosetta/README.md#method)). Addresses never
-  transfer from the PlayStation; data layouts and constants usually do, and time values triple (the PC counts 60 Hz
-  ticks, three per PlayStation frame).
-- **The build chain stays as it is:** spec, build twice, two reviews, scripted game test, release. Roadmap F8 keeps
-  these rules; [G.1](#g1-guards-for-the-test-rules-f8) adds guards.
-- **ORIGINAL on every row.** Visual rows stay local online. Rules that change the game must be the same on both PCs
-  online.
-- **The test kit only reads.** It writes only documented DEBUG bytes, and it never types into a game window while
-  the owner plays (the OWNER PLAYING test lock).
-- **Record what is verified.** Each address goes into the [address map](rosetta/README.md#address-map) with the exe it
-  was found in. Mark it "verified in game" only after a kit check.
-- **Follow the [handoff protocol](handoffs/README.md#protocol) and [rules](handoffs/README.md#rules-for-every-handoff).**
-  This repository is public: no personal details, no game files, no game-derived dumps (keep `TERRAIN`, sound-bank,
-  image and memory dumps local). Credit OpenTM2 ("from OpenTM2 by Tokatta007, MIT"). Nothing outward-facing happens
-  without the owner.
-
-## Dependency overview
-
 Two workstreams carry the others: **A** turns OpenTM2's knowledge into verified PC addresses, and **G** gives the
-tests that prove each build. The owner's decisions (**0**) gate the decomp survey, the patch-based kits, the
-OpenTM2 trials and all audio work.
+tests that prove each build. The owner's decisions (**0**) gate the decomp survey, the patch-based kits, the OpenTM2
+trials and all audio work.
 
 ```mermaid
 flowchart TD
@@ -132,7 +77,7 @@ flowchart TD
 | A.4 verification reader, then the reads in B.1, C.2, D.1, E.1, F.1, K.1 | yes, on the owner's PC | the test lock |
 | B.2 OPPONENT AI fix | after B.1's first read | nothing else |
 | C.1 level study | yes, on the owner's PC | nothing (the files stay local) |
-| E.2 car flicker, E.3 seam tests | yes | nothing |
+| E.2 car flicker, E.3 seam tests | the static steps, yes | A.4 for their reads |
 | A.2 decomp survey | no | OD3 |
 | A.3 stock-exe recheck | no | OD20 |
 | A.8 file tools, the texture catalogue in E.4 | no | OD6 |
@@ -140,7 +85,7 @@ flowchart TD
 | J.1 hands-on evening | no | OD4, OD5 |
 | All of L | no | OD12 |
 
-**A first month, in order of payoff** (it follows the strategy's ["Now: no decision needed"](STRATEGY.md#recommendation-and-plan)):
+**A first month, in order of payoff** (it follows the strategy's [plan](STRATEGY.md#recommendation-and-plan)):
 
 1. The owner answers OD1-OD3, OD9 and OD12, the decisions with the most phases behind them.
 2. AI: A.4 → B.1 → B.2 (N4) → B.3 → OD14 → B.5 stage 1.
@@ -148,6 +93,64 @@ flowchart TD
 4. Online: F.1 → OD21 → F.2 → F.3.
 5. Hygiene: H.1 → H.2 → I.2.
 6. Alongside: G.1-G.3 and E.1.
+
+## How to read these checklists
+
+- **Phase IDs** are a workstream letter, a dot and a number: `B.2` is phase 2 of workstream B. Roadmap items keep
+  their own IDs without a dot, so `F.1` (a phase) and `F1` (host migration) are different things. ROADMAP_MAPPING's
+  labels for features already built (B1-B10) are written "built area B6". Roadmap IDs link to their section in
+  [ROADMAP_MAPPING.md](ROADMAP_MAPPING.md).
+- **Needs** names what must be finished first: phases, owner decisions (`OD1`-`OD22`, in
+  [workstream 0](#0-decisions-for-the-owner)) or things only the owner has. "(needs X.n)" after one item is that
+  item's own dependency.
+- **Done when** is the acceptance test. A phase is done only when every point holds and its result is written down:
+  in the [address map](rosetta/README.md#address-map), the handoff's progress log or the release notes.
+- **Effort** uses the [roadmap mapping's scale](ROADMAP_MAPPING.md#how-to-read-this-document): S is one or two builds,
+  M a few builds, L a build chain of a week or more, XL open-ended. A build takes about 2-2.5 hours when it passes
+  first time. Desk research is counted in sessions.
+- **Kinds of check:** *(static)* is desk work on a copy of the exe with the [rosetta tools](rosetta/tools/README.md);
+  *(in game)* is a read-only memory read or screenshot by the owner's scripted test kit; *(two PCs)* needs both online
+  PCs.
+- **Addresses** come from the x97n test-kit exe, the mod build the pilots disassembled. They are static findings, not
+  yet verified in game. The mod moved some arrays and rewrote about 1,045 operands, so "stock" values need a stock
+  1997 exe ([A.3](#a3-recheck-on-a-stock-1997-exe)).
+
+**Terms used below:**
+
+| Term | Meaning |
+|---|---|
+| Pilot | A desk check that looked for OpenTM2's PlayStation facts in the PC exe ([rosetta/](rosetta/README.md)); cited as pilot 01-09 and their findings F1, F2 ... |
+| Decomp | TM2-Decomp, the OpenTM2 author's C rewrite of the PlayStation game, which compiles back to the original bytes. OpenTM2's release build uses it. It is not in the archives. |
+| Hook, code cave, immediate | A hook redirects code into the mod's own code; a code cave is spare space for that code; an immediate is a number written inside an instruction. |
+| Base car | A stock car whose stats, special and sounds an added car borrows. The mod and OpenTM2 both add cars this way. |
+| ORIGINAL row | The mod's rule: every change sits behind an in-game option whose ORIGINAL setting restores today's behaviour exactly. |
+| Ordering table | The game's list of 4096 depth slots. Polygons go into a slot by depth and are drawn far to near ("painter's order"). |
+| Depth buffer (Z-buffer) | A depth value kept per pixel, so near surfaces hide far ones whatever the draw order. |
+| Deterministic | The same inputs always give the same game. |
+| State hash | A checksum of the game state (here FNV-1a, a simple fast hash), compared between runs or PCs. |
+| Negative control | A deliberate fault that a check must catch, to prove the check works. |
+| `TERRAIN` files | Each arena's `.PTS` route points, `.GRP` sections and `.RMP` surfaces, the same on the PlayStation and the PC. |
+| MCI | The Windows multimedia interface; the PC exe plays CD music and movies through it. |
+| Hor+ | A wider view to the sides at the same height, instead of a stretched picture. |
+
+## Rules for every phase
+
+- **A Rosetta step in every spec.** Before a build relies on an OpenTM2 or decomp fact, find it in the PC exe, prove
+  it from the instructions, and confirm it with a read in game ([method](rosetta/README.md#method)). Addresses never
+  transfer from the PlayStation; data layouts and constants usually do, and time values triple (the PC counts 60 Hz
+  ticks, three per PlayStation frame).
+- **The build chain stays as it is:** spec, build twice, two reviews, scripted game test, release. Roadmap [F8] keeps
+  these rules; [G.1](#g1-guards-for-the-test-rules-f8) adds guards.
+- **ORIGINAL on every row.** Visual rows stay local online. Rules that change the game must be the same on both PCs
+  online.
+- **The test kit only reads.** It writes only documented DEBUG bytes, and it never types into a game window while
+  the owner plays (the OWNER PLAYING test lock).
+- **Record what is verified.** Each address goes into the [address map](rosetta/README.md#address-map) with the exe it
+  was found in. Mark it "verified in game" only after a kit check.
+- **Follow the [handoff protocol](handoffs/README.md#protocol) and [rules](handoffs/README.md#rules-for-every-handoff).**
+  This repository is public: no personal details, no game files, no game-derived dumps (keep `TERRAIN`, sound-bank,
+  image and memory dumps local). Credit OpenTM2 ("from OpenTM2 by Tokatta007, MIT"). Nothing outward-facing happens
+  without the owner.
 
 ## 0. Decisions for the owner
 
@@ -161,11 +164,11 @@ flowchart TD
 | ID | Decision (source) | Options and recommendation | Unblocks | When |
 |---|---|---|---|---|
 | OD1 | The direction (QUESTIONS C1). It also covers what matters more: the 1997 PC version itself or the best game to play with friends, and whether online stays between two players (STRATEGY questions 3, 4) | A keep patching, B adopt OpenTM2, C hybrid, D collaborate. **Recommended:** A now, a light D after H.2, C-online after J.1, B only on the strategy's [triggers](STRATEGY.md#triggers-to-reconsider-option-b) | J.4, J.5, the scope of I | now |
-| OD2 | The next build chain (QUESTIONS C2; roadmap N3) | N13 AI difficulty (B), N18 level study (C), N12 two-PC test (F), graphics (E). **Recommended:** N13 or N18; both start from located code. Keep chain 7's order (OPPONENT AI fix, RADAR rows, COLOUR FEATURES), which is also the order of preparation | the order of B, C, E, F | now |
+| OD2 | The next build chain (QUESTIONS C2; roadmap [N3]) | N13 AI difficulty (B), N18 level study (C), N12 two-PC test (F), graphics (E). **Recommended:** N13 or N18; both start from located code. Keep chain 7's order (OPPONENT AI fix, RADAR rows, COLOUR FEATURES), which is also the order of preparation | the order of B, C, E, F | now |
 | OD3 | Attach TM2-Decomp and PSY-Z read-only (QUESTIONS C3) | Yes or no. **Recommended:** yes: add the repositories to a session, or allow the `add_repo` tool | A.2, and the open questions in B.1, D.2 | now |
-| OD4 | Does the owner, and the friend, have the PlayStation USA disc (SCUS-94306) as `.cue` + `.bin` (QUESTIONS B1)? | A fact | J.1-J.4, the PlayStation side of A.8, E.4's smoke trace, L.5 | now |
+| OD4 | The PlayStation USA disc (SCUS-94306) as `.cue` + `.bin` for the owner, and for the friend; and one evening with OpenTM2 (QUESTIONS B1; STRATEGY decision 2) | A fact, then yes or not now. **Recommended:** one evening, if the disc is available | J.1-J.4, the PlayStation side of A.8, C.1's optional probe, E.4's smoke trace, K.3's team paint, L.5 | now |
 | OD5 | Which PC is the main development and test PC (QUESTIONS B2)? | A fact | where J.1 and the kit run | now |
-| OD6 | May sessions run OpenTM2's Python tools on the owner's files (QUESTIONS A3)? | In a cloud sandbox on files the owner provides; only on the owner's PC; or no. No recommendation recorded. The tools are the image extractor (`tools/disc/`) and the route tools (`tools/routes/`) | A.8, the texture catalogue in E.4, C.1's sprite list, J.3 | before A.8 |
+| OD6 | May sessions run OpenTM2's Python tools on the owner's files (QUESTIONS A3)? | In a cloud sandbox on files the owner provides; only on the owner's PC; or no. No recommendation recorded. The tools are the image extractor (`tools/disc/`) and the route tools (`tools/routes/`) | A.8, the texture catalogue in E.4, C.1's sprite list, J.3, L.5 | before A.8 |
 | OD7 | Keep copies of the archives (QUESTIONS A1)? | **Recommended:** no; re-download by tag and check the hashes in [ARCHIVE_INVENTORY.md](ARCHIVE_INVENTORY.md) | H.4 | any time |
 | OD8 | Do the research notes stay public (QUESTIONS A2)? | All public (today), all private, or split | H.4 | any time |
 | OD9 | Ship test kits as a patch, not a modified exe (QUESTIONS D2; STRATEGY decision 4) | **Recommended:** yes, from the next kit | H.2, then I.2 | before any contact (OD10) |
@@ -174,13 +177,13 @@ flowchart TD
 | OD12 | Is audio or music work wanted (QUESTIONS E1)? | An offer, not a roadmap item | all of L | any time |
 | OD13 | What is the x97n respawn hook (QUESTIONS E2: `0x458758` → `0xE16DC0`, option byte `0x129CA41`)? | A DEBUG row, an experiment, or something else; may K.2 build on it? | K.1, K.2 | before K.2 |
 | OD14 | The AI DIFFICULTY 1-10 curve (handoff H02) | After B.3's specification: which levers each step moves, and how hard 1 and 10 should feel | B.5 | after B.3 |
-| OD15 | How imported cars enter the game (roadmap D9) | Base-car extended cars, replacing stock cars, or a true 16th car type (XL). **Recommended:** base-car extended cars | D.3, D.7, K.6 | before D.3 |
+| OD15 | How imported cars enter the game (roadmap [D9]) | Base-car extended cars, replacing stock cars, or a true 16th car type (XL). **Recommended:** base-car extended cars | D.3, D.7, K.6 | before D.3 |
 | OD16 | The music route, if OD12 is yes | Route A, a `winmm` wrapper DLL (no exe change), or route B, hooks in the exe. **Suggested:** start with route A ([FEATURE_GAPS](FEATURE_GAPS.md#4-priorities-value-x-effort) rank 5) | L.2 | before L.2 |
 | OD17 | Any online infrastructure beyond the VPN: a server list, a relay, stats; who hosts and pays ([note 13](subsystems/13-master-server-ranked.md) question 1)? | None (VPN only), a list server, or a relay. **Suggested:** decide after F.2 and J.2 | F.7's server items | after F.2 |
 | OD18 | Which retail-bug fixes and balance rules become rows, and how they behave online ([note 10](subsystems/10-vplus-fixes-balance-ai.md) task 12) | Each with ORIGINAL; online, either locked or set by the host for both PCs | K.4 | before K.4 |
 | OD19 | Is local play for 3-4 players a goal ([FEATURE_GAPS](FEATURE_GAPS.md#4-priorities-value-x-effort) rank 20)? | Yes or no | K.7 | any time |
 | OD20 | Provide an unmodified 1997 `TM2.EXE` on the owner's PC (never committed), and say which version it is (OpenTM2 names 1.0.3; STRATEGY question 8) | A fact | A.3, the validation hashes in H.2 | soon |
-| OD21 | The date and build of the two-PC test (roadmap N12) | Both PCs need the same full kit | F.2 | when F.1 is done |
+| OD21 | The date and build of the two-PC test (roadmap [N12]) | Both PCs need the same full kit | F.2 | when F.1 is done |
 | OD22 | If work ever moves to OpenTM2: contribute upstream or keep a fork (STRATEGY decision 7) | **Recommended:** upstream: OpenTM2 matches online players by a hash of the exact exe, so a fork meets only itself | J.5 | only with B or C-split |
 
 **Done when:** each answer is in the [answers log](QUESTIONS.md#answers-log) with its date, and every phase that waited
@@ -191,7 +194,7 @@ on it has been started, re-planned or dropped.
 **Goal:** turn OpenTM2 and the decomp into verified, located facts about the 1997 PC exe, so every build starts from a
 proven patch point.
 
-- **Roadmap:** every exe item, above all N4, N5, N13, N16-N18, D2, D9, D11, F2, F4.
+- **Roadmap:** every exe item, above all [N4], [N5], [N13], [N16], [N17], [N18], [D2], [D9], [D11], [F2], [F4].
 - **Handoffs:** [H01](handoffs/H01-decomp-and-psyz-survey.md) (the decomp and PSY-Z),
   [H03](handoffs/H03-ps1-pc-rosetta-stone.md) (the Rosetta stone).
 - **Who:** cloud sessions for static work; Session A and the kit on the owner's PC for reads in game.
@@ -203,7 +206,8 @@ Needs: nothing. Effort: one or two sessions (static).
 
 - [ ] Bring the [address map](rosetta/README.md#address-map) level with the pilots:
   - [ ] add the rows each pilot's next steps ask for that are still missing (pilot 02 F1, F2, F5-F10, F13, F14;
-        pilot 04 F1-F15; pilot 05 F2, F4-F8, F13, F14, F18; pilot 09 F1-F6, F10-F16);
+        pilot 04 F1-F15; pilot 05 F2, F4-F8, F13, F14, F18; pilot 09 F1-F6, F10-F16; the verified rows of pilots
+        06-08);
   - [ ] fix the table "Addresses the test kit already used": [pilot 08](rosetta/08-players-cars-and-match-rules.md) F9
         identifies `0x520E94` (the in-match flag) and `0x58A944` (the tick total), which the table still calls
         unidentified.
@@ -230,6 +234,7 @@ the spec template has the Rosetta section.
 | Check for an AI throttle that follows visibility (notes 01, 03, 12) | None: every live computer car updates each frame | pilot 02 F13, pilot 05 F16 |
 | Find the random animation steppers (note 04) | The scene walk `0x4A0E20` draws `rand()` at `0x4A0B2B` and `0x4A0BBF` | pilot 05 F17 |
 | Find the difficulty byte, the settings block, the human count (notes 08, 09, 14) | `0x624ED0` (settings `0x624EA8` `+0x28`); humans `+1`, opponents `+2`, cars `+5`/`+0xD`, level `+0x1F` | pilot 02 F1, pilot 06 F10, pilot 08 F10 |
+| Find the password code and the difficulty setter (note 08) | Password encoder `0x4777A0`; setDifficulty `0x45B370` | pilot 06 F20, pilot 02 F3 |
 | Find the killer byte and carDestroyed (notes 09, 14) | Stats `+7`; `0x45A39C` | pilot 08 F5, F6 |
 | Locate the radar plot routine and its colours (notes 03, 04, 09, 10) | Plotter `0x436A40`; colour switch `0x436CB1` | pilot 05 F4, F5 |
 | Find the route-following functions (note 11) | The route walk `0x4334C8` | pilot 04 F6 |
@@ -255,7 +260,8 @@ Needs: OD3. Effort: two to four sessions (desk).
         `D/ai_steps.c:526,747-771,1451` (the 75/120/140 percent table, the dead compares, the level-3 and level-8
         rules).
   - [ ] `RAND_CALLERS.md` and `MAIN_LOOP.md`: every simulation write made from drawing code (for F.1 and G.4).
-  - [ ] `RETAIL_BUGS.md`, `GAME_EVENTS.md` and `PORTRAIT_UNLOCKS.md`: candidates for K.4 and for B.6's hook list.
+  - [ ] `RETAIL_BUGS.md`, `GAME_EVENTS.md` and `PORTRAIT_UNLOCKS.md`: candidates for K.4, and hook points for B.6 once
+        mapped to PC addresses.
   - [ ] `SURVIVAL.md`, `SIXTEEN_CARS.md`, `TEAM_COLORS.md`, `FOUR_PLAYERS.md`, `ARENA_SWITCHES.md`, `COOP_LIVES.md`:
         inputs for K.
   - [ ] The model and texture format documents, for D.4.
@@ -274,7 +280,8 @@ log lists what was read; no decomp source is copied into this repository (facts 
 Needs: OD20. Effort: one or two sessions (static).
 
 - [ ] Record the stock exe's size, MD5, SHA-256 and version. Keep the exe on the owner's PC.
-- [ ] Re-run each pilot's scripts on it and diff the output with x97n (`carstats.py` first: all 15 cases).
+- [ ] Re-run each pilot's scripts on it and diff the output with x97n. Start with `carstats.py` (all 15 cases), and
+      run it on the newest mod exe too, to prove no build patched the stats switch.
 - [ ] Read the stock values the mod overwrote ([pilot 06](rosetta/06-car-slots-and-car-files.md) next steps): the
       model buffer at `0x4753B5` (expect `B9 18 60 62 00`); the operands at `0x4583F7`, `0x4583DC`, `0x4583EA`,
       `0x45761B` and `0x496FFB` (the stock computer-car tables and texture table); the opponent divisor `0x477751`;
@@ -340,8 +347,10 @@ section 16). Run them in the order of the phase that needs them first:
         (35 references in `0x459BEE`-`0x45C21D`);
   - [ ] the Endurance respawn (the re-deal at `0x45A1DE`) and whether network players share a random seed;
   - [ ] the GRP header, the RMP heights and the "extra" value (`0x42C098`);
-  - [ ] the power missile's 15, the burn time (flag set at `0x4128BE`) and the unread special cases (`0x44111A`,
-        `0x4418B2`, `0x441CD1`, `0x4421A6`);
+  - [ ] the power missile's 15, the burn time (flag set at `0x4128BE`), the boomerang's catch test and the unread
+        special cases (`0x44111A`, `0x4418B2`, `0x441CD1`, `0x4421A6`);
+  - [ ] whether `0x4446B4`, `0x4485E4` and `0x448990` are ever called (if `0x4446B4` runs, its splash call skips the
+        mod's tag wrapper);
   - [ ] where the HUD is drawn in a match (`0x41321C`, `0x45052C`, `0x489D20`), which E.5 needs.
 
 **Done when:** each target has a re-derived pilot in [rosetta/](rosetta/README.md), and each lead is settled or
@@ -399,12 +408,13 @@ extracted image or dump is committed.
 **Goal:** make the computer drivers controllable and measurably harder: OPPONENT AI rows that really stop the AI, a
 confirmed map of the difficulty system, and an AI DIFFICULTY 1-10 option tuned with a scripted bot.
 
-- **Roadmap:** N3 (chain order), N4, N13, N14, N15, F2; N16 with [D.2](#d2-stats-guns-and-specials-from-a-table-n16-d8).
+- **Roadmap:** [N3] (chain order), [N4], [N13], [N14], [N15], [F2]; [N16] with
+  [D.2](#d2-stats-guns-and-specials-from-a-table-n16-d8).
 - **Handoffs:** [H02](handoffs/H02-ai-difficulty-system.md); [H10](handoffs/H10-ai-playtest-bot-on-opentm2.md) for
   playtests on OpenTM2 (J.3).
 - **Who:** Session A (exe and research); the owner for OD14.
 - **Key sources:** [pilot 02](rosetta/02-ai-and-difficulty.md), [pilot 01](rosetta/01-car-stats.md),
-  [pilot 03](rosetta/03-weapons-and-specials.md), [ROADMAP_MAPPING](ROADMAP_MAPPING.md) N4, N13, N14, F2.
+  [pilot 03](rosetta/03-weapons-and-specials.md).
 - **Worth knowing:** the PC exe updates every live computer car each frame; it has no "can't be seen" throttle
   (pilot 02 F13). Network matches have no computer cars at all (pilot 08 F15), so AI rows do not touch online play.
 
@@ -421,6 +431,8 @@ Needs: A.4. Effort: one kit session and a write-up.
       level 1.
 - [ ] Read the fire chance, byte `rec+0x83E`, for each computer car against pilot 02 F5 (Sweet Tooth, Minion and Dark
       Tooth: 80 plus bonuses).
+- [ ] Read a computer car's weapon block (record `+0x834`): its ammo stuck at 1 and its energy `+0x30` at 3000
+      (pilot 03 F4), the refill that B.3 may scale.
 - [ ] Log one car's mood `rec+0x01`, clock `+0x10` and time `+0x12` for two minutes: the time should equal one of the
       car's hunt, attack or flee times (pilot 01).
 - [ ] Hit one car repeatedly while logging its retaliation budget, word `rec+0x578`: its mood should become 2 once the
@@ -439,9 +451,9 @@ Needs: B.1's first read below. Effort: S (one build and the scripted check).
 
 What is known ([pilot 02](rosetta/02-ai-and-difficulty.md) F15): every row except INFIGHTING acts only when the mod's
 mode byte `[0xE127C4]` is 3 and the settings mode `[0x624EA8]` is 1 (the 17-byte predicate at `0xE1769A`). In exactly
-that set-up the mod's opponent-cap tail `0xE12E5A` writes 0 to the opponents byte `[0x624EAA]`, and mode 3 also picks
-lab level 9. FREEZE ALL is the only row that skips the whole update (the call at `0x4591B2`); NO ATTACKING and NO
-DRIVING leave paths open.
+that set-up the mod's opponent-cap tail `0xE12E5A` writes 0 to the opponents byte `[0x624EAA]`, and setting the mod's
+mode byte to 3 also picks lab level 9. FREEZE ALL is the only row that skips the whole update (the call at
+`0x4591B2`); NO ATTACKING and NO DRIVING leave paths open.
 
 - [ ] (in game) Read the computer-car count `[0x50C2B0]` with the mod's mode at 3 in a tournament (settings mode 1).
       A 0 makes the predicate's sense the main bug.
@@ -492,7 +504,8 @@ Needs: B.1's Suicide Swamp log. Effort: S.
 - [ ] Put it behind a row whose ORIGINAL keeps the retail behaviour.
 
 **Done when (in game):** on Suicide Swamp and on a lab level, the B.1 log no longer shows the fire byte set every
-other frame, and on levels 1-8 the timers read as before.
+other frame; computer-car shots per minute on Roof Tops fall to Holland's rate; on levels 1-8 the timers read as
+before.
 
 ### B.5 Build AI DIFFICULTY 1-10 in stages (F2)
 
@@ -503,7 +516,8 @@ Needs: B.3, OD14; D.2 for stage 3. Effort: M.
 - [ ] Stage 3: the personality fields (hunt and attack chances, mood times) through the stats table (needs D.2).
 - [ ] Stage 4, optional: the computer cars' weapon rules (refill, cooldown, gun rate), one immediate each.
 - [ ] After each stage, measure with B.6's bot and rate the steps with OpenSkill, an open rating method for
-      multiplayer games (OpenTM2's `rate()`, `tools/master/ranked_stats.c:177-218`, ported to a script).
+      multiplayer games: port OpenTM2's `rate()` (`tools/master/ranked_stats.c:177-218`) to a script, and check the
+      port against a hand-computed two-player case and a three-team case first.
 
 **Done when:** at each step the B.1 reads return the specification's values, the stock anchors return the stock
 values, and the bot's ratings rise with the step.
@@ -555,11 +569,10 @@ numbers.
 **Goal:** measure every arena and build test levels the game's AI can drive, starting from the `TERRAIN` route files
 the PC exe shares with the PlayStation game.
 
-- **Roadmap:** N17, N18, F5 (the secret arenas); input to N15.
+- **Roadmap:** [N17], [N18], [F5] (the secret arenas); input to [N15].
 - **Handoffs:** [H04](handoffs/H04-level-formats-and-structure-study.md).
 - **Who:** Session A for the exe and the reads; the offline level renderer for heights and angles.
-- **Key sources:** [pilot 04](rosetta/04-levels-and-routes.md), [note 11](subsystems/11-vplus-features-routes-hud.md),
-  [ROADMAP_MAPPING](ROADMAP_MAPPING.md) N17, N18, F5.
+- **Key sources:** [pilot 04](rosetta/04-levels-and-routes.md), [note 11](subsystems/11-vplus-features-routes-hud.md).
 
 ### C.1 The level structure study (N18)
 
@@ -577,6 +590,8 @@ Needs: the owner's PC `TERRAIN` folder (the files and their dumps stay local). E
 - [ ] Sample floor heights on a 200-unit grid with the section lookup (the PC's `0x42CBA8`, re-implemented in
       `terrain_dump.py`).
 - [ ] Optional (needs OD6): a per-level sprite list from `extract_images.py` without `--all`.
+- [ ] Optional (needs OD4, OD6, J.1): cross-check each arena's extent with OpenTM2's `TM2PC_ARENA_EXTENT=all` probe
+      (`src/vplus/fixes.c:1525-1534`).
 - [ ] Note the TM1 coverage: TM2 carries only Cyburbia and Roof Tops, plus Jet Moto's Suicide Swamp; other TM1 levels
       need TM1's own files.
 
@@ -639,8 +654,9 @@ rules (the B.1 fire reads give level 7's values).
 
 Needs: C.1, B.4. Effort: M.
 
-- [ ] Check the PC `SWAMP`, `CYB` and `SROOF` files with `terrain_dump.py`'s section check. OpenTM2 found section byte
-      6 in every point of the shipped files (`src/vplus/secret_routes.c:1-6`).
+- [ ] Check the PC `SWAMP`, `CYB` and `SROOF` files with `terrain_dump.py`'s section check, for the defects OpenTM2
+      found in the shipped files: section byte 6 in every point (`src/vplus/secret_routes.c:1-6`) and Roof Tops' lost
+      points.
 - [ ] Rebuild the routes with OpenTM2's method as PC files of the same layout (Cyburbia and Roof Tops ship with only
       their start points).
 - [ ] Patch the loaders' fixed route-point counts, surface counts and start lists (`0x43CB48`, `0x43CCC0`, `0x43B868`,
@@ -666,11 +682,11 @@ Needs: C.3; a model writer (D.4). Effort: L-XL.
 **Goal:** bring new and prototype vehicles into real matches through the mod's base-car records, with stats, guns and
 files driven by data instead of code caves.
 
-- **Roadmap:** N16, D7, D8, D9, D10, F6, F9; F5 (TM1 cars); built area B8.
+- **Roadmap:** [N16], [D7], [D8], [D9], [D10], [F6], [F9]; [F5] (TM1 cars); [built area B8][B8].
 - **Handoffs:** [H05](handoffs/H05-car-pipeline-and-new-car-slots.md).
 - **Who:** Session A for the exe; Session B for the converters and the Blender templates.
 - **Key sources:** [pilot 06](rosetta/06-car-slots-and-car-files.md), [pilot 01](rosetta/01-car-stats.md),
-  [pilot 03](rosetta/03-weapons-and-specials.md) F18, [ROADMAP_MAPPING](ROADMAP_MAPPING.md) D8-D10, F6, F9.
+  [pilot 03](rosetta/03-weapons-and-specials.md) F18.
 - **Worth knowing:** the mod already adds cars OpenTM2's way, on a base car: car numbers 15-63, 64-byte records at
   `0xE1B000`, and model ids `0x14xx`-`0x1Dxx` remapped to the base type when installed (16 records filled). The stats
   tail hook `0xE11700` copies only a record's armor and top speed (when its flag bit 0 is set).
@@ -709,9 +725,14 @@ Needs: D.1. Effort: S for the mechanism (part is built); after it, data changes 
 - [ ] For a prototype computer car, also cover its fire-chance base in `0x4102F4`, the melee set `0x45B3FC` if its
       special is short-range, and the type tests in the fire timers (Hammerhead `0x20`) and in the Easy-only Mr. Slam
       branch `0x41A6F9`.
-- [ ] A DEBUG page or an INI file changes a test enemy between matches.
+- [ ] A DEBUG page or an INI file changes a test enemy between matches. If an INI, design it after OpenTM2's
+      `src/settings.c` (commented defaults, unknown keys ignored, missing sections appended, a version for migration),
+      so later rows (N5-N10, F2) can share it.
 - [ ] Avoid in-place edits where the compiler reuses registers: Mr. Grimm's pass and Sweet Tooth's `+0x34` are written
       from `BX`, and Roadkill has no case of his own (the default `0x439FA8`).
+- [ ] (in game) Before changing them, read a player's weapon block (car `+0x848`: `+0x0E` specials, `+0x0B` most,
+      `+0x2C` recharge, `+0x2E` counter, `+0x30` energy; expect Sweet Tooth's 5 and 1080) and stats `+0x44` (car
+      `+0x17C`: 44 for Sweet Tooth, 0 for Axel) (pilot 03 next steps).
 - [ ] Find each special's launch point (not covered yet; A.5).
 
 **Done when (in game):** a test enemy given Dark Tooth's armor or Twister's speed reads it back at
@@ -792,6 +813,7 @@ Needs: OD15 and the owner's interest. Effort: L-XL each.
 - [ ] Data-driven character mods ([FEATURE_GAPS](FEATURE_GAPS.md#4-priorities-value-x-effort) rank 19): a folder per
       car with its name, pictures, model, textures, stat overrides and AI personality on a base car, checked by an
       outside tool.
+- [ ] Skins: other looks for a stock car, cycled in car select (hard: a per-car file choice and car-select changes).
 
 **Done when:** each has a written estimate before any build starts.
 
@@ -800,11 +822,12 @@ Needs: OD15 and the owner's interest. Effort: L-XL each.
 **Goal:** fix the located picture problems (radar colours, front-end text colour, car flicker, the tunnel seam) and
 open the way to depth-based effects and in-game widescreen.
 
-- **Roadmap:** N1, N5-N10, D1, D2, D3, D5, D6, D11; built areas B1-B4, B6, B7; the owner's picture wishes.
+- **Roadmap:** [N1], [N5], [N6], [N7], [N8], [N9], [N10], [D1], [D2], [D3], [D5], [D6], [D11]; built areas [B1], [B2],
+  [B3], [B4], [B6], [B7]; the owner's picture wishes.
 - **Handoffs:** [H06](handoffs/H06-rendering-fixes-transfer.md).
 - **Who:** Session A; the owner's FX stack (dgVoodoo2 and ReShade) for the depth and widescreen checks.
 - **Key sources:** [pilot 05](rosetta/05-radar-views-hud.md), [pilot 07](rosetta/07-draw-order-and-depth.md),
-  [notes 04 and 05](subsystems/04-rendering-core.md), [ROADMAP_MAPPING](ROADMAP_MAPPING.md) N1-N10, D1, D2, D11.
+  [notes 04](subsystems/04-rendering-core.md) and [05](subsystems/05-rendering-patches-late.md).
 
 ### E.1 Located quick wins: radar, front-end text, the text bundle (N5, D2, N1, D5, D6)
 
@@ -812,13 +835,15 @@ Needs: A.4. Effort: S per item.
 
 - [ ] (in game) Radar reads: the box bytes `0x4FAA40`-`0x4FAA43` (expect `11 26 05 2A` with the renderer flag set,
       `11 26 05 28` without), the frame bytes `0x4FAA58`-`0x4FAA5B` (expect `24 96 24 28`, with no frame on screen),
-      and each line's colour at `0x4FAA70 + 16*k` with Mr. Slam, Shadow and Dark Tooth in the arena.
+      each line's colour at `0x4FAA70 + 16*k` with Mr. Slam, Shadow and Dark Tooth in the arena, and the radar key
+      flipping `0x4E685E` between 1 and 0.
 - [ ] RADAR rows (N5):
   - [ ] BOX: write record `+4..+6` after the init from the mod's pre-init wrapper `0xE1E980`, or patch the immediates
         at `0x4368B2`, `0x4368C0` and `0x4368CE`.
   - [ ] DOTS: patch the per-type cases, or replace the switch at `0x436CB1` with a mod table. The mod's own radar
         copies the line colour (`0xE1FC7B`), so one change covers both radars.
   - [ ] FRAME: add a draw of record `+0x18`, which the stock code sets up but never sends; ORIGINAL keeps no frame.
+        First trace the mod's own radar (`0xE1FA0E`) to see whether it already draws one.
   - [ ] Give Dark Tooth's dot a visible default (stock: black on a dark box). Do not copy OpenTM2's preview colours:
         on the PC Mr. Slam's dot is yellow (200, 200, 0) and the purple (160, 5, 200) is Shadow's.
 - [ ] Front-end text colour (D2):
@@ -851,11 +876,15 @@ Why it flickers ([pilot 07](rosetta/07-draw-order-and-depth.md) F4-F10): the PC 
 ordering table and slot formula (`0x48F798`). A car spans about 25 slots, and parts that share a slot swap order as
 the car turns (OpenTM2, `src/vplus/precise.c:17-22`).
 
+- [ ] Record the known flicker cases, in car select and in a match, and check that each is a same-slot swap.
 - [ ] (static) Confirm that packet `+0x10` is unused in code-`0x80` packets.
 - [ ] (static) Trace the mod's slot code `0x12A8822`, which has its own copy of the slot bands and the `0xFFE` clamp.
       Keep the mod's walk hook at `0x4B6780` and its insert hook at `0x49167C` working.
-- [ ] (in game) With a car filling the screen, read the last key `0x9F7D58`, the scale `0x9F7D14` and the largest z
-      `0x9F7D1C`; snapshot table A's heads (`0x58291C`, 16 KB) and count the car's slots against "about 25".
+- [ ] (static) Trace the callers `0x4A1046` and `0x4A118B` back to the mesh entry lists, so the entries' shifts
+      (`+0x10`) can be read in game for cars and for the arena.
+- [ ] (in game) In a battle, check that the current table `0x4E7C68` is always `0x510E70`. With a car filling the
+      screen, read the last key `0x9F7D58`, the scale `0x9F7D14` and the largest z `0x9F7D1C`; snapshot table A's
+      heads (`0x58291C`, 16 KB) and count the car's slots against "about 25".
 - [ ] Replace the head insert at `0x491677` with one that keeps each slot's list in descending depth. Each packet
       already holds its vertices' depth (`+0x14 + 0x20*i + 8`). Stop at the slot's end marker (`&heads[slot-1]`, or 0
       for slot 0).
@@ -865,8 +894,8 @@ the car turns (OpenTM2, `src/vplus/precise.c:17-22`).
       insertion order.
 - [ ] Do not use OpenTM2's shift trick: on the PC a mesh's shift also moves the near and far planes.
 
-**Done when:** a scripted capture (one screenshot per frame, in car select and in a match) shows none of the known
-part swaps; with the row off the order is exactly today's; the frame rate at 240 fps does not drop.
+**Done when:** a scripted capture (one screenshot per frame, in car select and in a match) shows none of the recorded
+swaps; with the row off the order is exactly today's; the frame rate at 240 fps does not drop.
 
 ### E.3 The tunnel road seam (D1)
 
@@ -913,7 +942,8 @@ Needs: A.5 target 1 for N7 and N9; A.8 (so OD6) for the texture catalogue. Effor
 - [ ] Sky tint (built area B1): test whether the sky meshes are the ones with a fixed depth key (flag `0x9F7D48`); if
       so, a SKY-only tint can follow that flag.
 - [ ] Split-screen wall glow (built area B2): set a "view being drawn" byte in the mod's second pass (view 1 is set up
-      at `0xE1E100`) and let the wall glow read it.
+      at `0xE1E100`) and let the wall glow read it. First read, in the mod's two-player mode, the split mode
+      `0x520E90` (expect 0) and the highest view index `0xA0413C` (expect 1; 0 in a one-player match).
 
 **Done when:** each row passes its scripted screenshot check with ORIGINAL unchanged, and in split screen the wall
 glow lights only its own view.
@@ -968,16 +998,22 @@ show more to the sides with an unstretched HUD; ORIGINAL keeps today's view.
 
 ### E.7 Later picture wishes
 
-Needs: E.5 and the owner's priorities.
+Needs: E.5 and the owner's priorities. Effort: L or more each.
 
 - [ ] Dynamic lights: headlights and tail lights at night, and a soft circular fire light instead of whole-face
       lighting ([FEATURE_GAPS](FEATURE_GAPS.md) section 3: large, after the depth buffer).
 - [ ] An HD texture loader beyond the game's limits (large in the PC mod; OpenTM2's CRC-matched slots are the model,
       [note 05](subsystems/05-rendering-patches-late.md)).
 - [ ] Menus presented as frames, so outside effects keep running there (hard).
+- [ ] In-engine fog (the game never uses fog) and weather (medium to large).
+- [ ] A free camera over a paused game, or a death camera: the camera code is mapped
+      ([pilot 05](rosetta/05-radar-views-hud.md) F10-F15); find the camera object and test drawing with the world
+      step frozen (hard; rewind needs OpenTM2).
+- [ ] Accessibility: colour-blind presets on the COLORS page and a high-contrast HUD.
 - [ ] Optional rows after OpenTM2: a health bar and a distance-scaled size for name tags (built area B4); a HUD relayout
       only if TEXT SIZE needs one, after tracing the HUD's draw path (built area B3); its shadow rules if shadows
-      flicker again (built area B7).
+      flicker again (built area B7); a one-line help text under each DEBUG row, and locked rows that show their reason
+      (OpenTM2's pattern, `src/ui/options.c:5671-5672`).
 
 **Done when:** each wish has a scoped plan with its first located patch point before any build.
 
@@ -986,12 +1022,11 @@ Needs: E.5 and the owner's priorities.
 **Goal:** make DirectPlay play between two PCs reliable and diagnosable: a measured two-PC test, the far-view fix,
 Alt-Tab safety, and a host change that keeps the match.
 
-- **Roadmap:** N2, N12, D4, F1, F3, F4; built areas B5, B10.
+- **Roadmap:** [N2], [N12], [D4], [F1], [F3], [F4]; built areas [B5], [B10].
 - **Handoffs:** [H07](handoffs/H07-online-architecture.md).
 - **Who:** Session A; the owner and the friend for the two-PC runs.
 - **Key sources:** [pilot 08](rosetta/08-players-cars-and-match-rules.md) F14, F15,
-  [pilot 05](rosetta/05-radar-views-hud.md) F1, F13, F14, [note 12](subsystems/12-netcode.md),
-  [ROADMAP_MAPPING](ROADMAP_MAPPING.md) N12, F1, F3, F4.
+  [pilot 05](rosetta/05-radar-views-hud.md) F1, F13, F14, [note 12](subsystems/12-netcode.md).
 - **Worth knowing:** OpenTM2's rollback netcode does not port: it needs a game state that can be saved and replayed,
   which the 1997 exe does not have. Rollback, resync and joining a running match come only with OpenTM2 (J).
 
@@ -1002,7 +1037,7 @@ Needs: A.4; H.2's hash check helps. Effort: S-M.
 - [ ] A build gate: both PCs print the exe hash and a game-data fingerprint (names and sizes in `LEVELDB\`,
       `SHELLDB1\` and `CARSDB\`, the `*.DPC` and `*.TPC` files, `SINTAB.DAT`), and the test does not start on a
       mismatch. OpenTM2 refuses a different exe by an FNV-1a hash of the whole file (`src/net/lobby.c:93-114`,
-      `:719-723`).
+      `:721-723`).
 - [ ] A state log on both PCs: each player record's position (`+0x6E4`) and health (`+0x1D8`) with the match clock
       `0x58A944`, the kill counts `0x50E0B4` and each record's DirectPlay id (`+0x894`). Compare discrete state aligned
       by event or time: raw per-frame hashes would differ from the first frame, because each PC steps by its own frame
@@ -1043,13 +1078,16 @@ has its first differing moment from the comparer.
 
 Needs: F.2's view-4 log. Effort: S and one two-PC check.
 
+- [ ] Confirm the view: car 0's view bytes `0x5031AE` and `0x5031AF` cycle 2, 3, 4, 1, 6, 7 as the view key is
+      pressed.
 - [ ] Confirm the cause: if the camera stops while the car moves in view 4, the freeze is the camera code's network
       skip at `0x43CDF8` (`call 0x4632B0; test al, al; jne 0x43DA61`), stock 1997 code by its layout (A.3 confirms).
 - [ ] Fix it behind a row: remove the 6-byte `jne` at `0x43CDFF` (`0F 85 5C 0C 00 00`), or map view 4 to view 1 (the
       same far offset) in the mod's view cycle tables (`0xE102C0`, `0xE102D0`) during network games.
 - [ ] Test on two PCs and watch for side effects: the 1997 developers' reason for the skip is unknown.
-- [ ] If the whole game hangs instead, rule out this skip first, then a loop in a slot list (the walk `0x4B6780` has
-      no guard against a packet linked twice).
+- [ ] If the whole game hangs instead, rule out this skip first; then log draw calls, state changes and frame time in
+      view 4 online, and check for a loop in a slot list (the walk `0x4B6780` has no guard against a packet linked
+      twice).
 
 **Done when:** on two PCs view 4 follows the car for a whole match, with no new divergence in the F.1 logs.
 
@@ -1113,7 +1151,7 @@ Needs: OD17 for anything with a server; nothing for local helpers. Effort: S to 
 **Goal:** make the build chain's game tests faster, repeatable and self-checking, with a deterministic test mode, test
 cheats, and guards against tests that prove nothing.
 
-- **Roadmap:** F8; support for N12, N14 and D4; built area B9.
+- **Roadmap:** [F8]; support for [N12], [N14] and [D4]; [built area B9][B9].
 - **Handoffs:** [H08](handoffs/H08-deterministic-testing.md).
 - **Who:** Session A (exe changes and the kit).
 - **Key sources:** [note 16](subsystems/16-tests-qa-perf.md), [FEATURE_GAPS](FEATURE_GAPS.md) section 1.8,
@@ -1142,6 +1180,9 @@ Needs: nothing. Effort: S-M.
 - [ ] A freeze watchdog outside the exe: a "FROZEN" line after 10 s without a frame (after `src/main.c:623-644`),
       folded into the kit's hang-report tool.
 - [ ] Version and settings lines at the start of each log.
+- [ ] Fault-injection and timed-key switches in the kit, read once at start, after OpenTM2's test switches (for
+      example its scripted window resize, `TM2PC_TEST_RESIZE`, `src/runtime/gpu_psyz.c:433-437`), to reproduce the
+      Alt-Tab and far-view freezes.
 
 **Done when:** a deliberate crash in a test build logs its exe offset, and a deliberate 15-second stall logs FROZEN.
 
@@ -1163,16 +1204,19 @@ Needs: G.1; A.5 target 8 (the input read). Effort: M.
 - [ ] Confirm the hooks: the input-read function (not located yet), the three `srand` sites (`0x457574`, `0x457780`,
       `0x457C99`), the tick source (`0x4931D4`, returning `[0x4E8300]`) and the record arrays.
 - [ ] One switch, read once at start (an environment variable or a `TESTMODE.INI`): a fixed seed, a fixed tick per
-      frame, an input script and a log path.
+      frame, an input script, a log path and an exit after N frames.
 - [ ] Feed the scripted inputs at the game's input read, keyed by game frame (OpenTM2's `V:cross+up,V2:-` format,
-      `src/runtime/hle.c:92-93`), so tests no longer depend on window focus.
+      `src/runtime/hle.c:92-93`), so tests no longer depend on window focus. Menu presses hold 3 ticks and release 9,
+      as OpenTM2's harness does.
 - [ ] Keep the camera view and draw distance fixed: the battle's scene walk draws `rand()` in the order things are
-      visible (pilot 05 F17).
+      visible (pilot 05 F17). Read the far value `0x4E82B4` for each detail setting (expect 300, 500 and 65536) to pin
+      it.
 - [ ] A state log: one line per game frame with the frame, its ticks and an FNV-1a hash of every player and computer
       record, leaving out the camera fields (at least car `+0xC` and `+0x14`), as OpenTM2 leaves out camera and view
       bytes.
-- [ ] Count the `rand()` calls inside the scene walk per frame in view 1 and in view 4. If they differ, give the
-      animations a random stream of their own, as OpenTM2 did (`docs/HYBRID.md:220-223`).
+- [ ] Count the `rand()` calls inside the scene walk per frame, and read its visible-node count `0xA81C0C`, in view 1
+      and in view 4. If the calls differ, give the animations a random stream of their own, as OpenTM2 did
+      (`docs/HYBRID.md:220-223`).
 
 **Done when:** two runs of the same build give identical logs; a scripted battle starts on the same frame in 5 of 5
 runs; a visual-only patch leaves the hashes unchanged; a planted record change is caught at its first frame.
@@ -1215,11 +1259,11 @@ Needs: G.4. Effort: M.
 **Goal:** ship test kits and tools without game files or other projects' restricted material, with checksums that
 prove what each PC runs.
 
-- **Roadmap:** built area B10 (the install kits); the release process.
+- **Roadmap:** [built area B10][B10] (the install kits); the release process.
 - **Handoffs:** [H13](handoffs/H13-distribution-without-game-files.md).
 - **Who:** Session A for kits and installers; the owner for every release and deletion.
 - **Key sources:** [STRATEGY](STRATEGY.md) (licensing and distribution), [ARCHIVE_INVENTORY](ARCHIVE_INVENTORY.md),
-  [notes 01 and 17](subsystems/01-build-release-updater.md).
+  [notes 01](subsystems/01-build-release-updater.md) and [17](subsystems/17-windows-release-binary.md).
 
 ### H.1 Audit the kits
 
@@ -1283,7 +1327,7 @@ Needs: OD7, OD8. Effort: S.
 **Goal:** keep the two build chains working from the same facts and, if the owner agrees, open a light exchange with
 the OpenTM2 author.
 
-- **Roadmap:** N11; QUESTIONS D1.
+- **Roadmap:** [N11]; QUESTIONS D1.
 - **Handoffs:** [H12](handoffs/H12-collaboration-and-upstream.md).
 - **Who:** Session B for coordination; any session for the draft; only the owner sends anything.
 - **Key sources:** [STRATEGY](STRATEGY.md) option D, the subsystem notes' task checklists.
@@ -1293,8 +1337,7 @@ the OpenTM2 author.
 Needs: nothing. Effort: S.
 
 - [ ] Resume Session B's coordination (N11): point it at [pilot 06](rosetta/06-car-slots-and-car-files.md) and at
-      roadmap item F9 in [ROADMAP_MAPPING](ROADMAP_MAPPING.md): the "DCPM" and "TCPM" headers, the relocation and the
-      node walker, for its converters (D.4).
+      roadmap item [F9]: the "DCPM" and "TCPM" headers, the relocation and the node walker, for its converters (D.4).
 - [ ] Update the handoff index in the [README](README.md#handoffs) whenever a handoff's status changes.
 
 **Done when:** Session B's board has the facts, and the index matches every handoff's Status line.
@@ -1324,7 +1367,7 @@ Needs: OD10; H.2 (the kits no longer ship a modified exe). Effort: S.
 
 ### I.3 The owner decides; follow up
 
-Needs: I.2.
+Needs: I.2. Effort: S.
 
 - [ ] The owner sends the message, edits it, or not. Log the answer in QUESTIONS.md.
 - [ ] Decomp access → A.2. Contributions welcome → J.4 and J.5. Every issue or pull request upstream waits for the
@@ -1339,7 +1382,7 @@ Needs: I.2.
 **Goal:** find out, cheaply and safely, whether OpenTM2 should take over any part of the project, starting with one
 hands-on evening.
 
-- **Roadmap:** strategy (QUESTIONS B1, C1, D3); feeds N12, N14-N16 and F2.
+- **Roadmap:** strategy (QUESTIONS B1, C1, D3); feeds [N12], [N14], [N15], [N16] and [F2].
 - **Handoffs:** [H09](handoffs/H09-hands-on-opentm2-evaluation.md), [H10](handoffs/H10-ai-playtest-bot-on-opentm2.md),
   [H11](handoffs/H11-port-pc-mod-features-to-opentm2.md).
 - **Who:** the owner for J.1 and J.2; sessions for J.3-J.5.
@@ -1348,7 +1391,7 @@ hands-on evening.
 
 ### J.1 One hands-on evening (H09)
 
-Needs: OD4 (the disc image), OD5. Effort: one evening.
+Needs: OD4 (the disc image and the evening), OD5. Effort: one evening.
 
 - [ ] Safety first: a virtual machine or a non-admin Windows account without personal files; check the download's
       SHA-256 (A.7); set `check = off` under `[update]` in `OpenTM2.ini` before the first start (its updater installs
@@ -1358,14 +1401,15 @@ Needs: OD4 (the disc image), OD5. Effort: one evening.
       version 1.0.3).
 - [ ] Play a few matches. Try the depth buffer, widescreen and frame-rate options, and ReShade on it. Compare the feel
       with the PC version.
-- [ ] If the friend has the disc, play one online match together.
+- [ ] If the friend has the disc, play one online match together; keep the log's network lines (one every 600 steps)
+      and note whether it needed NAT traversal or the relay, against the VPN set-up.
 
 **Done when:** a short verdict (feel, looks, online, and what the mod's features would add) is in the H09 log, and OD1
 and OD11 are asked again with it.
 
 ### J.2 The online path (gate 2)
 
-Needs: F.2, J.1, OD11.
+Needs: F.2, J.1, OD11. Effort: a decision.
 
 - [ ] If the two-PC DirectPlay test passes and the owner is happy with it: online stays on the PC exe.
 - [ ] If DirectPlay keeps failing, or OpenTM2's online play is clearly better and both players own the disc: move
@@ -1412,14 +1456,15 @@ Needs: OD1 set to B or C-split; OD22; I.3 (contributions welcome). Effort: XL.
 
 ## K. Match modes, rules and players
 
-**Goal:** add match types, retail-bug fixes and more cars or players to the PC exe, each behind a row with an
-ORIGINAL setting.
+**Goal:** add match types, retail-bug fixes, more cars and extras for players to the PC exe, each behind a row with
+an ORIGINAL setting.
 
-- **Roadmap:** feature gaps (sections 1.2 and 1.3; ranks 6, 7, 9, 14, 17 and 20); N16's opponent caps.
+- **Roadmap:** feature gaps ([FEATURE_GAPS](FEATURE_GAPS.md#4-priorities-value-x-effort) ranks 6, 7, 9, 12, 14, 17 and
+  20); [N16]'s opponent caps.
 - **Handoffs:** [H14](handoffs/H14-match-modes-and-local-multiplayer.md).
 - **Who:** Session A.
 - **Key sources:** [pilot 08](rosetta/08-players-cars-and-match-rules.md), [pilot 03](rosetta/03-weapons-and-specials.md),
-  [FEATURE_GAPS](FEATURE_GAPS.md) sections 1.2-1.3.
+  [FEATURE_GAPS](FEATURE_GAPS.md) sections 1.2, 1.3, 1.7 and 1.10.
 - **Worth knowing:** the original game already has a two-player Deathmatch (settings mode 4), and the stock network
   mode Endurance appears to respawn cars online. What OpenTM2 adds is a respawning Deathmatch won on kills, and other
   match types. More than 8 online players is impractical in the PC exe (8 is its design); that comes only with
@@ -1438,6 +1483,8 @@ Needs: OD13, A.4. Effort: S (static and reads).
       (N + 1), the kind bytes `0x502FDC` and each slot's id (`[0x503048 + 4*slot] + 0x158`: 1, then 50, 51 ...). Watch
       `0x50C2B4` fall with each kill; at the last one expect the won flag `0x502F94` = 1, the event byte `0x58A920` = 3
       and the delay `0x58A91C` counting down from 420.
+- [ ] (in game) Lose a tournament round: expect event 1 queued, then settings `+0x17` (`0x624EBF`) one lower; compare
+      it with the mod's lives byte `0xE20201` and the HUD's "Lives:" digit.
 
 **Done when:** a test build brings a dead car back at a free start point with full health, and the round-end reads
 match pilot 08.
@@ -1451,9 +1498,10 @@ Needs: K.1. Effort: M.
 - [ ] The same respawn for computer cars at `0x4595FB`.
 - [ ] Kills from stats `+7` in carDestroyed (`0x45A39C`), counted in a new offline table (the stock `0x50E0B4[8]` is
       per player).
-- [ ] OpenTM2's rules as options: first to N kills; a suicide or a fall with no killer costs a kill
-      (`docs/CUSTOM_BATTLE.md:33-39`, `:183-195`); the car comes back at the start point farthest from the others,
-      with full health and two seconds of shield (`src/vplus/fixes.c:1869-1878`).
+- [ ] OpenTM2's rules as options (`docs/CUSTOM_BATTLE.md:33-39`, `:183-195`): first to N kills; a car destroyed by its
+      own weapons, or with no killer, loses a kill, unless it was hit by another car within the last 6 seconds, which
+      then gets the kill. The car comes back at the start point farthest from the others, with full health and two
+      seconds of shield (`src/vplus/fixes.c:1869-1878`).
 - [ ] A DEBUG row first, with ORIGINAL. The stock two-player Deathmatch (mode 4) stays as it is.
 
 **Done when (in game):** a match runs to the kill goal with respawns for players and computer cars, the kill counts
@@ -1472,7 +1520,9 @@ Needs: K.2. Effort: M each.
 - [ ] Juggernaut and Hunted: a role per car, a damage scale in the damage path (`0x4210E4`), scores from the kill
       credit. The HUD marker is the hard part.
 - [ ] Teams: the target table `0xE200F4` picks only enemies, a friendly-fire filter sits in the damage path, and the
-      won test (`0x45979F`-`0x459804`) counts only enemies.
+      won test (`0x45979F`-`0x459804`) counts only enemies. Team paint may need no exe change: compare one PC car
+      TPC's palette with the PlayStation's image 0 and, if the order matches, make team-coloured files with
+      OpenTM2's masks (needs OD4, A.8).
 - [ ] Later: Survival waves (hard: the PC creates computer cars only at match set-up, so waves must reuse dead
       records), and single rows for pickups and hazards once each switch is found.
 
@@ -1482,6 +1532,10 @@ Needs: K.2. Effort: M each.
 
 Needs: OD18; A.2 helps (`RETAIL_BUGS.md`). Effort: S each.
 
+- [ ] (in game) First confirm the mechanism behind each row (pilot 03 next steps): the player car's state `+0x0A`
+      (car `+0xA4`) on flat ground, a ramp and a roof, then a remote bomb on each; the Los Angeles event records
+      (`0x4F0420 + 0xC4*k`) during a quake; the ricochet pool (`0x4FF8D0`, 48 bytes a slot) while a bomb rolls; a
+      frozen car's `+0x152` counting down from 300, with `+0x154` and `+0xA7` set.
 - [ ] Take [pilot 03's patch-point table](rosetta/03-weapons-and-specials.md#what-this-means-for-the-roadmap) one row
       at a time, each with ORIGINAL:
   - [ ] the Los Angeles quake finale: keep the end time in a word (`0x411919`-`0x41194B`);
@@ -1508,6 +1562,7 @@ Needs: A.5 target 8. Effort: S-M.
 - [ ] Find how the PC reads the energy-attack codes (the dispatch is at `0x443C75`). Test keyboard Left and Right held
       together; if they cancel, port OpenTM2's newer-direction rule (`src/runtime/input.c:275-295`).
 - [ ] An input-macro row: one key per energy attack.
+- [ ] Later: gamepads per player and rebinding stay hard until the PC's input path is mapped (A.5 target 8).
 
 **Done when:** each macro key fires its attack in 10 of 10 tries in a scripted test.
 
@@ -1537,6 +1592,23 @@ Needs: OD19. Effort: L-XL.
       moved arrays (`tools/recomp/rebase_arrays.tsv`) is a checklist of kinds of arrays, not a map.
 
 **Done when:** a written plan with the PC's own array list exists before any build.
+
+### K.8 Extras for players: a stats tracker, rumble, a training mode (rank 12)
+
+Needs: B.6 (the metrics schema) for the tracker; nothing for the rest. Effort: S-M each.
+
+- [ ] A stats tracker outside the exe: the watcher's read-only memory reads, B.6's match schema, and a per-player file
+      of kills, deaths, kills per weapon and feats (OpenTM2 keeps 12 counters, 35 flags and 49 stats,
+      `src/profile/feats.h:11-60`).
+- [ ] Rumble for hits, wrecks and weapon fire from an outside helper: OpenTM2's `rumble.c` only reads the game
+      (`src/vplus/rumble.c:56-156`), so a helper can do the same.
+- [ ] A training mode from existing rows: GOD MODE, the OPPONENT AI rows (B.2) and G.3's cheats, plus damage numbers if
+      wanted.
+- [ ] Unlocks earned by endings (practical to hard): the PC's unlock flags for Sweet Tooth and Minion are `[0x9F6C1C]`
+      and `[0x9F6C1D]` (pilot 06 F11); where the game records endings is still to find.
+
+**Done when:** after a scripted match the tracker's file matches B.6's JSON and the kill feed, and the rumble helper
+reacts to hits without writing memory.
 
 ## L. Audio and music
 
@@ -1628,22 +1700,22 @@ Needs: OD4, OD6. Effort: M.
 
 | Item | Phase | Item | Phase | Item | Phase |
 |---|---|---|---|---|---|
-| N1 TEXT bundle | E.1 | N14 scripted driver | B.6 | D9 imported cars | D.1, D.3 |
-| N2 two-PC checklist rows | F.1 | N15 level guides | B.7 | D10 Rogue Trip details | D.4, D.6 |
-| N3 chain 7 order | OD2 | N16 enemy prototypes | D.2, B.5 | D11 car flicker | E.2 (E.5) |
-| N4 OPPONENT AI fix | B.2 | N17 prototype levels | C.3 | F1 host migration | F.5 |
-| N5 RADAR rows | E.1 | N18 level study | C.1, C.2 | F2 AI DIFFICULTY 1-10 | B.3-B.5 |
-| N6 COLOUR FEATURES | E.4 | D1 tunnel seam | E.3 | F3 fullscreen Alt-Tab | F.4 |
-| N7 fire glow reach | E.4 | D2 front-end text colour | E.1 | F4 far view online | F.3 |
-| N8 SMOKE rows | E.4 | D3 fullscreen checks | E.6 | F5 TM1 and other content | C.4, D.3, L.5 |
-| N9 trails | E.4 | D4 online rows on two PCs | F.1, F.2 | F6 more imported cars | D.3, D.5 |
-| N10 car fire | E.4 | D5 random names | E.1 | F7 housekeeping | done (nothing from OpenTM2) |
-| N11 Session B | I.1 | D6 hide 200% | E.1 | F8 test rules | G.1 |
-| N12 two-PC test | F.1, F.2 | D7 turning wheels | D.4 | F9 Blender templates | D.4 |
-| N13 difficulty research | B.1 | D8 gun positions | D.2 | | |
+| [N1] TEXT bundle | E.1 | [N14] scripted driver | B.6 | [D9] imported cars | D.1, D.3 |
+| [N2] two-PC checklist rows | F.1 | [N15] level guides | B.7 | [D10] Rogue Trip details | D.4, D.6 |
+| [N3] chain 7 order | OD2 | [N16] enemy prototypes | D.2, B.5 | [D11] car flicker | E.2 (E.5) |
+| [N4] OPPONENT AI fix | B.2 | [N17] prototype levels | C.3 | [F1] host migration | F.5 |
+| [N5] RADAR rows | E.1 | [N18] level study | C.1, C.2 | [F2] AI DIFFICULTY 1-10 | B.3-B.5 |
+| [N6] COLOUR FEATURES | E.4 | [D1] tunnel seam | E.3 | [F3] fullscreen Alt-Tab | F.4 |
+| [N7] fire glow reach | E.4 | [D2] front-end text colour | E.1 | [F4] far view online | F.3 |
+| [N8] SMOKE rows | E.4 | [D3] fullscreen checks | E.6 | [F5] TM1 and other content | C.4, D.3, L.5 |
+| [N9] trails | E.4 | [D4] online rows on two PCs | F.1, F.2 | [F6] more imported cars | D.3, D.5 |
+| [N10] car fire | E.4 | [D5] random names | E.1 | [F7] housekeeping | done; nothing from OpenTM2 |
+| [N11] Session B | I.1 | [D6] hide 200% | E.1 | [F8] test rules | G.1 |
+| [N12] two-PC test | F.1, F.2 | [D7] turning wheels | D.4 | [F9] Blender templates | D.4 |
+| [N13] difficulty research | B.1 | [D8] gun positions | D.2 | | |
 
-The built areas of [ROADMAP_MAPPING](ROADMAP_MAPPING.md) (B1-B10): B1 and B2 in E.4; B3, B4 and B7 in E.7; B5 in F.6;
-B6 in E.6; B8 in D.5; B9 in G.3; B10 in F.1 and H.2.
+The built areas of [ROADMAP_MAPPING](ROADMAP_MAPPING.md): [B1] and [B2] in E.4; [B3], [B4] and [B7] in E.7; [B5] in
+F.6; [B6] in E.6; [B8] in D.5; [B9] in G.3; [B10] in F.1 and H.2.
 
 ## Sources
 
@@ -1657,3 +1729,52 @@ B6 in E.6; B8 in D.5; B9 in G.3; B10 in F.1 and H.2.
 - **OpenTM2 v1.1.11 source** (`github.com/Tokatta007/OpenTM2`, MIT for its own code), read as data and never built or
   run; cited as `path:line`.
 - **The TM2 PC mod's roadmap and build records**, summarised without private details.
+
+[N1]: ROADMAP_MAPPING.md#n1-finish-the-x96p-text-bundle
+[N2]: ROADMAP_MAPPING.md#n2-add-the-x96p-rows-to-the-two-pc-checklist-page
+[N3]: ROADMAP_MAPPING.md#n3-decide-chain-7
+[N4]: ROADMAP_MAPPING.md#n4-opponent-ai-fix-debug-freeze-and-no-driving-rows-really-stop-the-ai
+[N5]: ROADMAP_MAPPING.md#n5-radar-colour-rows-frame-box-dots
+[N6]: ROADMAP_MAPPING.md#n6-colour-features-tunnel-lamp-on-walls-and-road-scenery-fire-la-explosion-column-and-ledge-flames
+[N7]: ROADMAP_MAPPING.md#n7-fire-f2-fire-glow-reach
+[N8]: ROADMAP_MAPPING.md#n8-fire-f3-smoke-rows-darker-see-through
+[N9]: ROADMAP_MAPPING.md#n9-fire-f4-napalm-and-missile-trails
+[N10]: ROADMAP_MAPPING.md#n10-fire-f5-car-fire-and-dark-tooths-head-fire
+[N11]: ROADMAP_MAPPING.md#n11-resume-session-b-coordination
+[N12]: ROADMAP_MAPPING.md#n12-two-pc-online-test
+[N13]: ROADMAP_MAPPING.md#n13-research-the-games-own-difficulty-system
+[N14]: ROADMAP_MAPPING.md#n14-scripted-driver-plays-matches-against-the-cpu-with-metrics
+[N15]: ROADMAP_MAPPING.md#n15-level-guides-tactics-and-ai-notes-per-level-a-harder-ai
+[N16]: ROADMAP_MAPPING.md#n16-enemy-prototype-vehicles
+[N17]: ROADMAP_MAPPING.md#n17-prototype-test-levels
+[N18]: ROADMAP_MAPPING.md#n18-level-structure-study
+[D1]: ROADMAP_MAPPING.md#d1-tunnel-road-seam
+[D2]: ROADMAP_MAPPING.md#d2-hud-text-colour-on-front-end-menus
+[D3]: ROADMAP_MAPPING.md#d3-fullscreen-checks-of-x96n-x96p
+[D4]: ROADMAP_MAPPING.md#d4-online-rows-of-x96d-x96p-need-two-pcs
+[D5]: ROADMAP_MAPPING.md#d5-random-names-from-the-owners-list
+[D6]: ROADMAP_MAPPING.md#d6-hide-the-200-text-size-option
+[D7]: ROADMAP_MAPPING.md#d7-head-on-thumper-wheels-that-turn-replaced-by-f9
+[D8]: ROADMAP_MAPPING.md#d8-head-on-thumper-gun-positions
+[D9]: ROADMAP_MAPPING.md#d9-how-head-on-harbor-city-and-rogue-trip-cars-enter-the-real-game
+[D10]: ROADMAP_MAPPING.md#d10-rogue-trip-cars-car-select-picture-see-through-rotor-and-fan-cards-one-sided-fins
+[D11]: ROADMAP_MAPPING.md#d11-car-flicker-exact-sort-fix
+[F1]: ROADMAP_MAPPING.md#f1-host-migration
+[F2]: ROADMAP_MAPPING.md#f2-ai-difficulty-1-10
+[F3]: ROADMAP_MAPPING.md#f3-fullscreen-alt-tab-still-freezes-online
+[F4]: ROADMAP_MAPPING.md#f4-camera-view-4-far-view-may-freeze-online
+[F5]: ROADMAP_MAPPING.md#f5-tm1-jet-moto-and-warhawk-content
+[F6]: ROADMAP_MAPPING.md#f6-more-head-on-harbor-city-and-rogue-trip-cars-as-real-cars
+[F7]: ROADMAP_MAPPING.md#f7-housekeeping
+[F8]: ROADMAP_MAPPING.md#f8-keep-the-test-rules
+[F9]: ROADMAP_MAPPING.md#f9-prototype-vehicle-templates-in-blender-back-into-t0dpc-and-t0tpc
+[B1]: ROADMAP_MAPPING.md#b1-colors-options
+[B2]: ROADMAP_MAPPING.md#b2-glow-fx
+[B3]: ROADMAP_MAPPING.md#b3-text-size
+[B4]: ROADMAP_MAPPING.md#b4-name-tags
+[B5]: ROADMAP_MAPPING.md#b5-online-esc-menu-and-host-left-page
+[B6]: ROADMAP_MAPPING.md#b6-frame-pacing-window-and-desktop-modes
+[B7]: ROADMAP_MAPPING.md#b7-shadows-x97k-x97l-fixes
+[B8]: ROADMAP_MAPPING.md#b8-bigger-model-data-block-bigdpc-x97m
+[B9]: ROADMAP_MAPPING.md#b9-debug-menu-and-god-mode
+[B10]: ROADMAP_MAPPING.md#b10-directplay-over-vpn-install-kits

@@ -22,7 +22,7 @@ slot** is a place for one car in the game's tables.
 
 - **OpenTM2's character mods are a worked design for adding cars on a base car.** A character is a folder with
   `car.dmd` and `car.tms` (PlayStation formats), portraits, a `mod.ini` with about 30 stat keys and their allowed
-  ranges, 10 AI keys, team paint, sounds and an ending (`assets/mods/characters/_TEMPLATE/GUIDE.txt:28-217`;
+  ranges, 10 AI personality keys plus a fire chance, team paint, sounds and an ending (`assets/mods/characters/_TEMPLATE/GUIDE.txt:28-217`;
   `src/mods/mods.c:137-285`). The engine applies a character's numbers as a patch list over the base car's stats block
   (`portCarProfile`, 0xA0 bytes of `{offset, width, value}` entries, `src/vplus/mod_cars.c:145-183`) and its special
   through `portSpecialProfile` (`:185-208`).
@@ -45,7 +45,8 @@ slot** is a place for one car in the game's tables.
 - **OpenTM2 shows the one PC-to-PlayStation model conversion that exists.** Its first-run builder reads the PC files
   `LEVELDB\GLACIER.DPC` and `.TPC`, copies a pedestrian's nodes, rebuilds the pointers for base `0x80019C40` and turns
   the PC's red-high colours into the PlayStation's order (`src/assets/uibuild.c:2002-2081`; `tools/art/santa.py:31-48`).
-  It proves the PC level model uses that base and shows the steps a converter would need.
+  It treats that PC model's pointers as built for the PlayStation base, which is good evidence that the PC files keep
+  it, and it shows the steps a converter would need.
 
 ## Inputs to read first
 
@@ -94,7 +95,7 @@ slot** is a place for one car in the game's tables.
 ## Prerequisites and setup
 
 - **Session B's converters.** The converters that write `.DPC`/`.TPC` for Head-On, Harbor City and Rogue Trip vehicles,
-  and the test slot `T0` (`CARSDB\T0.DPC`/`.TPC`), live in the owner's workspace, not in this repository. Ask the owner
+  and the test slot's files `T0.DPC` and `T0.TPC`, live in the owner's workspace, not in this repository. Ask the owner
   for their format notes (or read-only access) through Session B's coordination board. Without them, Phase A item 6 is
   blocked; the rest can proceed.
 - **The owner's game files.** The stock `CARSDB\*.DPC/.TPC` (15 cars), used on the owner's PC or in a private scratch
@@ -249,7 +250,7 @@ and dated updates to pilot 06's next steps.
   see-through texels get their neighbours' colour.
 - **OpenTM2's converter does not exist,** and its one PC-to-PlayStation rebuild is a single three-frame sprite. Its value
   here is the steps, not the code.
-- **Online needs identical files.** Different car files on two PCs are a desync risk; the mod's install kits already
-  check the game's files, so new car files belong in that check.
+- **Online needs identical files.** Different car files on two PCs are a desync risk; add every new car file to the
+  file checks the install kits run.
 
 ## Progress log

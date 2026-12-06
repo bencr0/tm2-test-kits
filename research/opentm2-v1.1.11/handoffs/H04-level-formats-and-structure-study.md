@@ -90,8 +90,9 @@ surfaces (ramps and raised ground). The arena's model and textures are separate 
   works on the owner's PC (an attached computer, with the owner's go-ahead), or the owner copies the files into a
   private scratch folder for a cloud session. They never enter the repository. Commit only counts, problem lists and
   summary tables, never dumps of the files.
-- **Python 3.** The rosetta terrain scripts use the standard library; run them with `python -I` from a folder outside
-  the game files.
+- **Python 3.** The file readers (`terrain_dump.py`, `terrain_mkfixture.py`) need only the standard library; the scripts
+  that read the exe (`terrain_loaders.py`, `terrain_cases.py`, `terrain_quotecheck.py`) also need `pefile` and
+  `capstone`. Run them with `python -I` from a folder outside the game files.
 - **The scripted test kit** for the in-game reads, on the owner's PC, with its rules: read memory only (only the
   documented DEBUG bytes may be written), respect the test lock while the owner plays, at most two matches in a row,
   build twice before any test of a new build.
@@ -110,9 +111,10 @@ surfaces (ramps and raised ground). The arena's model and textures are separate 
 - [ ] 1. Claim the handoff (`Status: in progress (<session or date>)`).
 - [ ] 2. List the size of every `TERRAIN\*.PTS/.GRP/.RMP` and `LEVELDB\*.DPC/.TPC`. Expect GRP 6036 bytes, RMP 6300,
   PTS a multiple of 24 up to 3360. Record the sizes in the study (they are facts, not data).
-- [ ] 3. Run `terrain_dump.py <TERRAIN folder> --json <scratch>/terrain.json` on all 11 stems, with `--points` and
-  `--surfaces` set from pilot 04's F1 table (for example Holland 58 and 8). Record only the counts and the problems it
-  reports. Where the reader and the files disagree, fix the reader and note why.
+- [ ] 3. Run `terrain_dump.py <TERRAIN folder> <STEM> --json <scratch>/<STEM>.json --points N --surfaces N` once per
+  stem, all 11, with N from pilot 04's F1 table (for example `DEN --points 58 --surfaces 8` for Holland); the two counts
+  apply to every stem given, and without them the reader guesses. Record only the counts and the problems it reports.
+  Where the reader and the files disagree, fix the reader and note why.
 - [ ] 4. Check the secret arenas' files for the defect OpenTM2 reports: section byte 6 in every route point
   (`src/vplus/secret_routes.c:5-6`; Swamp has 8 points, Cyburbia 10, Roof Tops 9, `docs/SECRET_ROUTES.md:12-16`).
   `terrain_dump.py`'s section check reports exactly this.

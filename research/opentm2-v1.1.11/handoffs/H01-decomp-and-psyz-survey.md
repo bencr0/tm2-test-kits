@@ -129,7 +129,8 @@ system ([subsystems/03](../subsystems/03-hybrid-decomp.md), "Decomp request cata
 - [ ] 1. Claim the handoff: set `Status: in progress (<session or date>)` in your branch's first commit.
 - [ ] 2. Attach both repositories read-only (see setup). If refused, stop here and hand back as blocked.
 - [ ] 3. Clone both into a scratch folder. Record HEAD SHA and date for each.
-- [ ] 4. Read the v1.1.11 gitlink SHAs through the REST API and check them out. Record both SHAs in the survey.
+- [ ] 4. Read the v1.1.11 gitlink SHAs (the commit each submodule points to) through the REST API and check them out.
+  Record both SHAs in the survey.
 - [ ] 5. Read each repository's licence file (or note that there is none). Record what may be quoted. For PSY-Z,
   confirm the "MPL-2.0 core" claim (`CMakeLists.txt:20`) and note any part under another licence.
 - [ ] 6. Check that the decomp tracks no retail game data. OpenTM2 says `bin/` and `split/` hold retail bytes and are

@@ -108,7 +108,7 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
   the same `BEGTEXT` (`0x410000`), `DGROUP` (`0x4E0000`) and `.bss` (`0x4F0000`), and none of the mod's sections
   (`.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000`).
 - [ ] 5. Make a patch census: compare `BEGTEXT` and `DGROUP` byte for byte between the two exes. Classify each
-  difference with the relocation table: a hook (a `call`/`jmp` into the mod's sections), an operand rewritten in place
+  difference with the relocation table (the exe's list of every absolute address in its original code): a hook (a `call`/`jmp` into the mod's sections), an operand rewritten in place
   (pilot 06's `cars_inplace.py` lists 1,045), a run of `nop`s, or anything else. Record counts per range and the hook
   addresses, not bytes. Write it as a small script in `rosetta/tools/` with a README row.
 - [ ] 6. Read the stock values the pilots inferred, on the stock exe. At least:
@@ -213,8 +213,8 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
 ## Pitfalls
 
 - **The x97n exe is patched.** A stock-looking layout is not proof. Hooks moved original instructions into the mod's
-  code (for example the stats tail, `0x438547 -> 0xE11700`, whose displaced code is at the hook's start), and 1,045
-  operands point into the mod's sections.
+  code (for example the level switch's `dec al; cmp al, 0xb`, displaced to `0xE1A72C` by the hook at `0x457A23`,
+  [rosetta/04](../rosetta/04-levels-and-routes.md) F2), and 1,045 operands point into the mod's sections.
 - **The `.bss` alias.** `pefile` maps a `.bss` address onto file offsets because the section has no file data; values
   read there are the file's own bytes under a shifted address. Use relocated operands instead
   ([rosetta/06](../rosetta/06-car-slots-and-car-files.md), "Not found / open").

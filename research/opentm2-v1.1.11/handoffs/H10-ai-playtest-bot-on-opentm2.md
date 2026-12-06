@@ -33,7 +33,7 @@ match without a person.** The PC kit can only do this slowly and with focus on t
 | Set up a match | Menu scripts (`TM2PC_UI_SCRIPT`, `src/ui/options.c:9305-9385`; examples in `tools/test/compare_builds.py:31-37`); the arena (`TM2PC_TEST_ARENA`, `src/ui/options.c:11742`); the opponents' cars (`TM2PC_TEST_OPPONENTS`, `:16997`); player 1's car (`TM2PC_TEST_P1_CAR`, `src/vplus/four.c:117`); the difficulty (`[gameplay] difficulty`, `src/settings.c:311-312`); the rule set (`[vanilla_plus] preset = original`, `src/vplus/vplus.c:1-8`) |
 | Drive the player's car | Pad scripts by VBlank (`TM2PC_PAD1_SCRIPT`, `src/runtime/hle.c:92-152`); battle scripts counted from the battle start, with a stuck rule (`TM2PC_PAD_SCRIPT_BATTLE`, `hle.c:25-33`); input tapes (`src/main.c:158-172`) |
 | Remove the player | Kill player P at VBlank V (`TM2PC_TEST_KILL`, `src/vplus/fixes.c:2796`); a player who is out spectates while two or more computer cars are left (`fixes.c:2225-2233`) |
-| AI vs AI | `vp_ai_vs_ai()` is on with teams, while spectating, with the CPU logic "Everyone equal", and in Juggernaut, Hunted and Gun Game, not in Survival. It switches the throttle off, aims each computer car's shots at its own target, and stops dividing hits between computer cars by 4 (`src/vplus/fixes.c:4656-4668`) |
+| AI vs AI | In a Challenge Match (a live custom battle), `vp_ai_vs_ai()` is on with teams, while spectating, with the CPU logic "Everyone equal" (the default), and in Juggernaut, Hunted and Gun Game; never in Survival or outside a custom battle. It switches the throttle off, aims each computer car's shots at its own target, and stops dividing hits between computer cars by 4 (`src/vplus/fixes.c:4656-4668`) |
 | Log what happens | Every kill: killer, victim, teams and attack code (`fixes.c:6222`); every damage event with victim, health before and after, attacker and attack, and every destroyed car, with `TM2PC_FEAT_DEBUG=1` (`src/profile/feat_hooks.c:329-331`, `:432`); each computer car's place, section, route points, health and target every N VBlanks (`TM2PC_AI_TRACE`, `fixes.c:2863-2886`); fire requests (`TM2PC_TEST_AI_FIRE=1`, `src/vplus/secret_routes.c:127-140`); a per-frame state hash (`TM2PC_STATE_LOG`, `src/main.c:289-336`) |
 | A results schema | The match tally: per car kills, deaths, place, damage dealt and lives; per kill victim, killer, attack and seconds (`src/profile/feats.h:102-125`) |
 | Speed | `--headless` runs with no window and no real-time wait (`src/main.c:1-12`, `:404-405`); `TM2PC_BENCH=V0,V1` runs unpaced between two VBlanks in a normal window (`src/main.c:406-428`) |
@@ -115,14 +115,18 @@ match without a person.** The PC kit can only do this slowly and with focus on t
 
 **Phase 2: the measurement modes**
 
-- [ ] 7. Mode M1, AI vs AI: kill player 1 early (`TM2PC_TEST_KILL="1@<V>"`); after the wreck delay the player
-      spectates and the computer cars fight until one is left. Use it for 1-on-1 car pairings and free-for-alls per
-      arena. Label every result "AI vs AI".
+- [ ] 7. Mode M1, AI vs AI: in a Challenge Match (a live custom battle, whose rules bring spectating and AI vs AI;
+      `src/vplus/fixes.c:1370-1373`), kill player 1 early (`TM2PC_TEST_KILL="1@<V>"`); after the wreck delay the
+      player spectates and the computer cars fight until one is left. Use it for 1-on-1 car pairings and
+      free-for-alls per arena. Label every result "AI vs AI".
 - [ ] 8. Mode M2, scripted player against the AI: player 1 follows a battle pad script with the stuck rule and fires on
-      a fixed rhythm; the computer cars keep their normal targeting. In custom game types set the CPU logic to Classic
-      (`ai_targets = 0`): OpenTM2's default for game types is "Everyone equal" (`src/profile/battle.c:41`), which turns
-      AI vs AI on. Or use the plain Challenge path with no custom game type. Measures: time to kill the player, damage
-      dealt to the player per minute, fire requests against hits, per enemy car, arena and difficulty.
+      a fixed rhythm; the computer cars keep their normal targeting. OpenTM2's Challenge Matches default to the CPU
+      logic "Everyone equal" (`src/profile/battle.c:41`), which turns AI vs AI on, so set it to Classic in the match
+      setup (the profile's `ai_targets = 0`, with the match's own rules in use; `src/profile/battle.h:109-114`,
+      `src/profile/battle.c:536-547`), or run Tournament matches, which use no custom game type. Either way, check in
+      the AI trace that every computer car's target stays -1 ("the nearest player") rather than another computer car.
+      Measures: time to kill the player, damage dealt to the player per minute, fire requests against hits, per enemy
+      car, arena and difficulty.
 - [ ] 9. Mode M3, decide only: a closed-loop bot that reads the match and steers, like the PC kit's `driver.ps1`. It
       would need OpenTM2's guest memory located in its process (the release exe ships a symbol table,
       [note 17](../subsystems/17-windows-release-binary.md)) and inputs that are not timed by the wall clock, or a
@@ -176,8 +180,8 @@ match without a person.** The PC kit can only do this slowly and with focus on t
 
 - **AI vs AI is a different AI.** It aims at its own target, has no throttle and deals full damage to other computer
   cars (`src/vplus/fixes.c:4656-4668`). Keep M1 and M2 results apart.
-- **The default CPU logic is "Everyone equal"** in OpenTM2's custom game types (`src/profile/battle.c:41`), which turns
-  AI vs AI on. Set Classic for retail-like runs.
+- **The default CPU logic is "Everyone equal"** in every OpenTM2 Challenge Match game type (`src/profile/battle.c:41`),
+  which turns AI vs AI on even while the player is alive. Set Classic, or use Tournament matches, for retail-like runs.
 - **Vanilla Plus changes the AI** (unjamming, routes) unless the Original preset is on; online always applies the
   balance rules (`src/vplus/vplus.c:306`). Run offline with the Original preset.
 - **`TM2PC_FEAT_DEBUG=2` changes the game:** it keeps computer cars at 1 HP (`src/profile/feat_hooks.c:706-709`). Use
