@@ -579,7 +579,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ```
 0046c8dc  call 0xe12e00                       ; mod: calls the animation clock 0x4A0DD4
 0046c8e3  mov eax, dword ptr [0x4e7c68]
-0046c8e8  call 0x12bdf00                      ; mod: bumps counters, then jmp 0x4a0e20 (the scene walk)
+0046c8e8  call 0x12bdf00                      ; mod: updates its counters, then jmp 0x4a0e20 (the scene walk)
 ...
 004a0e6a  mov dword ptr [0x4e8440], eax       ; the walk's draw-distance limit, from [0x4E8444]
 004a0e6f  call 0x492c44                       ; the scene's root object, [0x9F7E38]
@@ -626,17 +626,19 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   frame parity `[0xA81C38]`, mark it as stepped this frame. The animation clock `0x4A0DD4` sets that parity from the
   frame counter `[0xA0364C]`, whose increment in the frame clock (`0x4931AE`) the mod moved into `0xE12DC0`. A stepper
   adds the frame time `[0xA81C48]` to its timer (`+0xE`) and acts only when the timer passes its period (`+6`). Mode 2
-  (`0x4A0B08`) picks a random frame and mode 3 (`0x4A0B7C`) a weighted random one. The period helper `0x4A0C1C`,
-  which modes 0-2 call, also draws `rand()` for a random period when its range is wider than 1 (`0x4A0C3A`,
-  `0x4A0C6F`).
+  (`0x4A0B08`) picks a random frame and mode 3 (`0x4A0B7C`) a weighted random one. Modes 0-2 then reset the timer;
+  mode 3 does not (its only write to `+0xE` is the add at `0x4A0B97`), so once its period has passed it draws on
+  every step until the 16-bit timer wraps. The period helper `0x4A0C1C`, which modes 0-2 call, also draws `rand()` for a random period when its range
+  is wider than 1 (`0x4A0C3A`, `0x4A0C6F`).
 - **Why the count is probably the same on every PC.** During a battle `[0xA81E30]` is 1 (set by `0x4A1494` at
   `0x46C73D`, cleared by `0x4A1488` at `0x46CA4E`). After each walk, the loop at `0x4A104B`-`0x4A10F0` steps every
   registered animation (`0xA81C9C`, count `[0xA81E2C]`) that the walk did not reach, with the same flags. So each
   animation is stepped once per frame, seen or not, and a second walk in the same frame (the mod's second view) steps
   none of them again.
 - **What still depends on the view.** The order: animations in view are stepped in walk order, the rest after them.
-  When a stepper's frame reaches a trigger value, it calls `0x4A0CCC` on a linked animation (`0x4A0B5B`-`0x4A0B6B`).
-  That can force the linked animation's step at once, random modes included, and reset its timer. So the order can
+  When a stepper's frame reaches a trigger value (`+5`), it calls `0x4A0CCC` on a linked node (`+0x1C`, action
+  `+0x13`; `0x4A0B5B`-`0x4A0B6B`). For a linked animation, action 1 forces its step at once (`0x4A0CF4`-`0x4A0D29`,
+  random modes included), outside the "stepped" flags, and in modes 0-2 that step resets its timer. So the order can
   feed back into the count. The links were not traced further.
 - **Where it sits in the frame.** The walk (`0x46C8E8`) runs before the frame's world update (`0x46C8FF`, F2). A
   difference in its draws would shift every `rand()` value the world update draws in that frame (AI, weapons, radar).
@@ -750,10 +752,17 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   (`0xA81C9C`, count `[0xA81E2C]`) and its links (`+0x1C`) were not traced.
 - **Whether the network game shares the seed.** The three `srand()` calls take the clock with no network test nearby
   (`0x457574`, `0x457780`, `0x457C99`). Nothing was found that sends a seed. The stock netcode was not traced.
-- **Text colour on the PC.** No direct reader was found for the per-font colour index (F19). How the HUD's text gets its
-  colour (the font image's own colours through the palette?) needs a screenshot.
+- **Text colour on the PC.** No direct reader was found for the per-font colour index (F19). How the HUD's text gets
+  its colour (the font image's own colours through the palette?) needs a screenshot.
+- **Other writers of the car's camera fields.** F13's "nothing else updates them" is inferred: no exhaustive search
+  was made for writers of car `+0xC` and `+0x14`.
+- **The world update and `[0x510DC4]` online (a lead).** In a network game the stock battle frame calls the world
+  update even when `[0x510DC4]` is not 0 (`0x46C8ED`-`0x46C8FF`), but the mod's wrapper `0xE12E30` skips it then
+  (F2). Whether that can matter online depends on what `[0x510DC4]`, the test kit's game-state word, holds during a
+  battle. Not traced.
 - **A stock 1997 exe was not available.** Every "stock" claim rests on the code layout (compiler-shaped code, no
-  jumps into the mod's sections in the range). It must be rechecked on a stock exe.
+  jumps into the mod's sections in the range). It must be rechecked on a stock exe. The stock range check of the
+  blip plotter (`0x436AD1`-`0x436AF6`, F4) cannot be read at all in the x97n exe, because the mod overwrote it.
 
 ## What this means for the roadmap
 
