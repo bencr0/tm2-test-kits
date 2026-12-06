@@ -59,6 +59,7 @@ checklist picks one or more of them.
 | **`[video]` settings and a per-player HUD** | `src/settings.h:23-80`; `src/settings.c:66-148`, `:195-286` | Local display options; per-player text size and colour |
 | **Options pages:** `PageId`, one `build()` case per page, rows with get and set callbacks, an UNRANKED tag | `src/ui/options.c:391-397`, `:422-465`, `:453` | Every new row or page |
 | **Renderer submit path:** each polygon is classed (sky slots 4090-4095 drawn first, world, effect quads); a test switch already rewrites polygon colours there | `src/runtime/gpu.c:308-324` | Colour tints, time of day, a sky tint separate from the world |
+| **A display-only precedent:** the PC version's sharper arena textures are drawn by the renderer over the PlayStation's, found by their pixels and checked again whenever VRAM changes; "Display only: the game is the same on every machine" | `src/vplus/hd_textures.c:1-13` | The model for every local-only colour or texture option |
 | **PSY-Z patch stack:** numbered patches applied in order at configure; present scaling (psyz-29), blended overlay (psyz-30), half dim (psyz-31) | `third_party/patches/`; `CMakeLists.txt:20-63`; [subsystem 05](../subsystems/05-rendering-patches-late.md) | CRT and B&W filters as a present pass |
 | **Depth buffer** (on by default) | `third_party/patches/psyz-20-depth-buffer.patch`, `psyz-24-depth-behind-eye.patch`; `src/runtime/gpu.c:322-324` | Soft light pools; an occlusion test for name tags |
 | **World marks:** a triangle, health bar and name over cars, off by default, culled by distance (9000, 17000 or 33000), with no occlusion test | `src/vplus/world_marks.c:1-56`; `src/vplus/hud_styles.c:952-1114`, `:1054`; `src/settings.h:46-48` | Name tags |
@@ -82,8 +83,9 @@ checklist picks one or more of them.
 9. [Subsystem 16](../subsystems/16-tests-qa-perf.md): the scenario harness and baselines, which a contribution must
    pass.
 10. The OpenTM2 source, in this order: `src/vplus/vplus.h`, `src/vplus/vplus.c`, `src/settings.h`,
-    `src/runtime/gpu.c:290-400`, `src/vplus/world_marks.c`, `src/vplus/hud_styles.c:940-1114`, `src/vplus/rumble.c`,
-    `third_party/patches/psyz-29..31`.
+    `src/runtime/gpu.c:290-400`, `src/vplus/hd_textures.c:1-13`, `src/vplus/world_marks.c`,
+    `src/vplus/hud_styles.c:940-1114`, `src/vplus/rumble.c`, and the patches psyz-29, psyz-30 and psyz-31 in
+    `third_party/patches/`.
 11. The mod's own records of each feature (Session A's build notes and release notes, the owner's review pages): every
     row, its values, its default and its online behaviour. These records are private: read them, never copy personal
     details into this repository.
@@ -145,7 +147,7 @@ checklist picks one or more of them.
 | Presets, per-level saving, COPY TO ALL LEVELS, RESET ALL, ORIGINAL | Data in the INI. OpenTM2's own rule: value 0 is the original (`src/vplus/vplus.h:89`) | | S |
 | Time of day, TIME page, SUNSET TINT, SUN SHADE | A clock kept by the port (not game memory) and a colour grade for world and sky, in `gpu.c` or as a PSY-Z shader uniform | Local only; never draws the game's random numbers | M-L |
 | TUNNEL SHADE, TUNNEL ALWAYS LIT, LAMP OUTAGES | Zone boxes per arena (the mod's data, if the coordinates match: see below); car positions read from the car records; a car-only tint needs to know which polygons are cars: a decomp visual bit (author), or tagging polygons inside the view's scene draw that `four.c` already wraps | Local only | L |
-| HEAT GLOW, FIRE FLICKER, fire light on walls and ground | Fire positions read from the effect-sprite pool (150 sprites of 48 bytes; `src/vplus/killcam.c:692-696`); light added per polygon (L), or a screen-space pass that uses the depth buffer for soft circular pools (XL) | Local only | L-XL |
+| HEAT GLOW, FIRE FLICKER, fire light on walls and ground | Fire positions read from the effect-sprite pool (150 sprites of 48 bytes; `src/vplus/interp.c:83-86`; when it is full, new explosions are skipped, `src/vplus/killcam.c:692-696`); light added per polygon (L), or a screen-space pass that uses the depth buffer for soft circular pools (XL) | Local only | L-XL |
 | CRT FILTER, CRT STYLE, B&W FILTER, LIGHT CRT | A new PSY-Z present pass after psyz-29/30/31, `[video]` keys and an Options > Video row | Local only | M |
 | TEXT SIZE (menus, messages) | Menus are already drawn sharp at window size (moot); message text as a group of the adaptive HUD (`src/vplus/hud_layout.c:47-180`); HUD size exists at 50-150% (`src/settings.h:45`) | Per player | S-M |
 | HUD TEXT colour | A per-player `[hud]` key; the tint applied where the HUD's font colour is set (`fontSetColor`, 128 neutral; `src/vplus/vplus.h:116-117`) | Per player | S-M |
@@ -239,9 +241,9 @@ checklist picks one or more of them.
   does. The Flexure glyph atlas may be used only in OpenTM2 and its derivatives (`assets/fonts/Flexure-NOTICE.txt:4-14`):
   fine inside an OpenTM2 contribution, never in the PC mod. The hand-drawn community art has an unclear licence
   (`LICENSE:39` against `assets/art/CREDITS.txt:14-21`): do not reuse it.
-- **Tuning does not transfer.** The mod's colour tables were tuned for the PC renderer and the PC's textures (twice the
-  size on many arena textures). OpenTM2 draws PlayStation textures with the PC's sharper arena art only where it has
-  matched them (`docs/FIRST_RUN_SETUP.md:76-84`). Expect to retune.
+- **Tuning does not transfer.** The mod's colour tables were tuned for the PC renderer and the PC's textures. OpenTM2
+  draws the PlayStation's textures, with the PC's sharper art only for the 108 arena textures it matched
+  (`docs/FIRST_RUN_SETUP.md:76-84`). Expect to retune.
 - **ReShade may make some ports unnecessary.** Part of the mod's CRT look comes from FX Studio. If ReShade runs on
   OpenTM2 (untested), the CRT filter may not need a port.
 - **Pace.** Rebase on the newest release before the pilot and re-check line numbers; a fork drifts within days.

@@ -31,12 +31,13 @@ Terms used below:
 
 - **No CD, no music.** In the x97n exe the game folder stands in for the CD drive, so the CD class opens the default
   `cdaudio` device. Without an audio disc in the default drive, playing fails without an error and the game stays
-  silent ([pilot 09](../rosetta/09-audio-and-music.md) F7). Few PCs have a CD drive today.
+  silent ([pilot 09](../rosetta/09-audio-and-music.md) F7). Many PCs today have no CD drive.
 - **The whole audio path is located** (pilot 09):
   - **music:** one CD class makes all 25 `mciSendCommandA` calls (object `0xC850BC`; F1). The music object's vtable
     `0x4E62AC` has play `0x4B92E0`, pause `0x4B931C` and resume `0x4B9334` (F2). The track rule `0x473F60` plays
-    track level + 1, tracks 8, 2 and 6 on the secret arenas, 11 on the title and 10 in the attract demo (F3, F4). The
-    Dark Tooth fight alternates tracks 11 and 10 through an end-of-track callback `0x46FCC0` (flag `0x621181`; F5);
+    track level + 1, tracks 8, 2 and 6 on the secret arenas, and track 10 in the attract demo (F3); the title screen
+    plays track 11 (F4). The Dark Tooth fight alternates tracks 11 and 10 through an end-of-track callback `0x46FCC0`
+    (flag `0x621181`; F5);
   - **volumes:** the CD volume `0xC85098` goes to `auxSetVolume` through `0x4B8F48`; the music volume `0x4E7CC0`
     (127) and the effects volume `0xC8508C` have setters that nothing calls (F6); the audio dialog drives the Windows
     mixer instead (F17);

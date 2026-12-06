@@ -151,7 +151,7 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
   | 6 | Level events and destructibles | N14, N15, N18 | `src/vplus/fixes.c:2806-2813`; `src/profile/feat_hooks.c:597-601,671-703` | The level-event switch `0x46C87E`; LA's events `0x4116B0`; pilot 04 F15's leads |
   | 7 | HUD layout and fonts; where front-end letters get their colour | D2, N1 | `src/assets/uibuild.c:448-453`; `src/ui/gamefont.c:3-9`; `src/vplus/rumble.c:162-168` | The 15 callers of `0x452D28`; colour bytes `0x502818`; palette `0x5025F8`; the match loop's emit calls `0x41321C`, `0x45052C`, `0x489D20` |
   | 8 | Controls and input mapping | N14, local two-player | `src/controls/bindings.c:3-58` | The strings "InputKeyboardMap" and "InputJoystickMap"; `DirectInputCreateA`; the mod's player-2 key table `0xE19800` |
-  | 9 | Car texture budget | D9, D10, F6 | `docs/CUSTOM_BATTLE.md:121-123`; `src/vplus/cars.c:58-67` | The texture install `0x496FD8`; the mod's `0x7F0` texture cap; the texture table at `0xE40000` |
+  | 9 | Car texture budget | D9, D10, F6 | `docs/CUSTOM_BATTLE.md:121-123`; `src/vplus/cars.c:41,65-67` | The texture install `0x496FD8`; the mod's `0x7F0` texture cap; the texture table at `0xE40000` |
   | 10 | The respawn reset and the car-pair tables | H14 match types | `src/vplus/fixes.c:1869-1878`; `src/main.c:306-316` | The player-car set-up `0x437850`; the 35 references in `0x459BEE`-`0x45C21D` |
 
 - [ ] 10. For each target: collect the PS1 anchors (constants, strides, field offsets, call shapes); search the PC exe
@@ -228,8 +228,8 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
 - **Units and layouts.** PC timers count 60 Hz ticks (three per PS1 frame) while some counters count frames; record
   sizes differ (`0x898`/`0x880` against `0x814`/`0x854`); fields near a block's end can shift by 4 (acceleration,
   health).
-- **Stock is not the main line.** The owner's main release line and the test-kit line differ; note which exe each fact
-  holds for, and recheck the map when a new build moves code.
+- **The map follows builds.** Each new mod build can move the mod's own code, data and hooks. Note which exe each fact
+  holds for, and recheck the mod-related rows against the newest build before a patch relies on them.
 - **Read-only in game.** Never write game memory from a script beyond the documented DEBUG bytes.
 
 ## Progress log

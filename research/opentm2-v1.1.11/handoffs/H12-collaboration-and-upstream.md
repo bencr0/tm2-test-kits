@@ -149,7 +149,7 @@ No session contacts anyone. The owner sends, files or posts, if they choose to.
 
 - [ ] Write the outreach draft (skeleton below): short, friendly, plain English; the offer first, then at most two or
       three asks; placeholders for the owner's name and contact; no personal details; a link to the public research
-      folder only if the owner agrees.
+      folder only if the owner agrees. Keep the bracketed line about the kits only if H13 is done; otherwise drop it.
 - [ ] Give the package to the owner. Record the decision in the QUESTIONS answers log (D1). Never send anything.
 
 ## Deliverables
