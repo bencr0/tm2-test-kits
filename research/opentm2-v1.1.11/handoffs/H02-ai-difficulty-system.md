@@ -154,7 +154,7 @@ only in range of its own target", the computer car's control block, the lava and
   | Pack director ("about three hunting") | `src/vplus/fixes.c:3468-3470` | A loop over the `0x880` records that counts mood byte `+0x01` equal to 1 and compares with 3; writes of moods 2 and 3 outside `0x42332D` |
   | AI-on-AI damage divided by 4 | `src/profile/feat_hooks.c:282` | A `sar reg, 2` in car damage `0x4210E4` on a path where both car ids are 50 or more |
   | Hurt only in range of its own target | Record `+0x034` (`src/vplus/fixes.c:3248-3259,3613`) | Reads of `rec+0x34` in `0x4210E4` and in the update (the record's first fields kept the PS1 offsets, rosetta/02 F9) |
-  | Control block (for N4's NO DRIVING) | Control block at record `+0x44`, fire at `+0x1A` (`src/vplus/fixes.c:2863-2885`); `aiClearControls` `0x800EC938` (`src/vplus/fixes.c:2729`) | The PC fire bytes sit 3 bytes lower (`rec+0x5B`), so the block likely starts near `rec+0x41`; a routine that zeroes it; the driving routine `0x418CF0` |
+  | Control block (for N4's NO DRIVING) | Control block at record `+0x44`, fire at `+0x1A`, special at `+0x1C` (`src/vplus/fixes.c:5818`); `aiClearControls` `0x800EC938` (`src/vplus/fixes.c:2729`) | The PC fire bytes sit 3 bytes lower (`rec+0x5B`), so the block likely starts near `rec+0x41`; a routine that zeroes it; the driving routine `0x418CF0` |
   | Lava and wreck rules | Lava 3 HP every 61 ticks (`src/vplus/fixes.c:5640`); a wreck burns only within 4320 of its target (`src/vplus/fixes.c:8418-8422`) | Immediates `0x3D` with 3 near the ground-byte tests (`0x42A641`-`0x42A691`); immediate `0x10E0` |
   | Fields known only by use | `rec+0x460`, `rec+0xC8`, `rec+0x5C` (rosetta/02 F6, F11) | Their writers |
 
@@ -243,7 +243,7 @@ only in range of its own target", the computer car's control block, the lava and
   | Fire interval `[0x4FFED8]` | 296, 148, 74 |
   | Fire chance `rec+0x83E` of the only enemy in a one-enemy Challenge Match | 100 (the mode-3 rule) |
   | Fire chance of a second enemy | base + 3 + 12D: Mr. Grimm (base 17) 20, 32, 44; Shadow (base 30) 33, 45, 57 |
-  | Mood time `rec+0x12` over two minutes | one of the car's times: Mr. Grimm 300, 1800 or 300 (attack time x 1-4 after a hit streak); Shadow 600 |
+  | Mood time `rec+0x12` over two minutes | one of the car's hunt, attack or flee times: Mr. Grimm 300, 1800, 300; Shadow 600, 600, 600. When the budget runs out, the attack time is multiplied by 1 to 4 |
   | Budget `rec+0x578` at the start, then while hit | armor x retaliate / 100: Mr. Grimm 4, Shadow 40 (unless the mod's stats hook changed the armor); drops with each hit; mood 2 once negative |
   | Fire bytes and cooldown for 300 frames | fire events per minute; cooldown reloads to the interval after a roll fails |
   | N4 pre-check: `[0xE127C4]`, `[0x624EA8]`, `[0x50C2B0]` with the mod's mode at 3 in a tournament | if the count is 0, the OPPONENT AI rows never meet a computer car (ROADMAP N4) |
