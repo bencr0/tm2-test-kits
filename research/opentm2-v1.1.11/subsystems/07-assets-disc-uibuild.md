@@ -88,7 +88,7 @@ The sector size is detected, not trusted (`discfs.c:192-204`):
 - a second sync at 2448 but not at 2352 means 2448-byte raw sectors with subchannel data.
 
 The primary volume descriptor at LBA 16 must say `CD001`; the root record at PVD+156 starts the walk
-(`discfs.c:206-209`). The walk strips `;1` and trailing dots, and gives up on directories over 1 MB
+(`discfs.c:206-209`). The walk strips `;1` and a trailing dot, and gives up on directories over 1 MB
 (`discfs.c:53-84`). Paths are stored upper-case, from `/`. `discfs_find` ignores case and treats `-` and `_` as equal,
 "the PC disc's ISO 9660 names have '_' where its installed files have '-'" (`discfs.c:232-242`). `discfs_raw` returns
 whole 2352-byte sectors, which the STR movies need (`discfs.c:224-229`).

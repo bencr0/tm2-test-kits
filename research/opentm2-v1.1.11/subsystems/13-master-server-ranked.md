@@ -217,7 +217,7 @@ The TM2 PC mod lacks everything in this slice: a server list, NAT traversal, a r
 - [ ] Read this note and `12-netcode.md`. Ask the user question 1 before any infrastructure work.
 - [ ] Write `n14-report-schema.json`: per-match header, per-car entry and per-kill event, copied from `master.h:32-40` and `ranked_stats.c:23-24`, with N14 additions (damage taken, time alive).
 - [ ] Find the PC exe's memory fields for kills, deaths, damage and killer/attack attribution with the rosetta notes. Verify the car order and attack ids.
-- [ ] Port `apply()` (without the networking) and `numbers_possible()` to a Python aggregator. Write unit tests that mirror `ranked_master_test.py` checks 1, 5, 6 and 9.
+- [ ] Port `apply()` (without the networking) and `numbers_possible()` to a Python aggregator. Write unit tests that mirror `ranked_master_test.py` scenarios 1, 5, 6 and 9.
 - [ ] Port `rate()` to Python. Check it against a hand-computed 2-player case and a 3-team case. Add an optional tau.
 - [ ] Run N14 bot-vs-AI series per difficulty setting, rate each setting, and propose the 1-10 ladder for N13/F2.
 - [ ] N12: write a UDP reachability probe (two sockets, own rendezvous) and a DirectPlay port check. Record direct/relay/blocked per network.
