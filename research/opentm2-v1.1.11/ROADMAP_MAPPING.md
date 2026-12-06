@@ -10,15 +10,15 @@ code to copy.** OpenTM2 runs the PlayStation game, but the 1997 PC exe turned ou
 Nine desk checks of the mod's own exe (the "rosetta pilots") found OpenTM2's PlayStation facts again in the PC exe,
 field by field.
 
-- **The biggest change: 15 items now start from a located patch point instead of a search.** The clearest cases are
-  N4 (OPPONENT AI fix), N5 (radar colours), N13 and F2 (difficulty), N16 (enemy prototypes), N17 and N18 (levels),
-  D2 (front-end text colour), D8 (gun positions), D9 and F6 (imported cars), D11 (car flicker) and F4 (far view
-  online). N12 and N14 gain ready designs for tests and metrics.
+- **The biggest change: 15 items rate High, and most of them now start from a located patch point instead of a
+  search.** The clearest cases are N4 (OPPONENT AI fix), N5 (radar colours), N13 and F2 (difficulty), N16 (enemy
+  prototypes), N17 and N18 (levels), D2 (front-end text colour), D8 (gun positions), D9 and F6 (imported cars), D11
+  (car flicker) and F4 (far view online). N12 and N14 gain ready designs for tests and metrics.
 - **Where OpenTM2 does not help:** the mod's lighting and colour work (OpenTM2 has no lighting, no colour options and
   no fog), project chores (N2, N11, F7), and items that are the mod's own design (N7, D5).
-- **What does not carry over:** OpenTM2's online code (rollback), the PlayStation's near-polygon cutting, its render
-  limits and its camera-view table. The pilots checked each of these in the PC exe; see
-  [What does not carry over](#what-does-not-carry-over).
+- **What does not carry over:** OpenTM2's online code (rollback netcode, which rewinds and replays the game when a
+  late input arrives), the PlayStation's near-polygon cutting, its render limits and its camera-view table. The pilots
+  checked each of these in the PC exe; see [What does not carry over](#what-does-not-carry-over).
 - **Effort:** the research half of N4, N5, N13, D2 and F4 is largely done. What remains is reading memory in game
   with the scripted test kit, then small patches. The large items (F1, F6, F9, new arena shapes) stay large, with
   fewer unknowns.
@@ -26,23 +26,27 @@ field by field.
 **Six corrections from the pilots.** Earlier project notes assumed otherwise. This document uses the corrected facts:
 
 1. **Audio is not blank.** The x97n exe already has a WAV loader with its own DirectSound buffer (the WALL SOUND
-   option), an MCI log, a crash guard in `soundStop` and a patch around movies
+   option), a log of its MCI calls (MCI is the Windows multimedia interface the game plays CD music and movies
+   through), a crash guard in `soundStop` and a patch around movies
    ([rosetta/09](rosetta/09-audio-and-music.md) F18).
 2. **The far view stopping online is stock 1997 code.** In a network game the camera update skips view 4
    (`0x43CDF8`) ([rosetta/05](rosetta/05-radar-views-hud.md) F13).
-3. **The original game already has a two-player Deathmatch** (settings mode 4). OpenTM2 adds a respawning
-   most-kills Deathmatch and other match types ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F7, F11).
+3. **The original game already has a two-player Deathmatch** (settings mode 4; OpenTM2 calls it Deathmatch at
+   `src/vplus/fixes.c:1869-1871`). OpenTM2 adds a respawning most-kills Deathmatch and other match types
+   ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F7, F11).
 4. **The mod already adds cars OpenTM2's way, on a base car:** car numbers 15-63, 64-byte records at `0xE1B000`, and
    model ids remapped to a base type ([rosetta/06](rosetta/06-car-slots-and-car-files.md) F22).
-5. **The PC exe's Direct3D vertices already carry depth** (`sz` = view z, `rhw` = 1/z), but no Z-buffer is created
-   and the Z states are off ([rosetta/07](rosetta/07-draw-order-and-depth.md) F2, F3, F13).
+5. **The PC exe's Direct3D vertices already carry depth** (`sz` = view z, `rhw` = 1/z), but no Z-buffer (a depth
+   value kept per pixel) is created and the Z states are off
+   ([rosetta/07](rosetta/07-draw-order-and-depth.md) F2, F3, F13).
 6. **The PC exe updates every computer car each frame.** It has no "can't be seen" AI throttle
    ([rosetta/02](rosetta/02-ai-and-difficulty.md) F13, [rosetta/05](rosetta/05-radar-views-hud.md) F16).
 
 ## Summary
 
 **Relevance** says how much OpenTM2, and the pilots that found its facts in the PC exe, change the item. B1-B10 are
-this document's labels for feature areas the mod has already built.
+this document's labels for feature areas the mod has already built. The terms are explained under
+[How to read this document](#how-to-read-this-document).
 
 | ID | Item | Relevance | Best reuse | One-line action |
 |---|---|---|---|---|
@@ -228,6 +232,8 @@ average 1.8 fix rounds.
     in the radar set-up `0x4367F4`. The box is (17, 38, 5), exactly OpenTM2's.
   - The frame is set up but never drawn by the stock code (record `+0x18`), so a FRAME row needs a new draw call.
   - Dark Tooth's dot is black on a dark box.
+  - Do not copy OpenTM2's dot colours blindly: its preview calls Mr. Slam's dot purple, but on the PC Mr. Slam's is
+    yellow (200, 200, 0) and the purple (160, 5, 200) is Shadow's (F5). OpenTM2 has no PS1 colour table.
 - **Reuse:** knowledge.
 - **Next steps:**
   - [ ] Read the box, frame and dot bytes in game and take screenshots; the pilot's Next steps list the addresses.
@@ -273,9 +279,9 @@ average 1.8 fix rounds.
 
 ### N8. Fire F3: SMOKE rows (darker, see-through)
 
-- **OpenTM2:** PSY-Z's blend facts ([05](subsystems/05-rendering-patches-late.md)). The PS1's subtract blend (back
-  minus front) needs reverse-subtract blending, which 1997 fixed-function Direct3D may lack. Stand-ins for "darker and
-  see-through":
+- **OpenTM2:** PSY-Z's blend facts ([05](subsystems/05-rendering-patches-late.md)). If the PS1 smoke uses the
+  subtract blend (back minus front), a copy needs reverse-subtract blending, which 1997 fixed-function Direct3D may
+  lack. Stand-ins for "darker and see-through":
   - multiply: source factor ZERO, destination factor INVSRCCOLOR, which gives back x (1 - front);
   - half blend: back/2 + front/2, with dark texels.
 
@@ -318,8 +324,9 @@ average 1.8 fix rounds.
     tuning (`TM2PC_TEST_BURN`, `src/profile/feat_hooks.c:743-756`; [14](subsystems/14-profiles-feats.md)).
   - Burning wrecks: the PS1 keeps a computer car's burning wreck only while its target is within 4320 of it
     (`src/vplus/fixes.c:8418-8422`). When OpenTM2 pointed computer cars at each other, their wrecks vanished at once.
-- **In the PC exe:** a napalm hit sets a player's burning flag (car `+0xB4`) at `0x4128BE`; napalm projectiles carry a
-  burn time of 100 at `+0x46` ([rosetta/03](rosetta/03-weapons-and-specials.md), Not found / open).
+- **In the PC exe:** the projectile hit code sets a player's burning flag (car `+0xB4`) at `0x4128BE`; the napalm
+  spawns write a burn time of 100 to projectile `+0x46`
+  ([rosetta/03](rosetta/03-weapons-and-specials.md), Not found / open).
 - **Reuse:** tooling.
 - **Next steps:**
   - [ ] Run the extractor on the `CARSDB` packs and the `RC_` files; tag the fire textures per car.
@@ -397,7 +404,7 @@ average 1.8 fix rounds.
 
 - **OpenTM2:** no bot that plays like a human ([16](subsystems/16-tests-qa-perf.md)), but ready parts:
   - A stuck rule: a car that moved under 120 units in 45 VBlanks backs out turning for 90, drives forward turning for
-    40, and tries the other side after 4 tries (`src/runtime/hle.c:25-33`).
+    40, and tries the other side after 4 tries (`src/runtime/hle.c:25-33`, `:68-80`).
   - Input scripts timed by frame, not by wall clock (`src/runtime/hle.c:92-93`).
   - A match schema: per car kills, deaths, place, damage and lives; per kill the victim, killer, attack and seconds
     (`src/profile/feats.h:113-126`), with kill-credit rules and attack codes 0-13
@@ -405,12 +412,13 @@ average 1.8 fix rounds.
   - A rating ladder to compare AI settings, OpenSkill's `rate()` (`tools/master/ranked_stats.c:177-218`;
     [13](subsystems/13-master-server-ranked.md)).
 - **In the PC exe:**
-  - Deaths: `carDestroyed` (`0x45A39C`) reads the killer at stats `+7`. The mod's kill feed already hooks its callers
-    (`0x458A67`, `0x4595E7`, `0x45A365`) ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F6 and the mod's
-    changes).
+  - Deaths: `carDestroyed` (`0x45A39C`) reads the killer at stats `+7`. The mod's kill feed already hooks the death
+    paths next to its calls (`0x458A67`, `0x4595E7`, `0x45A365`) and reads the same field
+    ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F6 and the mod's changes).
   - Damage: `0x4210E4` takes the victim id, amount, direction, type and attacker
     ([rosetta/03](rosetta/03-weapons-and-specials.md) F16).
-  - Round end: the won flag `0x502F94`, the event queue `0x58A91C` and the match clock `0x58A944` in ticks (F7-F9).
+  - Round end: the won flag `0x502F94`, the event queue `0x58A91C` and the match clock `0x58A944` in ticks
+    ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F7-F9).
   - Records: players are `0x898` bytes from `0x5030A8` (health `+0x1D8`, position `+0x6E4`); computer cars are `0x880`
     bytes from `0xE2110C` (health `+0x58C`, position `+0x728`) ([rosetta/02](rosetta/02-ai-and-difficulty.md) F14).
   - Repeat runs: `rand()` (`0x4899C2`) is seeded from the clock at `0x457574`, `0x457780` and `0x457C99`
@@ -617,7 +625,8 @@ average 1.8 fix rounds.
 
 ### D8. Head-On Thumper gun positions
 
-- **OpenTM2:** it does not document the field, but its stats-block map led the pilot to it.
+- **OpenTM2:** it does not document these fields. The pilot found them in the PC's gun code, inside the stats block
+  that OpenTM2 mapped.
 - **In the PC exe ([rosetta/03](rosetta/03-weapons-and-specials.md) F18):** the machine guns fire from a per-car
   offset in the stats block, not from a model node: x, y and z at `+0xD4`, `+0xD6` and `+0xD8`, with x mirrored on
   alternate shots. Pickup missiles launch at the car's z + `+0x44` + 8. The stats switch writes these per car (Sweet
@@ -662,7 +671,7 @@ average 1.8 fix rounds.
   ([07](subsystems/07-assets-disc-uibuild.md), [04](subsystems/04-rendering-core.md)). One-sided fins: not covered.
 - **In the PC exe:** the CAR INFO picture comes from the extended record's picture field (`+0x30`) through the hook
   `0xE11DC0` ([rosetta/06](rosetta/06-car-slots-and-car-files.md) F14, F22). The car-select cards are scene objects
-  not yet traced (F19). Filtering is chosen per texture ([rosetta/07](rosetta/07-draw-order-and-depth.md), D1 notes).
+  not yet traced (F19). Filtering is chosen per texture (see D1).
 - **Reuse:** knowledge plus tooling.
 - **Next steps:**
   - [ ] Add the edge-colour fill to the converter for rotor and fan cards.
@@ -702,7 +711,8 @@ average 1.8 fix rounds.
 - **OpenTM2:** a working recipe on its own netcode: every machine holds the whole match; the player who joined first
   among those left becomes the host; everyone agrees on the last confirmed step and re-sends later inputs
   (`docs/ONLINE_PLAN.md:210-216`; [12](subsystems/12-netcode.md)). Its notices: "HOST DROPPED", then "NEW HOST: NAME"
-  ([09](subsystems/09-ui-modes-local-play.md)). The code is rollback-based and does not port to DirectPlay.
+  (`docs/NETWORK_MENUS.md:12`; [09](subsystems/09-ui-modes-local-play.md)). The code is rollback-based and does not
+  port to DirectPlay.
 - **In the PC exe ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F14, F15):** the stock exe already migrates
   the session. It opens it with DirectPlay's host-migration flag. On the host-change message, the new host sets its
   host flag (`0x4AAA60`), announces itself and resets 20 per-player entries. A leaver's car is wrecked (health -1).
@@ -740,9 +750,10 @@ average 1.8 fix rounds.
 
 ### F3. Fullscreen Alt-Tab still freezes online
 
-- **OpenTM2:** its loop never blocks: online menus run beside the match (`src/ui/menu_fiber.c:1-5`), peers forgive a
-  short stall, and borderless is the default window kind, with one fullscreen kind changed to another through a window
-  ([04](subsystems/04-rendering-core.md), [12](subsystems/12-netcode.md)). The code itself (SDL, UDP) does not port.
+- **OpenTM2:** its loop never blocks: online menus run beside the match (`src/ui/menu_fiber.c:1-5`), a PC forgives
+  the others' silence after its own stall, and borderless is the default window kind, with one fullscreen kind changed
+  to another through a window ([04](subsystems/04-rendering-core.md), [12](subsystems/12-netcode.md)). The code itself
+  (SDL, UDP) does not port.
 - **In the PC exe:** the session sets DirectPlay's keepalive flag, so DirectPlay drops a silent player. A PC whose
   loop stops (fullscreen Alt-Tab) can be dropped by the others, and its car is then wrecked
   ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F14, F15).
@@ -799,7 +810,8 @@ average 1.8 fix rounds.
 
 - **OpenTM2:** as D9. OpenTM2 holds 128 mod cars (`src/vplus/mod_cars.c:33`), but only on the PS1 base, with decomp
   work ([15](subsystems/15-mods-system.md)).
-- **In the PC exe ([rosetta/06](rosetta/06-car-slots-and-car-files.md), [rosetta/08](rosetta/08-players-cars-and-match-rules.md)):**
+- **In the PC exe ([rosetta/06](rosetta/06-car-slots-and-car-files.md),
+  [rosetta/08](rosetta/08-players-cars-and-match-rules.md)):**
   - Each extra car needs its own base type to meet the others in one match (`0xE117C0`; slots bind by type).
   - Records can go up to car number 63.
   - The session loader still reads car textures into the stock texture buffer (`0x74AF98`, very likely 2,800,000
@@ -836,9 +848,9 @@ average 1.8 fix rounds.
 ### F9. Prototype vehicle templates in Blender, back into `T0.DPC` and `T0.TPC`
 
 - **OpenTM2:** a worked example of rebuilding a model file with re-based pointers, `santa()`
-  (`src/assets/uibuild.c:2002-2081`; MIT; one billboard pedestrian, not a full car). The texture file layout, red-high 15-bit
-  colours and colour 0 as see-through. Export rules: keep the base car's node tree and numbers, body texture as image
-  0, team-paint palette ranges, size limits ([07](subsystems/07-assets-disc-uibuild.md),
+  (`src/assets/uibuild.c:2002-2081`; MIT; one billboard pedestrian, not a full car). The texture file layout,
+  red-high 15-bit colours and colour 0 as see-through. Export rules: keep the base car's node tree and numbers, the
+  body texture as image 0, team-paint palette ranges and size limits ([07](subsystems/07-assets-disc-uibuild.md),
   [15](subsystems/15-mods-system.md), [17](subsystems/17-windows-release-binary.md)). OpenTM2 has no model writer.
 - **In the PC exe ([rosetta/06](rosetta/06-car-slots-and-car-files.md) F6, F7):** the PC model file is the PS1's
   model layout with a new magic: "DCPM", version `0x43`. The loader re-bases its pointers from the base address in the
@@ -887,9 +899,9 @@ average 1.8 fix rounds.
 
 ### B3. TEXT SIZE
 
-- **OpenTM2:** an adaptive HUD: it copies each HUD primitive, groups them by screen corner, and scales each group 50-150%,
-  rounding letters from the bottom (`src/vplus/hud_layout.c:47-180`; [11](subsystems/11-vplus-features-routes-hud.md)).
-  Its cap of 150% supports D6.
+- **OpenTM2:** an adaptive HUD: it copies each HUD primitive, groups them by screen corner, and scales each group
+  50-150%, rounding letters from the bottom (`src/vplus/hud_layout.c:47-180`;
+  [11](subsystems/11-vplus-features-routes-hud.md)). Its cap of 150% supports D6.
 - **In the PC exe:** where the HUD is drawn in a match is not traced ([rosetta/07](rosetta/07-draw-order-and-depth.md)
   F15).
 - **Reuse:** technique to port, optional.
@@ -938,8 +950,9 @@ average 1.8 fix rounds.
     frame ([rosetta/03](rosetta/03-weapons-and-specials.md) F1). Above 60 fps, a world update on every drawn frame
     would run the game fast.
   - The PS1 camera-view table is not in the PC exe ([rosetta/05](rosetta/05-radar-views-hud.md) F15). Hor+ there
-    means widening the projection's x scale (`0x9F7818`) and the clipper's side planes
-    ([rosetta/07](rosetta/07-draw-order-and-depth.md) F11, F12), on a render target wider than 640x480.
+    means changing the projection's x scale (`0x9F7818`) and widening the clipper's side planes
+    ([rosetta/07](rosetta/07-draw-order-and-depth.md) F11, F12). Either squeeze x and stretch the 640x480 picture,
+    as OpenTM2 does, or keep the scale on a wider render target.
 - **Reuse:** knowledge.
 - **Next steps:**
   - [ ] At 60, 120 and 240 fps, read the tick word `[0x4E8300]` and the fps `[0x4E8304]` and time a known event. The
@@ -977,7 +990,8 @@ average 1.8 fix rounds.
 - **Next steps:**
   - [ ] In a match with the most cars, read the totals `[0x9F6918]` (models) and `[0x9F691C]` (textures).
   - [ ] Check the texture limits before the next car batch (F6).
-- **Effort:** no change; the next limit is now known.
+- **Effort:** no change. The candidates for the next limit are known (the stock texture buffer, the mod's texture
+  count check `0x7F0`, the moved texture table); which bites first is open.
 - **Confidence:** medium-high.
 
 ### B9. DEBUG menu and GOD MODE
@@ -1002,9 +1016,9 @@ average 1.8 fix rounds.
 
 - **OpenTM2:** no DirectPlay, but release habits ([01](subsystems/01-build-release-updater.md),
   [13](subsystems/13-master-server-ranked.md), [16](subsystems/16-tests-qa-perf.md)): a whole-exe hash checked on
-  joining (`src/net/lobby.c:93-114`); validating the player's original file before patching; safe file replacement
-  with rollback; a router port helper (`src/net/upnp.c`), though DirectPlay may still need the VPN; a log-required bug
-  form. Its self-updater checks no hash or signature, so do not copy that part
+  joining (`src/net/lobby.c:93-114`, `:721-723`); a check of the player's own game files before use; safe file
+  replacement with rollback; a router port helper (`src/net/upnp.c`), though DirectPlay may still need the VPN; a
+  log-required bug form. Its self-updater checks no hash or signature, so do not copy that part
   ([17](subsystems/17-windows-release-binary.md)).
 - **In the PC exe ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F14):** the session's flags, its 8-player
   limit and the mod's tag check on joining are located.
@@ -1040,7 +1054,7 @@ The pilots checked these OpenTM2 facts and techniques in the PC exe and found th
 | Fire interval base 80 | Base 300, same shape | N13, F2 | rosetta/02 F4 |
 | Acceleration at stats `+0xAC` | `+0xA8` | N16 | [rosetta/01](rosetta/01-car-stats.md) |
 | Record sizes `0x814` and `0x854`, settings block layout | `0x898` and `0x880`; difficulty at settings `+0x28` | N12, N14 | rosetta/02 F1, F14 |
-| A core sound bank plus one per arena | One merged bank, `GRY\UA2C.GRY` | audio | [rosetta/09](rosetta/09-audio-and-music.md) F10 |
+| A core sound bank plus one per arena | One bank, `GRY\UA2C.GRY` (a merge is inferred) | audio | [rosetta/09](rosetta/09-audio-and-music.md) F10 |
 | A leaver's car handed to a computer driver | Player and computer-car records differ; the car is wrecked | F1, B5 | [rosetta/08](rosetta/08-players-cars-and-match-rules.md) F15 |
 | Rollback, resync, host migration on its own UDP netcode | DirectPlay; adopting OpenTM2 is the realistic path for these | F1, F3, N12 | [12](subsystems/12-netcode.md), [STRATEGY.md](STRATEGY.md) |
 
