@@ -4,7 +4,7 @@
 
 ## Summary
 
-All of OpenTM2's menus live in one 20,144-line C file. It replaces the game's Options screen. Through `wrap:` entries in `overrides.json` it also wraps 24 of the game's shell functions: the title, the 1 and 2 Player menus, car, level and opponent select, pause, the session runner, the message screens and the main loop. When there is no live input, as in tests and tapes, the game's own screens run instead.
+All of OpenTM2's menus live in one 20,144-line C file. It replaces the game's Options screen and, through `wrap:` entries in `overrides.json`, wraps 24 shell functions: title, 1 and 2 Player menus, car, level and opponent select, pause, session runner, message screens and main loop. Without live input (tests, tapes) the game's own screens run.
 
 The pages are data-driven. `build(page)` fills an array of `Row` structs that carry get and set callbacks. `run()` is a 60 Hz loop that composes the page on the CPU at window resolution and shows it through PSY-Z's 24-bit display, with the game stopped. When the pages close, only the INI sections that changed are rewritten.
 
@@ -20,7 +20,7 @@ For the TM2 PC mod it is a source of design ideas and knowledge, not of code: ev
 
 | File | Lines | Role |
 |---|---|---|
-| `src/ui/options.c` | 20,144 | Pages, title, Local Play, sign-in, battle and tournament setup, network pages, car select overlay, pause and online menus, scoreboard, results, quit prompt, test hooks |
+| `src/ui/options.c` | 20,144 | Pages, title, sign-in, battle setup, network pages, car select overlay, pause and online menus, scoreboard, results, quit prompt, test hooks |
 | `docs/OPTIONS.md` | 305 | Each page and its INI section, the game's options block, volumes, sounds, bindings, profiles, pictures, testing |
 | `docs/MENUS_PLAN.md` | 162 | Menu redesign: flow, 2-player sign-in, car select, to-do list, tournament saves, order of work |
 | `src/ui/menu_fiber.c`, `.h` (context) | 60, 8 | Fiber coroutine for Options beside an online match |
@@ -86,14 +86,7 @@ For the TM2 PC mod it is a source of design ideas and knowledge, not of code: ev
 
 **Assets.** `load_art` (`:6161-6230`) loads PNG pictures, the game's font sheets (`gfont_load`) and a TTF face.
 
-**Composing.** `compose()` (`:8920-9302`) caches each page's background. Eight special pages draw themselves: naming, portraits, save cards, movies, password, browser, lobby and votes. List rows can show:
-
-- binding columns, with PlayStation symbols or Xbox letters;
-- level bars;
-- UNRANKED tags;
-- a portrait;
-- the description;
-- a legend that depends on the state.
+**Composing.** `compose()` (`:8920-9302`) caches each page's background. Eight special pages draw themselves (naming, portraits, save cards, movies, password, browser, lobby, votes). Rows can show binding columns (PlayStation symbols or Xbox letters), level bars and UNRANKED tags, with a portrait, the description and a state-dependent legend.
 
 The finished page is shown with `Psyz_VideoSetDisplayRGB24` (`docs/OPTIONS.md:284-289`).
 
@@ -308,13 +301,11 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 
 ### UX to borrow, compared with the mod's pages
 
-| Mod page | What OpenTM2 does | Idea for the mod |
-|---|---|---|
-| DEBUG | No debug page; tests use environment variables. Each change gets one switch, under an Original / Vanilla Plus / Custom preset that reads Custom when mixed | Add a description line and a preset row to DEBUG pages |
-| COLORS, GLOW FX | No equivalent | The mod leads here |
-| TEXT SIZE | One HUD size per profile, with a live preview for 1-4 players; pages scale to the window | — |
-| Online Esc menu | QUIT confirm with NO first, PLAYERS, TEXT CHAT, the car held still, a computer driver taking over | Borrow all five |
-| Name tags | Separate health and name switches, names for players, all cars or off | Drawing is covered in `11-vplus-features-routes-hud.md` |
+- **DEBUG:** OpenTM2 has no debug page (tests use environment variables), but each change gets one switch under an Original / Vanilla Plus / Custom preset that reads Custom when mixed. Idea: a description line and a preset row on DEBUG pages.
+- **COLORS, GLOW FX:** no equivalent; the mod leads here.
+- **TEXT SIZE:** one HUD size per profile with a live 1-4 player preview; pages scale to the window.
+- **Online Esc menu:** borrow the QUIT confirm with NO first, PLAYERS, TEXT CHAT, the car held still and the computer takeover.
+- **Name tags:** separate health and name switches (players, all cars, off); drawing is in `11-vplus-features-routes-hud.md`.
 
 **Patterns for any page:** a two-line description under each row; a legend that matches the controller type; hold-to-delete; saving only the changed sections, with comments in the INI; cursor and denied sounds from the game's own samples.
 
