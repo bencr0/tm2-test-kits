@@ -1,12 +1,13 @@
 # Twisted Metal 2 game knowledge in OpenTM2 v1.1.11
 
-**In short: OpenTM2 holds an address-exact map of the PlayStation game, and nine desk pilots show that most of it
-also describes the 1997 PC exe.** The map covers the executable and its named functions, the car and weapon records,
-the AI's personality fields and level rules, the level file formats, the draw order, the HUD and radar, the sound and
-music calls, and the 1997 PC version's data files. In the PC exe the pilots found the same data layouts (usually at
-the same offsets inside each block), the same numbers and the same rules. The addresses differ, and so do the sizes of
-whole records. A few PlayStation features are missing on the PC, and a few things exist only on the PC. Use OpenTM2
-as documentation of the PC game's data, and locate each fact again in the PC exe before a patch relies on it.
+**In short: OpenTM2 holds an address-exact map of the PlayStation game, and nine desk pilots found most of the facts
+they checked in the 1997 PC exe as well.** The map covers the executable and its named functions, the car and weapon
+records, the AI's personality fields and level rules, the level file formats, the draw order, the HUD and radar, the
+sound and music calls, and the 1997 PC version's data files. In the PC exe the pilots found the same data layouts
+(usually at the same offsets inside each block), the same numbers and the same rules. The addresses differ, and so do
+the sizes of whole records. A few PlayStation features are missing on the PC, and a few things exist only on the PC.
+Use OpenTM2 as documentation of the PC game's data, and locate each fact again in the PC exe before a patch relies on
+it.
 
 Why it transfers: OpenTM2 (by Tokatta007; MIT for its own code) runs the PlayStation code. That code is MIPS at
 addresses `0x800xxxxx`, either recompiled to C or rebuilt from the TM2-Decomp. A **decomp** is a C reconstruction of
@@ -19,8 +20,8 @@ from the same game code, so data structures, constants and rules carry over. Add
 - **Each row** gives the fact with its PlayStation (PS1) address or symbol, the OpenTM2 source (`path:line` in the
   v1.1.11 source release), and what the pilots found in the PC exe.
 - **The PC column:**
-  - **Found** `0x...`: a pilot located the fact in the x97n test-kit exe (`TM2_V148x97n_windowed.exe`). The address
-    is the PC one.
+  - **Found** `0x...`: found in the PC exe. A pilot located the fact in the x97n test-kit exe
+    (`TM2_V148x97n_windowed.exe`), and the address is the PC one.
   - **Differs**: found, but at another offset or with another value.
   - **Not found**: a pilot looked for it and did not find it, or found that the PC lacks it.
   - **—**: no pilot has looked yet.
@@ -106,6 +107,7 @@ Three OpenTM2 files make up its symbol map of the PS1 exe:
 | Type code = type index << 4: `0x10` Sweet Tooth, `0x20` Hammerhead ... `0xD0` Shadow, `0xE0` Minion, `0xF0` Dark Tooth. `carIndexToType` `0x8012B044` maps car numbers to type codes. | `src/profile/feat_hooks.c:41`; `src/vplus/fixes.c:1170`; `src/mods/mods.c:229-230` | The same codes and mapping (switch `0x474E70`). All 15 codes from `0x10` to `0xF0` are taken. **Found** (P01, P06 F2) |
 | File codes HH, OT, WH, MG, PV, TH, SP, RK, IR, AX, FL, HS, ST, MN, BB: `DMD\<code>.DMD` (model) and `TMS\<code>.TMS` (textures). | `assets/mods/characters/_TEMPLATE/GUIDE.txt:65-66`; `tools/asset_check/hd_audit.c:100-104` | `CARSDB\<code>.DPC` and `.TPC` (code table `0x4748FC`). **Found** (P06 F1) |
 | Unlock flags: Sweet Tooth `0x80180D04`, Minion `0x80180D05`, set only by cheat codes. | `src/profile/profile_hooks.c:30-39` | `[0x9F6C1C]` and `[0x9F6C1D]`, tested by `carIsSelectable` `0x47766C`. **Found** (P06 F11) |
+| OpenTM2's added cars: car number `0x20` + m, built on a base car (its stats, special, sounds and hit box) with its own model and textures. | `src/vplus/mod_cars.c:1-4` | The TM2 PC mod already adds cars the same way: car numbers 15-63 as 64-byte records at `0xE1B000` (16 filled in), with model ids `0x14xx`-`0x1Dxx` remapped to a base type when the model is installed. A new type code beyond `0xF0` would touch every switch on the type code. (P06 F22) |
 
 **The stats block**
 
@@ -356,8 +358,8 @@ The details, the tools and the address map are in [rosetta/README.md](rosetta/RE
 moved can only be read from a stock exe (P06).
 
 - **Data inside a block transfers.** The stats block (23 of 24 fields), the weapon block, the projectile fields, the
-  radar record, the AI record's mood fields, the TERRAIN formats and limits, the start list, the car-pair tables, the
-  slot formula and the password code all match. A few fields move by 4 bytes (acceleration, health).
+  radar record, the AI record's mood fields, the TERRAIN formats and limits, the start list, the car-pair table layout,
+  the slot formula and the password code all match. A few fields move by 4 bytes (acceleration, health).
 - **Whole records and global blocks do not.** The player record is `0x898` bytes against `0x814`, the computer record
   `0x880` against `0x854`. The stats block sits at `+0x138` / `+0x4EC` against `+0x14C` / `+0x4FC`. The settings block
   has another layout (difficulty at `+0x28` against `+36`).
