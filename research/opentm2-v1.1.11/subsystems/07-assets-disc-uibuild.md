@@ -383,8 +383,8 @@ The return address tells which call site fired. Top speed and turbo are read eve
   - a 344x260 `SC-*.PCX` card with a 10-pixel border.
 
   `ui_assets.py --templates` writes the modder templates (`wide_template.png`, `card_template.png`, `PICTURES.txt`).
-- **N18, N15** (tooling). `extract_images.py` separates the shared gameplay images from each level's own sprites
-  (pedestrians, statues, trees), which gives a per-level sprite inventory. The list of packs is in
+- **N18, N15** (tooling). `extract_images.py`, run without `--all` (`extract_images.py:103`), separates the shared
+  gameplay images from each level's own sprites (pedestrians, statues, trees), which gives a per-level sprite inventory. The list of packs is in
   `hd_audit.c:93-105`.
 - **N16** (knowledge, technique). The Car Info panel shows ARMOR, SPECIAL WEAPON and SPEED as 0-5 balls.
   `restat` can redraw a prototype car's info screen. `VP_STATS` holds Vanilla Plus's proposed ratings.
@@ -394,8 +394,8 @@ The return address tells which call site fired. Top speed and turbo are read eve
   packs (unknown), the same extractor applies.
 - **Content fact.** Santa (pedestrian 516 #2) exists only in the PC version's Antarctica (`santa.py:1`). The PC mod
   already has him; note it for the PS1-vs-PC comparisons in N18.
-- **Adopt or contribute.** OpenTM2 already relies on the PC version for its sharpest art. Our PC format findings, once we
-  have them (the TPC header, flag bit 4, DPC relocation: open questions 1-3), would be a natural contribution.
+- **Adopt or contribute.** OpenTM2 already relies on the PC version for its sharpest art. Our PC format findings, once
+  we have them (the TPC header, flag bit 4, DPC relocation: open questions 1-3), would be a natural contribution.
 
 ## Open questions
 
