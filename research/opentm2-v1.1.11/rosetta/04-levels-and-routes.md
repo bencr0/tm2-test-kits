@@ -820,29 +820,83 @@ to the mod's own case:
 
 - **The names follow.** `0xE1A742` gives `LABn` to the eight stem functions of F4 (so `LEVELDB\LABn.DPC` and `.TPC`).
   `0xE1A75D` gives "Lab n : Test" and `0xE1A778` gives "Lab n". All three test the level at `0xE1A793`.
-- **OpenTM2's mod-arena design** is the same idea: a spare level number, Holland's rules and the arena's own files
-  (`src/mods/mod_arena.c:1-11`). The difference: here the counts, sky and start list are fixed in the mod's code,
-  where OpenTM2 reads them from `arena.ini` (`mod_arena.c:7,12-15`).
+- **Only the files, names, sky, chase byte and start list follow Holland.** OpenTM2's mod arena also plays as a spare
+  level number with its own files, but OpenTM2's `gameGetLevel` answers 7 (Holland) for it, so every per-level rule
+  and AI formula takes Holland's (`src/mods/mod_arena.c:8-10`; `docs/ARENA_LOADING.md:15-17`). The TM2 PC mod does not
+  wrap the level getter: `0x474508` is still `mov al, byte ptr [0x624ec7]; ret`, and 89 sites in the original code
+  call it directly. The per-level switches `0x453FAC` (F9), `0x454855` (F10), `0x4167FC` (F11), `0x45C248`
+  and `0x45C2A0` (F12) hold no mod hook (`modjumps.py`), and the level-event switch `0x46C87E` has no case above 7
+  (F15). So a lab level gets:
+  - no teleporter setup: the reset runs, then `worldWarpsSetup` returns, so the records stay inactive with the
+    previous arena's places (F9);
+  - no computer-car exits (F10);
+  - the default health spot (10800, 2000) (F11);
+  - the default fall heights, -8000 and 80, which are also Holland's (F12);
+  - no level events (F15);
+  - the level-based AI formulas computed with 9 to 20 ([pilot 02](02-ai-and-difficulty.md)).
+
+  OpenTM2 also reads the counts, sky and start list from `arena.ini` (`mod_arena.c:7,12-15`); here they are fixed in
+  the mod's code.
 - **The Paris switch.** `0xE16142` tests `cmp byte ptr [0xe127c4], 3` and `cmp byte ptr [0x624ea8], 1` (the mod's
   mode byte and the settings' mode). When both hold, the three Paris loaders load `TERRAIN4\PARIS.*` instead of
   `TERRAIN\PARIS.*`, with the retail counts.
 - **The hook at `0xE1A840`** also sets four of the mod's variables. When the mod's mode byte is not 3 and the level's
   entry in a table at `0xE1A8AC` is not 0 (levels up to 20), it stores the entry minus 1 at `0x1292348` and sets three
-  flags (`0x1292340`, `0x1292344`, `0x1292380`) to 1. Otherwise it clears the flags if they were set. That table was
-  not studied.
+  flags (`0x1292340`, `0x1292344`, `0x1292380`) to 1. Otherwise it clears the flags if they were set. The table's
+  entries are non-zero for levels 1-8 and 10-12 only (for example 52501 for Holland), so on a lab level the hook only
+  clears the flags. What the values mean was not studied.
 
-### F15. Leads
+### F15. The level events, and leads
 
+- **The level events (high).** A level switch inside `0x46C6FC` (which the mod calls at `0x12AC400`) runs each arena's
+  event functions, each through a mod wrapper that returns at once unless `[0x510DC4]` (a menu and game-state word
+  known from the owner's test kit) is 0:
+
+  ```
+  0046c87e  call 0x474508                   ; the level
+  0046c883  dec al
+  0046c885  cmp al, 6
+  0046c887  ja 0x46c8c1                     ; level 0 and levels above 7: no event
+  0046c889  and eax, 0xff
+  0046c88e  jmp dword ptr cs:[eax*4 + 0x46c6e0]
+  0046c896  call 0xe12d50                   ; Moscow: 0x410DF4
+  0046c89b  call 0xe12d60                   ;         and 0x411B48
+  0046c8a0  jmp 0x46c8c1
+  0046c8a2  call 0xe12d70                   ; LA: 0x4116B0
+  0046c8a7  call 0xe12d80                   ;     and 0x47259C
+  0046c8ac  jmp 0x46c8c1
+  0046c8ae  call 0xe12d90                   ; New York: 0x4727A8
+  0046c8b3  jmp 0x46c8c1
+  0046c8b5  call 0xe12da0                   ; Holland: 0x472B74
+  0046c8ba  jmp 0x46c8c1
+  0046c8bc  call 0xe12db0                   ; Paris: 0x411FCC
+  0046c8c1  call 0xe12e20                   ; Amazonia and Antarctica come straight here
+  ...
+  00e12da0  cmp dword ptr [0x510dc4], 0     ; Holland's wrapper; the other six are alike
+  00e12da7  jne 0xe12dae                    ; (0xE12DAE: ret)
+  00e12da9  jmp 0x472b74
+  ```
+
+  - The table at `0x46C6E0` holds LA `0x46C8A2`, Moscow `0x46C896`, Paris `0x46C8BC`, Amazonia `0x46C8C1`, New York
+    `0x46C8AE`, Antarctica `0x46C8C1` and Holland `0x46C8B5`. Each event function is reached only through its
+    wrapper (`xref.py`, `dataref.py`).
+  - Why this matches the PS1: OpenTM2 names the level events "LA's quakes, Moscow's bridges, Paris's tower..." and says
+    they read their own levels and never start on a mod arena (`src/mods/mod_arena.c:10`). Here LA and Moscow have
+    two functions each, and Paris's holds the tower's route patch (next item). The mod's lab levels get no event
+    either (F14).
+  - Holland's function writes the ground bytes ("Ground bytes" below). The LA, Moscow and New York functions were not
+    studied.
 - **The Eiffel Tower's route patch.** OpenTM2 lists "the Eiffel Tower (and its AI route patch)" among the
   destructibles (`docs/CUSTOM_BATTLE.md:72-73`), and "Paris's tower" among the level events (`mod_arena.c:10`).
   - `0x4325A8` sets the surface range of sections 13 and 15 to 54..66 (`GRP+0x174A`/`+0x176D`).
   - `0x4325C8` sets the link count of route points 90, 92, 93, 95, 100, 104 and 106 to 2.
   - `0x4325A8` is called at `0x4120FE` and `0x4325C8` right after it, at `0x412103`, once a word at `0x4F0908` passes
-    `0x444` (`0x4120C8`-`0x4120DB`).
+    `0x444` (`0x4120C8`-`0x4120DB`). Both calls sit in `0x411FCC`, Paris's level event above, so they run on Paris
+    only.
   - `0x4325C8` is also called at `0x459612` and `0x45A390`, each after `call 0x474508; cmp al, 3` and a test that
     `0x50C2B4` is below 3.
 
-  Lead: the tower's fall changes the surfaces and the route.
+  Lead (medium): the tower's fall changes the surfaces and the route.
 - **A Hong Kong route patch for Dark Tooth.** `0x457CBC` calls `0x4325F8` on level 8 when the first computer car's
   type is `0xF0` (`cmp word ptr [0xe2113c], 0xf0`, which is AI record 0 `+0x30`). `0x4325F8` rewrites route data in
   place:
@@ -851,21 +905,50 @@ to the mod's own case:
     to 2; the loops at `0x4326BF`-`0x43275B`);
   - section 24's rows in the next-point, next-section and link tables (`0x43275D`-`0x4327F0`).
 
-  Section 24 is also the section that Dark Tooth's teleporter-1 test switches to (F6). No OpenTM2 counterpart was
+  The number 24 also appears in `0x42C3E0`'s Hong Kong remap (below). Dark Tooth's teleporter-1 test only stores 24
+  in a local that is overwritten before use (F6), so that shared number is at most a hint. No OpenTM2 counterpart was
   found.
 - **Hong Kong's section rules.**
-  - `0x42C3E0` finds the route point nearest a car among the points in the car's section (`+0xC6` for a human car,
-    `+0x45E` for a computer car). On Hong Kong, sections 4-7 count as section 24.
+  - `0x42C3E0` finds the route point nearest a car (by |dx| + |dy| + |dz|) among the points in the car's section
+    (`+0xC6` for a human car, `+0x45E` for a computer car). For a computer car on Hong Kong, sections 4-7 count as
+    section 24 (`call 0x474508; cmp al, 8` and `mov dword ptr [esp + 8], 0x18` at `0x42C414`-`0x42C42B`). A human
+    car (`DL` set) jumps past that test (`0x42C3FF jmp 0x42c433`), so human cars are not remapped.
   - `0x45C2B4` returns 2 on Hong Kong for sections 4-11, 14-15 and 17-18, and 0 otherwise. `0x45C300` tests the
     same ranges on any level.
-  - With that 2, `0x42B256`-`0x42B289` tests the last two surfaces of the list (count - 2 and count - 1). Lead: this
-    may be the PS1's use of the "extra" value, which the PC stores but never reads (F1).
+  - With that 2, `0x42B256`-`0x42B289` tests the last two surfaces of the list (count - 2 and count - 1).
+- **Surfaces that move.** `0x43B440` rewrites surface record count - 1 - n at run time, from object n of a list whose
+  pointer is at `0x502F18` (records of 56 bytes). It is called at `0x456F66` and `0x457092`, and `0x43B4B0` (called at
+  `0x456FE3`) returns the same index, count - 1 - n:
+
+  ```
+  0043b444  mov edx, dword ptr [0x4fb174]        ; the surface count
+  0043b44a  dec edx
+  0043b44b  sub edx, eax                         ; count - 1 - n
+  0043b44d  mov eax, ecx
+  0043b44f  call 0x48b624                        ; sine of the angle in ECX
+  ...
+  0043b45f  mov word ptr [edx*4 + 0x4fb184], di  ; +0x08 (EDX = 7 x the index here)
+  0043b467  call 0x48b690                        ; cosine
+  0043b46c  mov word ptr [edx*4 + 0x4fb186], ax  ; +0x0A
+  0043b476  mov dword ptr [edx*4 + 0x4fb190], eax ; +0x14: x
+  0043b480  mov dword ptr [edx*4 + 0x4fb194], eax ; +0x18: y
+  0043b48b  mov word ptr [edx*4 + 0x4fb188], ax  ; +0x0C and +0x0E: the object's z
+  0043b49b  mov word ptr [edx*4 + 0x4fb18c], bx  ; +0x10 and +0x12: BX
+  ```
+
+  Lead (medium): the last surfaces of an RMP are slots for moving objects, and the RMP "extra", which the PC stores
+  but never reads (F1), counts them. Hong Kong is the only arena with an extra (2), and on Hong Kong `0x42B256` tests
+  exactly the last two surfaces.
 - **Section floors that change in play.** `0x45548E`-`0x455535` sets the floor of a section (`GRP+0x14` + 12n) to -1
   and calls `0x42F850(n, -80)`. For some sections it does the same for their neighbours: 6 to 7 and 8, 13 to 14, 19
-  to 20, 22 to 23, and 26 to 27. Sections above 24 exist only on Antarctica (35 sections, F1). Lead: Antarctica's
-  collapsing ice (`docs/CUSTOM_BATTLE.md:71`).
+  to 20, 22 to 23, and 26 to 27. Sections above 24 exist only on Antarctica (35 sections, F1). Only Antarctica's
+  `arenaSetup` case (and its unused copy) calls `0x455014` after its loaders (`0x45782A`, `0x457B0E`). That function
+  walks a table of 35 records of 36 bytes at `0x5029A0`, up to the count `[0x502E80]`, and the floor-change code uses
+  the same table and count (`0x455417`-`0x455449`). Lead (medium): Antarctica's collapsing ice
+  (`docs/CUSTOM_BATTLE.md:71`).
 - **Ground bytes.** The function at `0x472B74` writes the ground bytes of sections 1 and 3 (`0x4FDC77`, `0x4FDC79`;
-  four writes, at least three of them 0), in one of two loops chosen by `0x45C338` (2 or 4, or another value).
+  four writes, at least three of them 0), in one of two loops chosen by `0x45C338` (2 or 4, or another value). It is
+  Holland's level event (reached only through the wrapper `0xE12DA0`, above), so it runs on Holland only.
 - **A Holland flag.** Holland's case writes 1 to `0x502F7C`, and so do its copy and the mod's lab case. The shared tail
   writes 0 there again before `worldWarpsSetup`, and the two calls in between do not read it. Another function clears
   it too (`0x457477`). The only reader, the getter `0x45B2FC`, is used by the AI chase test at `0x4296F6`
@@ -888,9 +971,12 @@ to the mod's own case:
 - **Not decoded:**
   - the GRP header (no direct read), the follow byte, the ground byte's values, and the link table's use beyond
     `0x433678`;
-  - the RMP heights (`0x42C098`) and the purpose of the RMP "extra" (stored, never read);
+  - the RMP heights beyond type 2's interpolation (`0x42C098`), and the purpose of the RMP "extra" (stored, never
+    read; F15 has a lead);
+  - the objects of the list at `0x502F18` that move the last surfaces (F15);
   - the teleporter record's `+0x24` pointer, and the word at human car `+0x6CE`;
-  - the mod's per-level table at `0xE1A8AC`.
+  - the LA, Moscow and New York level events (F15);
+  - the mod's per-level table at `0xE1A8AC`, and its `arenaSetup` hooks `0xE1E980` and `0x12AF6A0` (F2).
 - **The scratch buffer:** whether the mod's file reader (`0xE10B48`) clears the scratch buffer before it reads was not
   checked. It matters for files shorter than the copy.
 - **The `DGROUP` name slots:** the three 14-byte slots now hold the mod's lab names (F4). Whether they held "UNKNOWN
@@ -898,13 +984,16 @@ to the mod's own case:
 - **The PC files themselves:** no game files were used, so it was not checked whether the PC's `TERRAIN` files equal
   the PS1's byte for byte. `terrain_dump.py` has not been run on real files.
 - **The stock exe:** everything here was found in the x97n test-kit exe. The original code keeps its layout there,
-  but each address should be rechecked on a stock 1997 exe, including the level-9 entry of the switch table (F2).
+  but each address should be rechecked on a stock 1997 exe, including the level-9 entry of the switch table (F2; it
+  has no effect on play).
 
 ## What this means for the roadmap
 
 - **N17, prototype test levels.**
   - **The level swap exists.** The TM2 PC mod already has a level swap. Level 9 (`LAB1`) and levels 13-20
-    (`LAB2`-`LAB9`) load their own `TERRAIN\LABn.*` and `LEVELDB\LABn.*` files and play with Holland's rules (F14).
+    (`LAB2`-`LAB9`) load their own `TERRAIN\LABn.*` and `LEVELDB\LABn.*` files through a copy of Holland's loader
+    (F14). Only the files, names, sky, chase byte and start list follow Holland; every other per-level rule sees the
+    raw level (below).
   - **The counts.** The mod's code holds 58 route points (`0xE1A0AE`), 7 sections (`0xE1A080`) and 8 surfaces
     (`0xE1A04A`).
     - The section count does not matter: the game never reads it, and uses the count byte inside the GRP (F1, F5). A
@@ -922,18 +1011,27 @@ to the mod's own case:
       `mod_arena.c:334-335`);
     - no computer-car exits (F10);
     - the default health spot at (10800, 2000) (F11);
-    - the fall heights -8000 and 80 (F12);
+    - the default fall heights, -8000 and 80, which are also Holland's (F12);
+    - no level events (F15);
     - Holland's chase byte (F13);
     - the raw level number in every other per-level switch, because the level getter `0x474508` is not wrapped. The
-      AI formulas that grow with the level number are in [pilot 02](02-ai-and-difficulty.md) (F5, F7); OpenTM2 makes
-      its mod arena answer Holland's number for this reason (`src/mods/mod_arena.c:8-10`;
+      AI formulas that grow with the level number are in [pilot 02](02-ai-and-difficulty.md) (its F5 and F7);
+      OpenTM2 makes its mod arena answer Holland's number for this reason (`src/mods/mod_arena.c:8-10`;
       `docs/ARENA_LOADING.md:81-84`).
+  - **A level-getter wrapper** like OpenTM2's would answer 7 to every caller of `0x474508` (89 sites in the original
+    code, 4 in the mod's): the health spot, the computer-car exits, the fall heights, the level events and the AI
+    formulas would follow Holland. File names, level names and the loader would keep the lab number, because they read
+    the level byte `0x624EC7` directly or take it from settings `+0x1F` (F2, F4). Two catches (inference):
+    `worldWarpsSetup` takes the level from `arenaSetup`'s own argument (`0x4577C2`-`0x4577D1`), so the teleporters
+    would still need a patch of their own; and Holland's level event (`0x472B74`, the ground bytes of sections 1 and
+    3) would then run on lab levels too.
   - **Names.** The mod's name functions cover the stems, the long names and the short names. The two other name
     switches fall back to the `DGROUP` slot that now reads "Lab 1 : Test" (F4).
   - **Route tools.** OpenTM2's route generators (`tools/routes/cyburbia.py:1-4`, `roof_tops.py:3`) write route points
     and GRP tables in the layout the PC reads (F8), as C arrays for the port. The walk they simulate is the PC's walk
-    (F6), so their trip check carries over: "every one of the 16,002 point-to-point trips arrives"
-    (`docs/SECRET_ROUTES.md:47-48`).
+    for moods 0 and 1 without the has-drop filter (F6); Cyburbia's generated sections have the has-drop byte 0
+    (`cyburbia.py:453`). So their trip check carries over for those moods: "every one of the 16,002 point-to-point
+    trips arrives" (`docs/SECRET_ROUTES.md:47-48`). Moods 2 and 3 are not covered.
 - **N18, the level structure study.**
   - F1 gives every arena's counts, starts, sky and chase byte. F9 to F12 give the teleporters, the computer-car exits,
     the health squares and the fall heights.
@@ -941,19 +1039,26 @@ to the mod's own case:
     arena's sections, route graph and tables. Keep the output local.
   - The in-game reads below confirm the loaded copies.
 - **D1, the tunnel road seam.** The TERRAIN data feed the ground height, the sections and the computer cars.
-  - Every relocated reference to the three buffers in the original code sits in the AI and world code at
-    `0x423000`-`0x437FFF`, in the loaders, at `0x455000`-`0x455FFF` (section floors) or in the function at
-    `0x472B74` (ground bytes). No other code reads them directly.
+  - Every relocated reference to the three buffers in the original code sits in one of these places
+    (`ai_relocrefs.py`):
+    - the AI and world code at `0x423000`-`0x437FFF`;
+    - the loaders, and near them `0x43B08F` (a read of the start count) and the run-time surface writer `0x43B440`
+      (8 RMP references, `0x43B463`-`0x43B4A7`; F15);
+    - `0x455000`-`0x455FFF`: section boxes, widths, lengths and floors (`0x4551D6`-`0x455217`,
+      `0x455783`-`0x4557C6`, `0x4559EF`-`0x455CDB`, and the floor changes of F15);
+    - Holland's level event `0x472B74` (ground bytes, F15).
+
+    No other code reads them directly.
   - So pilot 07's candidate "T-junctions in the level data itself" points to the arena's drawn meshes (DMD), not to
     these files (inference).
   - If a fix must be limited to tunnels, `worldSectionAt` (`0x42CBA8`) can tell which section a point is in (lead).
-- **F5, TM1 and other content.**
+- **TM1, Jet Moto and Warhawk content (roadmap item F5).**
   - Suicide Swamp, Cyburbia and Roof Tops load through the same switch, with 8, 10 and 9 route points and 2, 2 and 14
     sections (F1).
   - OpenTM2's replacement routes for Cyburbia and Roof Tops could ship as PC `TERRAIN` files of the same layout. Their
     route point count, surface count and start list are code constants (the loaders at `0x43CB48`, `0x43CCC0`,
     `0x43B868` and `0x43B8D0`), so a patch must change those too. The section count is read from the file.
-  - These arenas get no chase byte (F13), no teleporters (F9) and no computer-car exits (F10).
+  - These arenas get no chase byte (F13), no teleporters (F9), no computer-car exits (F10) and no level events (F15).
   - OpenTM2 found that the shipped secret-arena PTS files carry section byte 6 in every point
     (`src/vplus/secret_routes.c:5-6`). `terrain_dump.py`'s section check reports exactly that kind of mismatch.
 
