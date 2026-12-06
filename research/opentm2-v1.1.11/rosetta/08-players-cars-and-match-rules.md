@@ -581,6 +581,7 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 004640a7  cmp eax, 0x101                      ; DPSYS_HOST
 00464371  cmp eax, 0x31                       ; DPSYS_SESSIONLOST -> the mod (0x12ABC2A)
 ...
+004641d7  call 0x12ac4d0                      ; the mod: a host-left check, then the displaced stock call 0x498820
 004641dc  call 0x46ca60                       ; DPSYS_DESTROYPLAYERORGROUP: in a match?
 004641f0  call 0x45afbc                       ; the leaver's record
 004641f5  mov dword ptr [eax + 0x1d8], 0xffffffff ; HP = -1: the car is destroyed next frame
@@ -599,7 +600,8 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   its own count `0x50E0B4[0]` and broadcasts it (message 4); deaths go out as message 5 into `0x50E0D4[]`. Both
   arrays have 8 entries and are cleared at each level start (`0x4576B7`: `cmp eax, 0x20`).
 - **A leaver's car is wrecked.** In a match, the stock code sets the leaver's HP to -1, so the normal death path
-  destroys the car (and in modes 5 and 6 may end the match, F7). OpenTM2 instead hands the car to a computer driver
+  destroys the car (and in modes 5 and 6 may end the match, F7). In the x97n exe the leaver path first runs the mod's
+  hook at `0x4641D7` (`call 0x12AC4D0`), which checks whether the leaver was the host. OpenTM2 instead hands the car to a computer driver
   (`src/vplus/fixes.c:7797`).
 - **The host change is handled.** On `DPSYS_HOST` the new host sets its own host flag (the same flag the create path
   sets at `0x4AA6B0`), announces itself and resets the per-player tables. This is DirectPlay's host migration
@@ -611,6 +613,15 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 00494610  push ebx ...                        ; set up view EAX
 00494618  cmp eax, 2
 0049461b  jge 0x4948ab                        ; view 2 or more: nothing
+00494621  cmp eax, dword ptr [0xa0413c]       ; raise the highest view index so far
+00494627  jle 0x49462e
+00494629  mov dword ptr [0xa0413c], eax
+...
+0049431b  mov ecx, dword ptr [0xa0413c]       ; the per-view draw loop: views 0 to [0xA0413C]
+00494321  inc edi
+00494322  add esi, 0x94                       ; next view record
+00494328  cmp edi, ecx
+0049432a  jle 0x494215
 ...
 00494bfc  push ebx                            ; attach object EAX to camera EDX
 00494bff  cmp edx, 2

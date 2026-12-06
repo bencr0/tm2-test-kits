@@ -131,11 +131,11 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   made by this wrapper. It never sets `DDSD_ZBUFFERBITDEPTH` (`0x40`), and its 9 callers pass the caps `0x800` (system
   memory, 4 sites), `0x4218`/`0x218` (the flipping primary), `0x200` (the windowed primary), each primary with
   `0x2000` (`3DDEVICE`) added when the Direct3D flag `0xC85008` is set, and, for the windowed back buffer, a value
-  from the mod's `0xE1A500`: `0x800`, `0x2800` or `0x6000`. None has `DDSCAPS_ZBUFFER` (`0x20000`). The mod's hook
-  in the wrapper (`0xE1A330`, called at `0x4B4880`) only adds, for 16-bit surfaces other than the primary, an RGB565
-  pixel format (`DDSD_PIXELFORMAT` `0x1000`) and the off-screen caps `0x40`. The
+  from the mod's `0xE1A500`: `0x800`, `0x2800` or `0x6000`. None has `DDSCAPS_ZBUFFER` (`0x20000`).
+- **Other surfaces.** The mod's hook in the wrapper (`0xE1A330`, called at `0x4B4880`) only adds, for 16-bit surfaces
+  other than the primary, an RGB565 pixel format (`DDSD_PIXELFORMAT` `0x1000`) and the off-screen caps `0x40`. The
   texture loader calls `CreateSurface` itself (`0x4C01BC` with caps `0x1800`, `0x4C01FD` with caps `0x4005000`), and
-  the mod's own `CreateSurface` (`0x12A851C`) makes textures (flags `0x1007`, caps `0x1800`); none has a Z cap.
+  the mod's own `CreateSurface` (`0x12A851C`) makes textures (flags `0x1007`, caps `0x1800`). None has a Z cap.
 - **Searched.** The only `0x20000` immediate in the stock code is an unrelated compare in the emitter
   (`0x48EC21`). The only one in the mod's code is the size of a 128 KB colour table (`0x12C9EA6`, a 65536-entry
   16-bit colour lookup). The two `+0x18` calls after `CreateDevice` (`0x4B5E37`, `0x4B5E4B`) are `CreateViewport`
@@ -177,8 +177,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   `interp.c:473`). The PC heads arrays are the same size. The PS1 game has four such tables; the PC has two.
 - **A battle uses only table A.** The match loop `0x46C6FC` sets `[0x4E7C68]` to A at `0x46C722` and again on every
   pass at `0x46C831`. Nothing ever points `[0x4E7C68]` at B: its only other writers are the table set-up (`0x46CC43`,
-  A) and the setter `0x46CBAC`, which has no caller and no stored pointer in this build (nor have the tests
-  `0x46CBC4`/`0x46CBD8`, "is the current table A?"). The mod only reads `[0x4E7C68]`.
+  A) and the setter `0x46CBAC`, which has no caller and no stored pointer in this build (nor have the two tests of
+  the current table against A, `0x46CBC4` and `0x46CBD8`). The mod only reads `[0x4E7C68]`.
 - **The swap is in the front end.** The front-end scene loop `0x46A5FC` (ten callers, all with `mov eax, 0x50fad8`)
   toggles its scene object's `[obj+4]` and `[obj+0xC]` between A and B each frame. The object is set to A at
   `0x469F17`-`0x469F73` (through the getter `0x46CB9C`, `mov eax, 0x510e70`), and `[obj+4]` goes to the view draw
@@ -537,8 +537,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   `[0x50C2BC]` are set. The [players and match rules pilot](08-players-cars-and-match-rules.md) (its F16) ties those
   two to the mod's two-player mode, and before emitting, the pass calls `0x49456C`, `0x4948B4` and `0x492ED4` with
   `EAX = 1` where the first pass uses 0 (`0x46C85F`-`0x46C86A` in the match loop, `0xE13A21`-`0xE13A33` in the
-  mod). So it is probably player 2's view (lead).
-  The software path does the same in `0xE19500` (clear at `0xE1953C`, second DrawOTag at `0xE195BD`).
+  mod). So it is probably player 2's view (lead). The software path does the same in `0xE19500` (clear at
+  `0xE1953C`, second DrawOTag at `0xE195BD`).
 - **Why it matters.** On the PS1 the HUDs have their own tables (`port_config.c:178-180`). Which list or emit call
   holds the HUD, and where the PC draws its HUD in a match, was not traced. So this finding shows who draws the table,
   not where the HUD goes.
