@@ -95,18 +95,26 @@ Update the status here when it changes.
 
 - **Extraction.** The archives were extracted into empty folders and studied statically. Nothing from them was built
   or run. The two source archives are byte-identical.
-- **Subsystem notes.** Eighteen reader agents worked in parallel: seventeen OpenTM2 subsystems plus a summary of the
-  project's own pages. Each one read its files completely and wrote one note.
+- **Subsystem notes.** Seventeen reader agents worked in parallel, one per OpenTM2 subsystem (sixteen for the source,
+  one for the Windows binaries); an eighteenth summarised the project's own pages privately. Each read its files
+  completely and wrote one note.
+- **Fact-check of every note.** An independent agent checked about 60 load-bearing claims of each note against the
+  source and fixed what was wrong: 1,047 claims checked, 270 fixed (26%).
+- **Rosetta pilots.** Nine static disassemblies of the mod's own x97n test-kit exe tested whether the PlayStation
+  knowledge holds for the PC version. The car stats pilot was done firsthand. For pilots 02-09, an independent agent
+  re-derived every finding from the exe (144 findings: 110 confirmed, 34 corrected, none refuted), and the session
+  lead re-checked the headline addresses by hand.
 - **Syntheses.** One agent wrote each synthesis (roadmap mapping, feature gaps, game knowledge, strategy). Two
-  independent verifiers then checked its key claims: one against the source, one for applicability to the PC exe.
-  Corrections were then applied.
-- **Rosetta pilots.** Static disassembly of the mod's own x97n test-kit exe tested whether the PlayStation knowledge
-  holds for the PC version. The car stats pilot was done firsthand; the others were verified by independent agents.
-- **Completeness critic.** A final agent checked coverage, consistency and privacy across the whole folder.
+  independent verifiers then checked its key claims, one against the source and one for applicability to the PC exe,
+  and a third agent fact-checked 67 to 130 further claims per document (382 in all, 60 fixed).
+- **Checklists and handoffs.** One agent wrote the checklists and three agents the fifteen handoffs. Each output was
+  fact-checked, then a coverage critic and an accuracy critic reviewed the whole folder, and their findings were
+  applied.
 
 The rules for this folder:
 
-- No personal details.
+- No personal details of the owner or anyone around the project. Public names of upstream projects and their
+  authors appear only as credits and repository links (OpenTM2 by Tokatta007, PSY-Z, Opus), as their licences ask.
 - No game files and no game-derived bulk data.
 - OpenTM2 is credited wherever its code or decoded formats are quoted.
 
