@@ -152,8 +152,8 @@ There is also `order:FOLDER`, plus `at_end = next|repeat` and `include_original 
   frames, up to 64 MB (`src/mods/mod_wav.c:12-68`). `mod_adpcm_encode` tries 5 filters × 13 shifts per 28-sample
   block against the decoder's own history and keeps the least squared error. Flags: 4 loop start, 1 end, 3 end plus
   repeat (`:71-120`).
-- **Playback.** `mod_sounds.c` keeps 16 banks of 512 KB, reusing the least recently used; each holds a mod's sounds
-  once and looped (`src/vplus/mod_sounds.c:23-99`). At each key-on (`src/runtime/hw.c:102-124`) it picks the sound
+- **Playback.** `mod_sounds.c` keeps 16 banks of 512 KB, reusing the least recently used; each holds a mod's engine
+  and special, or its scream, once and looped (`src/vplus/mod_sounds.c:23-99`). At each key-on (`src/runtime/hw.c:102-124`) it picks the sound
   from one of three sources:
   - the decomp's `portVoiceCar`/`portVoiceKind`/`portCarGroups` (`:149-159`);
   - a forced sound (car select);
@@ -405,9 +405,9 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
   finding the PC settings block.
 - **N17** (technique, S): a new level on a stock slot needs music. Remap a stock track and keep the reported position
   consistent (`src/music/music.c:218-245`, `src/runtime/cd_audio.c:81-84`).
-- **F5, D10, D9** (tooling, M): `mdec.c` with the XA decoder is a 400-line base for a STR to PNG/WAV extractor. It can
-  produce car-select pictures and handle TM1, Jet Moto or Warhawk FMV (formats unverified). The SPU ADPCM tools cover
-  PS1 sound sources (TM1, Rogue Trip).
+- **F5, D10, D9** (tooling, M): `mdec.c` with the XA decoder is a 400-line base for a STR to PNG/WAV extractor. It could
+  handle TM1, Jet Moto or Warhawk FMV, and car-select pictures only if a source game keeps them as movies (all
+  unverified). The SPU ADPCM tools cover PS1 sound sources (TM1, Rogue Trip).
 - **H11, H12**: adopting OpenTM2 brings all of this for free. If collaborating, the small defects above make good first
   upstream reports.
 - No relevance to N1, N4-N10, N15, N16, N18, D1-D8, D11, F1, F3, F4 or F9.
@@ -442,7 +442,8 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
       them to the N14 bot's reader.
 - [ ] Port the stuck recovery (`src/runtime/hle.c:25-90`) and a VBlank-timed input script to the N14 bot and the N12
       test.
-- [ ] Find the PC action-binding table, using the layout values in `src/controls/bindings.c:36-57` as a byte pattern.
+- [ ] Find the PC action-binding table, using the layout values in `src/controls/bindings.c:36-57` as a byte pattern
+      (swap the two weapon-cycle rows back to the game's: 0x21 on R1).
 - [ ] Test PC keyboard Left+Right. If it cancels, port `one_direction` (`src/runtime/input.c:275-295`).
 - [ ] Prototype an external rumble helper, reading memory only (`src/vplus/rumble.c:56-156`).
 - [ ] Build a credited STR to PNG/WAV extractor from `mdec.c`/`movie.c`; test it on TM2, then on TM1 or Rogue Trip

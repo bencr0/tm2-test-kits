@@ -157,7 +157,7 @@ My own parse of all 29 files (read as data, nothing run) found:
 - **Pause.** `pause.json` has one 65-VBlank gap, where it is paused.
 - **Interpolation does not change the game state.** `interp_killcam` equals `teams` frame for frame. `feed` also equals `two`, but only because its hook never fired (see Slips), so it is no evidence about the kill feed.
 - **Mirrors do change it.** `mirrors` parts from `two` at frame 461 (VBlank 2286). This fits the camera-dependent AI throttle (`HARDENING.md:48`), but the cause is not proven.
-- **Kills land on time.** A scheduled kill shows at the next frame boundary: `@2600` appears at VBlank 2601 in `dm_suicide` and `spect_hud2`, and `@3000` appears at 3000 in `kills` and `feed2`.
+- **Kills land on time.** A scheduled kill shows at the first frame boundary at or after its VBlank: `@2600` appears at VBlank 2601 in `dm_suicide` and `spect_hud2`, and `@3000` appears at 3000 in `kills` and `feed2`.
 
 ### 6. Function fixtures
 
