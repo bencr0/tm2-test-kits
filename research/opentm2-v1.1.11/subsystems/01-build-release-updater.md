@@ -363,6 +363,5 @@ but later code handles some (online rules force one draw distance, `src/vplus/fi
 - [ ] Optional: a "new kit available" notice from the GitHub releases API.
 - [ ] If collaborating (H12): report the build-type order, the stale `tm2pc.*` names, tag sanitising and update
       leftovers.
-- [ ] Fact-check fix: `ARCHIVE_INVENTORY.md`'s `third_party/` row says 36 patches for PSY-Z and SDL; there are 35
-      (33 PSY-Z and 2 SDL). Its archive-wide count of 36 `.patch` files is right: the 36th is
-      `decomp/patches/0001-port-hooks.patch`.
+- [x] Fact-check fix (done): `ARCHIVE_INVENTORY.md`'s `third_party/` row now says 35 patches (33 for PSY-Z, 2 for SDL)
+  and names the 36th, `decomp/patches/0001-port-hooks.patch`.

@@ -151,8 +151,10 @@ contributing to the official build.
    and attaching the decompilation (C3).
 2. **Next build chain:** AI difficulty (N13) or the level study (N18). Both now start from located code
    ([H02](handoffs/H02-ai-difficulty-system.md), [H04](handoffs/H04-level-formats-and-structure-study.md)).
-3. **Before the two-PC test (N12):** add the state log and test the far-view patch candidate (F4)
-   ([H07](handoffs/H07-online-architecture.md)).
+3. **Before the two-PC test (N12):** add the state log, test the far-view patch candidate (F4), and check a lead the
+   radar pilot found: the mod's own wrapper `0xE12E30` skips the world update in network games while a game-state
+   word is set, where the stock code would still run it ([pilot 05](rosetta/05-radar-views-hud.md),
+   [H07](handoffs/H07-online-architecture.md)).
 4. **Attach TM2-Decomp read-only** and survey it ([H01](handoffs/H01-decomp-and-psyz-survey.md)): it holds the docs
    OpenTM2 cites but does not ship, and it settles open questions such as the fire-interval base.
 5. **One evening with OpenTM2** if the PlayStation disc is available
