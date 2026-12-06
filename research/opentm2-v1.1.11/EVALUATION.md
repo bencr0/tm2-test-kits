@@ -76,9 +76,11 @@ headline addresses by hand. Details and the full address map: [rosetta/](rosetta
 | [09 Audio and music](rosetta/09-audio-and-music.md) | The PlayStation's sound calls and music choice, re-hosted on DirectSound and CD audio | Music from files, separate volumes |
 
 Two rules come out of it. **Data layouts and constants carry over; addresses and whole records do not** (a PC car
-object is laid out differently around the same stats block). **Time values triple:** the PC counts 60 Hz ticks, three
-per PlayStation frame. One exception is still open: the fire interval's base is 300 on the PC against OpenTM2's 80,
-which the decompilation should settle.
+object is laid out differently around the same stats block). **Check each timer's unit:** the special recharge counts
+60 Hz ticks on the PC, three per PlayStation step, so it is 3 times OpenTM2's number, while the AI mood times and the
+freeze keep their numbers and shot and bullet lives count frames ([GAME_KNOWLEDGE](GAME_KNOWLEDGE.md), section 2). One
+exception is still open: the fire interval's base is 300 on the PC against OpenTM2's 80, which the decompilation
+should settle.
 
 ## How OpenTM2 helps the current roadmap
 

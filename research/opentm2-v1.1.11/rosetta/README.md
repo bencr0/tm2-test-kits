@@ -36,10 +36,11 @@ re-derived every finding of pilots 02-09 from the exe; none was refuted, and 34 
 - **Whole records do not.** A PS1 human car record is `0x814` bytes with its stats block at `+0x14C`; the PC's
   player car object is `0x898` bytes with it at `+0x138`. A PS1 computer car record is `0x854` bytes with the stats
   at `+0x4FC`; the PC's is `0x880` bytes with them at `+0x4EC` (pilots 01, 02, 06, 08).
-- **Constants carry over, time values triple.** Damage, ranges, limits and formulas keep their numbers. The PC
-  counts time in 60 Hz ticks, three per PlayStation frame, so a time value is 3 times OpenTM2's (pilot 03). The fire
-  interval's base is the one open exception: 300 on the PC against OpenTM2's 80 (pilot 02, to settle with the
-  decomp).
+- **Constants carry over; check each timer's unit.** Damage, ranges, limits and formulas keep their numbers. Timer
+  units are mixed. The special recharge counts 60 Hz ticks on the PC, three per PlayStation step, so it is 3 times
+  OpenTM2's number (pilot 03). The AI mood times and the freeze already count ticks and keep their numbers, and shot
+  and bullet lives count frames ([GAME_KNOWLEDGE](../GAME_KNOWLEDGE.md), section 2). The fire interval's base is the
+  one open exception: 300 on the PC against OpenTM2's 80 (pilot 02, to settle with the decomp).
 - **Per-car numbers are immediates in code.** The car stats and the specials are written by per-car compare trees,
   not read from tables, so every value has a known patch point (pilots 01, 03).
 - **Some PlayStation machinery is gone.** The PC clips near polygons in 3D instead of cutting them, has no 280-entry
@@ -111,7 +112,7 @@ docs hold the evidence for every row.
 
 | Topic | PlayStation fact (OpenTM2 source) | PC exe | Confidence | Evidence |
 |---|---|---|---|---|
-| Time base | The game logic steps at 20 frames a second (`docs/RUNTIME.md:78`) | Tick function `0x4931D4` returns `[0x4E8300]`: PC timers count 60 Hz ticks, 3 per PS1 frame | high | [03](03-weapons-and-specials.md) F1 |
+| Time base | The game logic steps at 20 frames a second (`docs/RUNTIME.md:78`) | Tick function `0x4931D4` returns `[0x4E8300]`, the 60 Hz ticks per frame (60 / frame rate); some timers count these ticks, others count frames | high | [03](03-weapons-and-specials.md) F1 |
 | Weapon block | `+0` infinite, `+0x0B` most specials, `+0x0D` selected, `+0x0E` ammo, `+0x2C` frames per special (`src/vplus/fixes.c:1559`) | Block init `0x43807C`; player block at car `+0x848`, computer at record `+0x834` | high | [03](03-weapons-and-specials.md) F2 |
 | Special recharge and most held | 360 (Sweet Tooth) to 1600 (Thumper) frames (`assets/mods/characters/_TEMPLATE/GUIDE.txt:106-107`) | Per-car compare tree `0x438119`-`0x43831B`: recharge in ticks (3 x OpenTM2's frames) | high | [03](03-weapons-and-specials.md) F3 |
 | Pickup weapon damage | Fire missile 7, homing 10, freeze 7 (`docs/VANILLA_PLUS.md:56`) | Pickup fire `0x444004` | high | [03](03-weapons-and-specials.md) F5 |
@@ -219,7 +220,7 @@ The test kit's `lib.ps1` reads these. The pilots found what several of them are:
 | `0xE2110C` | The computer car records (moved by the mod) | [08](08-players-cars-and-match-rules.md) F2 |
 | `0xC85008` | The renderer flag | [07](07-draw-order-and-depth.md) F1 |
 | `0x9F7800` | Projection globals (the x scale is `0x9F7818`) | [07](07-draw-order-and-depth.md) F12 |
-| `0x520E94`, `0x58A944` | Not identified yet (`0x58A944` sits just after the second ordering table's heads) | [07](07-draw-order-and-depth.md) |
+| `0x520E94`, `0x58A944` | The in-match flag, and the match clock that adds each frame's ticks (set by the match loop `0x46C6FC`) | [08](08-players-cars-and-match-rules.md) F9 |
 
 The mod's own variables are at `0x12xxxxx`.
 
