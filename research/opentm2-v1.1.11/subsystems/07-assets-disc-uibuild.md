@@ -132,7 +132,8 @@ In that mode, steps that need PC-only data fail softly (`:2359-2362`).
 
 Output is 24-bit BMP; keyed pictures use magenta `FF00FF` where transparent (`:152-192`). `ui/setup.txt` holds
 `version 3` and `pc 0|1` (`uibuild.h:6`, `:2372-2376`). The setup window calls the builder on a thread
-(`src/runtime/setup.c:158, 357`). A newer `UI_BUILD_VERSION` rebuilds without asking.
+(`src/runtime/setup.c:158, 357`). A newer `UI_BUILD_VERSION` rebuilds from the discs saved in `tm2pc.ini` without
+asking (`FIRST_RUN_SETUP.md:66-67`, `setup.c:282-286`).
 
 Picture techniques, each a small reusable idea:
 
@@ -263,15 +264,15 @@ Movies and music come from the PS1 disc.
 ### D. PS1 disc facts
 
 - **Executable.** `SCUS_943.06` is the USA executable. Its load address is read from the PS-X EXE header at 0x18;
-  file offset = address - base + 0x800 (`uibuild.c:474-483`). `setup.c:130` also checks that its size is 737,280
-  bytes.
+  file offset = address - base + 0x800 (`uibuild.c:474-483`). The setup window also uses its size, 737,280 bytes, to
+  recognise the disc (`src/runtime/setup.c:130`).
 - **Font glyph tables** in `SCUS_943.06`: 77 glyphs (`'0'` to `'|'`) of 6 bytes each, `{u, v, w, h, s16 yoff}`.
   - `0x8016297C`: fonts 0, 1 and 5 (font 5 has spacing 7);
   - `0x80162B4C`: font 6;
   - `0x80162D58`: shell font 2, CPFONT (`uibuild.c:448-449`, `ui_assets.py:264-271`).
 
-  The sheets are `/SCREEN/UAFONT1.TIM` (in battle) and `/SCREEN/CPFONT.TIM` (shell). The menu typeface is Flexure, by
-  T26 (`MENU_ART.md:3-5`).
+  The sheets are `/SCREEN/UAFONT1.TIM` (in battle) and `/SCREEN/CPFONT.TIM` (shell). The game's own typeface is
+  Flexure, by T26 (`MENU_ART.md:3-5`, `assets/fonts/Flexure-NOTICE.txt:4-6`).
 - **STR movie sectors.** A video sector's user data starts `60 01`. The sector number is at +4, the sectors per frame at
   +6, the frame number at +8, width at +16 and height at +18; 2016 payload bytes follow from +32. Subheader submode bit
   2 marks audio (`uibuild.c:2155-2165`). Two short movies use version-1 frame headers (`movie_portraits.py:46-61`).
