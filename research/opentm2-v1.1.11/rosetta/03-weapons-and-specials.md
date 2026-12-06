@@ -439,7 +439,7 @@ weaponFireEnergyAttack's PC version (`0x44342C`) switches on the kind in block `
 | 103 shield | `0x4436A5` | 1200 | 540 ticks in the table at `0x4FFAC8` | 54 "Shields Up" |
 | 104 jump | `0x4437AD` | 360 | `call 0x421920` | 55 "Jumping Bean" |
 | 105 invisibility | `0x44386E` | 1200 | `+0x34` = 360 ticks | 57 "Cloaking Activated" |
-| 106 volley | `0x12AE000`, the TM2 PC mod's code (the original case `0x443903` is still in the exe) | 2700 | Minion's volley | 58 "Minion Power!" |
+| 106 volley | `0x12AE000`, the TM2 PC mod's code, which then runs the original case `0x443903` | 2700 on the original path; a full bar and three missiles on the mod's path (F10) | Minion's volley | 58 "Minion Power!", posted only by the mod's code (`0x12AE059`); the original case posts none |
 | 107 none | `0x4435B3` | | nothing | |
 
 The kinds are OpenTM2's (`src/vplus/fixes.c:5000`, `:5165`), and 107 is the "none" value the block init writes. The
@@ -462,6 +462,25 @@ Each case checks the energy, then subtracts its cost:
 
 OpenTM2 gives one PlayStation cost: the energy jump's 120 (`BALANCE_CHANGES.md:166`), which is 360 / 3. The other
 costs have no PlayStation number in OpenTM2, so this finding is medium.
+
+The TM2 PC mod changes the volley's cost for a player. Its handler `0x12AE000` (jump-table entry 6) takes over when the
+mod's flag `[0x129C001]` or `[0x129C180]` is set, unless the attack comes through the second caller, `0x44E042`:
+
+```
+012ae023 cmp word ptr [esi + 0x30], 0xbb8    ; a full bar ...
+012ae02b cmp word ptr [esi + 0x10], 0        ; ... and a fire missile,
+012ae032 cmp word ptr [esi + 0x12], 0        ; a homing missile
+012ae039 cmp word ptr [esi + 0x16], 0        ; and a power missile
+012ae040 dec word ptr [esi + 0x10]           ; take one of each ...
+012ae04c sub word ptr [esi + 0x22], 3        ; ... held -3
+012ae059 mov eax, 0x3a                       ; message 58
+012ae060 call 0x436040
+012ae066 mov word ptr [esi + 0x30], 0xa8c    ; energy 2700 ...
+012ae06c jmp 0x443903                        ; ... which the original case then takes
+```
+
+So on the mod's path the volley costs a full bar plus three missiles. 2700 is the cost of the original path: computer
+cars, and players while both flags are clear.
 
 ### F11. The freeze: 300 ticks
 
@@ -545,7 +564,9 @@ value, 20, is 33% longer, not Vanilla Plus's 19.
 
 Other gun details from the same code:
 
-- The hit radius is 10 for a player's bullet and 5 for a computer car's (`0x4131F6`-`0x413207`).
+- The hit radius is 10 for a player's bullet and 5 for a computer car's (`0x4131F6`-`0x413207`). Both are in the
+  units of the hit test `0x4126B4`, which divides the longest-axis distance by 8 (`0x4127E4 sar eax, 3`), so they
+  are 80 and 40 in raw coordinates.
 - The gun fires again after 2 frames for a player and 5 for a computer car (`0x443FE4`, `0x443FF3`, counted down at
   `0x443DF1`).
 - The bullet's damage is 1, or 3 with block `+8` set (`0x443F04`, `0x443F19`).
@@ -554,13 +575,21 @@ Other gun details from the same code:
 
 `0x449F10` is the splash (`EAX` position, `DX` owner, `BX` big). OpenTM2's matching PlayStation function is
 `sub_8010B5C4(pos, owner slot, big)`, "splash (remote bombs, Shadow)" (`src/profile/feat_hooks.c:199-202`). On the PC
-it has the same two users:
+it serves the same two weapons:
 
 - **Shadow:** `0x442279 xor ebx, ebx`, then `0x44229B call 0xE155E0`, the TM2 PC mod's wrapper, which jumps to
   `0x449F10`. Small radius.
-- **Remote bombs and mines:** four calls in `0x448118` (`0x4483EA`, `0x44880F`, `0x448AB6`, `0x448CD3`), each with
-  `mov ebx, 1`. Big radius. `0x448118` is the drop function: the remote-bomb case calls it with the weapon id (3) and
-  the mines energy attack with 101.
+- **Remote bombs and mines:** four direct calls, each with `mov ebx, 1` (big radius), in four functions:
+  - `0x4483EA` in the drop function `0x448118`, which the remote-bomb case calls with the weapon id (3) and the mines
+    energy attack with 101 (`0x4433D7`, `0x44361E`);
+  - `0x448CD3` in `0x448B1C`, which walks the bomb and mine records from `0x4FFB5C`. The per-frame weapon-object
+    function `0x41321C` runs it through the mod's gate `0xE12890` (called at `0x41325E`);
+  - `0x44880F` in `0x4485E4` and `0x448AB6` in `0x448990`. No direct call or stored pointer to these two functions
+    was found.
+- **A fifth direct call:** `0x446478` in `0x4446B4` repeats Shadow's detonation (`0x446456 xor ebx, ebx`, the same
+  object `[0x4FFED0]`) but calls `0x449F10` directly, past the mod's wrapper `0xE155E0`. If this path runs, the mod's
+  per-shot tag `[0x129C931]` is not refreshed for the blast; the mod's kill record reads that tag (`0xE1DF42`). No
+  direct call or stored pointer to `0x4446B4` was found either.
 
 For each car within the radius, the damage depends on a flag in the target's state block:
 
@@ -594,11 +623,13 @@ searches the level's polygon surfaces near the wheel (28-byte records at `0x4FB1
 So the splash does double damage to a car that stands on one of these polygon surfaces rather than on the plain
 ground. OpenTM2 describes the retail bug as "extra damage on slanted surfaces" for both Shadow and the remote bomb,
 "25 at most" once fixed (`BALANCE_CHANGES.md:113`, `:141`, `docs/VANILLA_PLUS.md:71`). The PC has the same 25 base,
-the same two users and a doubling condition tied to the surface under the target. That makes this very likely the
+the same two weapons and a doubling condition tied to the surface under the target. That makes this very likely the
 same bug. It stays medium until an in-game read shows the flag set on a ramp and clear on flat ground.
 
 The TM2 PC mod's hooks on the damage call (`0x44A041 -> 0xE14EE0`, `0x44A1C3 -> 0xE14F10`) force the damage to 14
-when its byte `[0x129D002]` is set, then call `0x4210E4` as the original code did.
+when its byte `[0x129D002]` is set, then call `0x4210E4` as the original code did. The mod's hooks on the knock call
+just before (`0x449FEF`, `0x44A177`) set that byte for a bomb or mine record the mod has tagged, and its hooks after
+the damage call (`0x44A046`, `0x44A1C8`) then freeze the car for 300 ticks (F17).
 
 ### F14. The LA quake's signed-byte end time
 
@@ -638,8 +669,9 @@ pattern at `0x4111CD`-`0x4111EB`. OpenTM2 does not mention it. This is a lead.
 The ricochet case of weaponFireSelected (`0x4427B3`) takes a free slot from 10 object pointers at `0x4FF8A8` and fills
 a 48-byte record at `0x4FF8D0 + 48 × slot`: the owner at `+2`, the life at `+4` = 1200 ticks (`0x4428FD`), and the
 object pointer at `+0x2C`. OpenTM2's test code describes the PlayStation pool exactly so: "n slot pointers, then n
-shots of 48 bytes, life at +4" (`src/vplus/fixes.c:2933`). OpenTM2 gives the PlayStation pool as 32 slots before
-its 16-car change (`BALANCE_CHANGES.md:46`), presumably the retail size. The PC pool has 10. The slot pointers end
+shots of 48 bytes, life at +4" (`src/vplus/fixes.c:2933`). OpenTM2's own pool held 32 before its 16-car change and 64
+after (`BALANCE_CHANGES.md:46`); its test code says only that the retail pool was "moved and grown"
+(`src/vplus/fixes.c:2922`), so the retail size is not stated. The PC pool has 10. The slot pointers end
 where the records start (`0x4FF8D0` − `0x4FF8A8` = 40 bytes). The setup creates 10 objects (`0x447E77`-`0x447F06`,
 `cmp edx, 0x28`) and clears 10 records (`0x447D36`-`0x447D46`, `cmp eax, 0x1e0`), and the update loop also stops at
 `0x1E0` = 10 × 48.
@@ -670,7 +702,8 @@ the PC's 3-second window is the same is open.
 The bomb's damage grows with its age: `(1200 − life) × 30 / 1200`, at least 15 (`0x44B45D`-`0x44B4A1`), so 15 for the
 first 10 seconds, then up to 30. OpenTM2 describes the PlayStation ricochet as "7 up as it ages"
 (`src/vplus/fixes.c:5392-5393`): the growth is the same idea, but the PC's floor of 15 is higher. A hit calls the
-weapon hit through the mod's hook at `0x44B130` (`0xE15540`, which jumps to `0x415D1C`).
+weapon hit through one of the mod's two hooks, `0x44AE8F` and `0x44B130` (both `call 0xE15540`, which jumps to
+`0x415D1C`).
 
 ### F16. The two damage functions
 
@@ -701,17 +734,40 @@ The linear listing has 21 direct calls to `0x4210E4`; the mod's hooks add more. 
 
 | Site | Original | Hook | What it does |
 |---|---|---|---|
-| `0x43785C` | the human block init call | `call 0xE115E0` | wraps the init of a player's block |
-| `0x44229B` | `call 0x449F10` (Shadow's splash) | `call 0xE155E0` | copies byte `[0x129C930]` to `[0x129C931]`, then the splash |
-| `0x442849` | the rear-fire test, `cmp byte ptr [eax+5], 0` (now padded with 3 `nop`) | `call 0xE15500` | also stores the rear-fire flag per ricochet slot at `0x129C920` |
-| `0x44B130` | `call 0x415D1C` (ricochet hit) | `call 0xE15540` | puts that slot's flag in `[0x129C931]`, then the weapon hit |
+| `0x43785C` | `mov word ptr [eax + 0x90], dx`, the car-type store right after `0x437855 mov byte ptr [eax + 0x138], 1` (now padded with 2 `nop`) | `call 0xE115E0` | the same store, but a type in `0x1400`-`0x1DFF` keeps only its low byte. The player's block-init call that follows (`0x43787B call 0x43807C`) is not hooked |
+| `0x43F4A3` | `call 0x4401FC` (weaponTick calls weaponFireSelected) | `call 0xE15400` | stores the firing car's weapon block (`+0x848` or `+0x834`) at `[0x129C900]` for the duration of the call |
+| `0x413E90` | the first 7 bytes of the projectile record init (now a `jmp` and 2 `nop`) | `jmp 0xE15440` | for a record of the pool at `0x4F11DC`, writes block `+5` of `[0x129C900]` (0 if none) to `[0x129C910 + record index]`, then runs the displaced instructions |
 | `0x415990` | `call 0x415D1C` (projectile hit) | `call 0xE154A0` | puts the projectile's byte from `0x129C910` + its index in `[0x129C931]`, then the weapon hit |
+| `0x442303` | `mov dword ptr [eax + 0xc], 0` in Shadow's case (now padded with 2 `nop`) | `call 0xE155A0` | the same write, then copies block `+5` to `[0x129C930]` |
+| `0x44229B` | `call 0x449F10` (Shadow's splash) | `call 0xE155E0` | copies byte `[0x129C930]` to `[0x129C931]`, then the splash |
+| `0x442849` | 8 bytes: the block-pointer load `mov eax, dword ptr [esp + 0x54]` and the rear-fire test `cmp byte ptr [eax+5], 0` (now a `call` and 3 `nop`) | `call 0xE15500` | the same load and test; also stores the rear-fire flag per ricochet slot at `0x129C920` |
+| `0x44AE8F`, `0x44B130` | `call 0x415D1C` (the ricochet's two hit calls) | `call 0xE15540` | puts that slot's flag in `[0x129C931]`, then the weapon hit |
 | `0x412832` | `mov byte ptr [eax + 0xa7], 1` (the ice freeze's frozen flag; now padded with 2 `nop`) | `call 0xE16C00` | the same write, then, for a player frozen by another car, the mod's `0xE15605` with 24 (not read further) |
 | `0x41284B`, `0x415FEA` | a 6-byte load before `call 0x470940` | `call 0x12AF4E0`, `call 0x12AF500` | pass the car's word `+2` through `0x12AF4C0`: below `[0x503084]` it becomes the word << 20, otherwise `0x1000000`, which `0x470940` skips (it takes 0 to 15) |
+| `0x412A8A`, `0x422F65` | the same spot on the computer-car side: 8 bytes before `call 0x470940` (now padded with 3 `nop`) | `call 0x12AF5C0`, `call 0x12AF5E0` | the same for a computer car: its record's word `+6` through `0x12AF4C0`, with `EDX` = 1 at the freeze and 3 at the thaw |
 | `0x443C7B` | (the energy switch's default) | `ja 0x12A0060` | handles kinds outside 100-107 |
-| `0x443424` | jump-table entry 6 (kind 106) = `0x443903` | `0x12AE000` | the volley, with message 58 |
+| `0x443424` | jump-table entry 6 (kind 106) = `0x443903` | `0x12AE000` | for a player while `[0x129C001]` or `[0x129C180]` is set: needs a full bar and three missiles, takes them, posts message 58, then runs the original case (F10); otherwise only the original case |
 | `0x44A041`, `0x44A1C3` | `call 0x4210E4` (splash damage) | `jmp 0xE14EE0`, `jmp 0xE14F10` | damage forced to 14 when `[0x129D002]` is set |
-| `0x46C855`-`0x46C8BC` | the per-level updates | `call 0xE12D30`-`0xE12DB0` | each runs the original only when `[0x510DC4]` is 0 |
+| `0x41325E`, `0x413263`, `0x413270` | three calls of weapon-object updates in `0x41321C`, which the main loop calls at `0x46C874` | `call 0xE12890`, `call 0xE128A0`, `call 0xE128B0` | each runs its update only when `[0x510DC4]` is 0: `0x448B1C` (bombs and mines, F13), `0x449424`, and `0x447748` (the taser arcs, F8) |
+| `0x46C855`, `0x46C85A`; `0x46C896`-`0x46C8BC` | two updates that run on every level (`0x489AB0`, `0x4534C8`), then the per-level updates (F14) | `call 0xE12D30`-`0xE12DB0` | each runs the original only when `[0x510DC4]` is 0 |
+
+The table is a selection. The weapon code holds more of the mod's hooks:
+
+- **Energy-attack messages:** `0x443582`, `0x443777`, `0x4438CD` (`call 0xE1EC60`), `0x443670`, `0x443839`
+  (`call 0xE1ECA0`) and `0x444665` (`call 0xE1ECE0`). The original posts these messages only for car index 0 (local
+  `[esp + 0x50]`, the first player). With the mod's flag `[0x129C001]` set, the hooks also accept index 1 and store it
+  in `[0x129C0F8]`.
+- **The splash as a freeze blast:** `0x449FEF` and `0x44A177` (`call 0xE19920`, `call 0xE19990`) replace the knock
+  call. For a bomb or mine record that the mod has tagged (`0xE14FB0`: a 28-byte record from `0x4FFB5C` with kind
+  byte `0x13`, whose word `+4` matches a non-zero tag at `[0x129D004 + index]`), they skip the knock and set
+  `[0x129D002]`. The damage is then 14
+  (`0x44A041`, `0x44A1C3`), and `0x44A046` and `0x44A1C8` (`call 0xE15320`, `call 0xE15398`) freeze the car for 300
+  ticks, as a freeze missile does (F11).
+- **The same test on the explosion effects:** `0x448404`, `0x448C8E`, `0x44A06F` and `0x44A1F1` (`call 0xE14D50`,
+  `0xE14D70`, `0xE14D90`) make the original effect call; for a tagged record they then rewrite fields of the effect
+  it returns.
+- **Not read:** `0x448541` (`jmp 0x12A0100`), `0x448C10` (`call 0x12A0140`), and twelve sites in `0x449ABB`-`0x449E99`
+  (ten `call 0xE1ED20`, a `jmp 0xE10A80` and a `call 0xE1EDC0`).
 
 ### F18. Gun muzzle offsets and launch height (pilot 01's unknown fields)
 
@@ -728,8 +784,29 @@ The gun fire function (`0x443C9C`) toggles block `+7` each shot and builds the m
 ```
 
 Minion fires from both sides at once. Per-car values from the stats switch include Sweet Tooth (−36, 75, 9), Minion
-(−18, 105, 27) and Dark Tooth (−87, 90, 0). Pickup missiles launch at car z + stats `+0x44` + 8 (`+0x44` is −8 for
-the stock cars, `+0xDC` is 0 for all). OpenTM2 does not document these fields, so this finding is medium.
+(−18, 105, 27) and Dark Tooth (−87, 90, 0); `+0xDC` is 0 for every car. Pickup missiles launch at the car's z + stats
+`+0x44` + 8:
+
+```
+00444095 mov eax, dword ptr [eax + 0x42]   ; eax = the stats block (car +0x138 or +0x4EC)
+00444098 sar eax, 0x10                     ; stats +0x44
+004440a3 mov eax, dword ptr [ecx + 0x28]   ; the car object's z
+004440a6 add eax, ebx
+004440a8 add eax, 8
+004440ab mov dword ptr [esp + 8], eax      ; the launch z
+```
+
+Each car's stats case sets its own `+0x44`, so the launch height is per car:
+
+| Car | Sweet Tooth | Hammerhead | Outlaw 2 | Warthog | Mr. Grimm | Grasshopper | Thumper | Spectre | Roadkill | Twister | Axel | Mr. Slam | Shadow | Minion | Dark Tooth |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `+0x44` | 44 | 33 | 17 | 31 | 13 | 16 | 18 | 17 | 19 | 12 | 0 | 55 | 27 | 66 | 56 |
+
+Roadkill's value comes from its setter `0x439FA8` (`0x439FD3 mov word ptr [eax + 0x44], 0x13`), the others from
+`carstats.py`. Nothing after the switch writes `+0x44`: not the shared tail (to its `ret` at `0x4385E6`), not the
+function it calls (`0x43A944`), and not the mod's tail hook `0xE11700`, which writes only `+0x3A` and `+0x52`. So
+pickups launch 8 to 74 units above the car object's z. OpenTM2 does not document these fields, so this finding is
+medium.
 
 ## OpenTM2's special fields 1 to 13 in the PC exe
 
@@ -748,10 +825,10 @@ spawn function or the car's case.
 | 7 | `special_height` | Axel 200 | `0x441E8A cmp eax,0xC8` (F8) |
 | 8 | `special_duration` | taser arc 40 | `0x440BBA mov ebx,0x78`, 120 ticks (F8) |
 | 9 | `special_freeze_time` | 300 ticks | `0x412839` / `0x412A6F`, 300 ticks (F11) |
-| 10 | `special_burn_time` | 100 frames | projectile `+0x46` = 100 in the napalm spawns; its reader was not traced |
+| 10 | `special_burn_time` | 100 frames | not found. The napalm spawns' projectile `+0x46` = 100 is not it: its only reader moves the shot along its third coordinate (`0x415400`-`0x415429`, F6) |
 | 11 | `special_blast_damage` | Shadow 25 | `0x44A01C mov edx,0x19` (and the 50 at `0x44A00D`) (F13) |
 | 12 | `special_blast_radius` | Shadow 75 | `0x449F2D` 75; 100 for remote bombs and mines (F13) |
-| 13 | `special_turn_back` | boomerang 300 | not found |
+| 13 | `special_turn_back` | boomerang 300 | `0x4152F1 cmp eax, 0x12c` in the projectile update: past 300 the boomerang turns back, with 4 times the damage (F7) |
 
 The template codes also match the PC ids: a pickup weapon's template is `0x100` + its weapon id, and the freeze
 missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`).
@@ -761,13 +838,13 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
 - **The power missile's strength.** The PC spawn gets 15, but OpenTM2 ranks the power missile above the remote bomb's
   25 (`src/vplus/fixes.c:5391-5393`). Not traced: the weapon hit `0x415D1C` and car damage `0x4210E4` past their
   argument shapes.
-- **Roadkill's 40.** The PC boomerang does 10 a hit. Whether it hits up to four times, or something multiplies it,
-  was not traced. The boomerang's turn-back distance of 300 (field 13) was not found: no `0x12C` constant near
-  `0x413F7C` or Roadkill's case.
 - **Grasshopper's leap damage** (15 retail, `BALANCE_CHANGES.md:163`). Her case (`0x44111A`) was read only far enough
   to see the leap state at `0x4FFE34` and a range of 400. Thumper's, Twister's and Mr. Slam's cases were not read.
-- **The burn time.** The napalm spawns write 100 to projectile `+0x46`; the hit code sets the burning flag (human
-  `+0xB4`) at `0x4128BE`. The countdown was not traced.
+- **The burn time** (OpenTM2's 100 frames, `GUIDE.txt:117`). The hit code sets the burning flag (human `+0xB4`) at
+  `0x4128BE`; the countdown was not traced. The napalm spawns' projectile `+0x46` = 100 is not the burn time (F6).
+- **The boomerang's catch.** In the retail game the returning boomerang "sometimes" vanishes next to Roadkill;
+  Vanilla Plus makes it always give its charge back, "caught within 20 of its thrower" (`src/vplus/vplus.c:134`,
+  `:302`). The PC's turn-back is found (F7); its catch test was not looked for.
 - **The shield's 540 ticks** (table `0x4FFAC8`, set at `0x44375E`) and the invisibility's 360 have no PlayStation
   number in OpenTM2.
 - **The polygon-surface flag (F13).** The reading of wheel byte `+0` comes from the code alone. Searched: the wheel
@@ -775,36 +852,47 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
 - **The ricochet's PlayStation windows** (F15) are not in OpenTM2. Searched: `BALANCE_CHANGES.md`, `docs/`,
   `src/vplus/` for "rico" and the retail addresses `8010CC54`, `8010D45C`, `8010D770`.
 - **Stats `+0x02`, `+0x0E`, `+0x2A`.** Not the recharge or the most specials; still unidentified.
-- **Leads for computer cars**, not verified: the special cooldown after firing is 60 for a player and `[0x4FFED8]` for
-  a computer car (possibly OpenTM2's `weaponFireInterval = (80 - 4*level) >> diff`, `docs/ARENA_LOADING.md:82`); the
-  fire decision at `0x43E82D` reads AI record `+0x83E` (weapon block `+0x0A`) and compares it with `rand() / 328`
-  (0 to 99). OpenTM2 reads a computer car's fire chance at the same place, AI record `+0x808 + 0x0A` on the
-  PlayStation (`src/vplus/fixes.c:2885`).
+- **Leads for computer cars**, not verified:
+  - The fire cooldown is block `+0x26`, one value shared by the weapons, the specials and the energy attacks:
+    weaponFireSelected stores it at `0x4433F5` and weaponFireEnergyAttack at `0x443C8D`. It is 60 for a player
+    (`0x440225`, `0x443479`) and `[0x4FFED8]` for a computer car (`0x4402A0`, `0x4434D0`). Pilot 02 (F4) matched
+    `[0x4FFED8]` to OpenTM2's `weaponFireInterval = (80 - 4*level) >> diff` (`docs/ARENA_LOADING.md:82`): on the PC it
+    is `(300 - 4*level) >> min(difficulty, 2)`, set at `0x447B70`.
+  - The fire decision at `0x43E82D` reads AI record `+0x83E` (weapon block `+0x0A`) and compares it with
+    `rand() / 328` (0 to 99). OpenTM2 reads a computer car's fire chance at the same place, AI record `+0x808 + 0x0A`
+    on the PlayStation (`src/vplus/fixes.c:2885`).
 - **Purposes unknown:** block `+9` (the 30-point napalm; OpenTM2 has a `mega_napalm` template, `src/mods/mods.c:232`,
   which may be it), block `+8` (3-point bullets), the spawns `0x4142AC` and `0x4143A0`, and a second function
-  `0x4446B4` that makes the same special spawn calls as weaponFireSelected.
+  `0x4446B4` that makes the same special spawn calls as weaponFireSelected. No direct call or stored pointer to
+  `0x4446B4` was found (searched with `xref.py` and `dataref.py`), nor to `0x4485E4` and `0x448990`, which hold two of
+  the splash calls (F13); they may be unused.
 
 ## What this means for the roadmap
 
 - **N16, enemy prototype vehicles.** A prototype's special is code, not data, like its stats. Every number is now
   located: recharge and most specials in the block init tree (F3); damage as a `push` before a spawn call (F5, F7);
-  life, speed and turn inside the spawn functions (F6); reach, height and arc time in the taser and Axel cases (F8).
+  life, speed and turn inside the spawn functions (F6); reach, height and arc time in the taser and Axel cases (F8);
+  the boomerang's turn-back distance and return damage in the projectile update (F7).
   - Shared cases make in-place patches risky: the Sweet Tooth case is also Minion's, and four cars share
     `0x4381AC`. A hook at the init's shared tail (`0x4381BC`), keyed on the car type, can set any car's recharge and
-    most specials without touching the others. The mod already hooks the call at `0x43785C`.
+    most specials without touching the others. This would be a new hook: the block-init calls (`0x43787B` for a
+    player, `0x43AF7C` for a computer car) are not hooked. The mod's hook at `0x43785C`, just before the player's
+    call, re-does the car-type store, not the block init (F17).
   - The spawn functions take the damage as an argument, so a new special can reuse a stock spawn with its own damage.
     Life, speed and turn are fixed per spawn function and need a hook after the call (the record index is returned
     in `AX`).
 - **F2 and N13, AI difficulty.** Computer cars play by different weapon rules in the PC exe:
-  - unlimited ammo, refilled to 1 every frame (F4);
-  - machine guns that fire every 5 frames instead of 2, with bullets that live 20 frames but hit only within 5 units
-    instead of 10 (F12);
+  - unlimited ammo and specials, refilled to 1 every frame, and a full energy bar (3000) every frame, so their energy
+    attacks never wait for energy (F4);
+  - machine guns that fire every 5 frames instead of 2, with bullets that live 20 frames but hit only within 5
+    instead of 10, in the hit test's units of distance / 8 (F12);
   - weaker homing on freeze and napalm missiles: turn 4 and 7 instead of 15 (F6);
   - a ricochet that can hit its owner after 5 ticks instead of 3 seconds (F15);
-  - a separate special cooldown, `[0x4FFED8]`, and a fire chance in block `+0x0A` (leads).
+  - a fire cooldown of `[0x4FFED8]` instead of 60 after any weapon, special or energy attack (block `+0x26`), and a
+    fire chance in block `+0x0A` (leads).
 
-  Each one is a single immediate or flag test, so an AI DIFFICULTY scale could scale them. The refill and the
-  cooldown are the strongest levers.
+  Each one is a single immediate or flag test, so an AI DIFFICULTY scale could scale them. The refill (with its full
+  energy bar) and the cooldown are the strongest levers.
 - **D8, gun positions on an imported car.** The machine guns fire from a per-car offset in the stats block,
   `+0xD4`/`+0xD6`/`+0xD8` (F18), not from a model node. An imported car needs these three values set in its stats,
   just as its stats case sets them for the stock cars.
@@ -828,7 +916,7 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
   - [ ] A player's weapon block (car `+0x848`): `+0x0E` specials, `+0x0B` most, `+0x2C` recharge, `+0x2E` counter,
         `+0x30` energy. Expect Sweet Tooth 5 and 1080, and `+0x2E` rising by 2 a frame at 30 fps.
   - [ ] The tick word `[0x4E8300]` and the fps `[0x4E8304]` at a few frame rates, to confirm 60 / fps.
-  - [ ] A computer car's block (`+0x834` of its record): ammo counts stuck at 1.
+  - [ ] A computer car's block (`+0x834` of its record): ammo counts stuck at 1 and the energy `+0x30` at 3000.
   - [ ] State `+0x0A` of a player's car (car `+0xA4`) on flat ground, on a ramp and on a roof: does it switch on
         polygon surfaces only? Then a remote bomb on each, watching the damage.
   - [ ] The projectile pool at `0x4F11DC` while firing a fire and a homing missile: type, life and damage at `+0x02`,
@@ -839,7 +927,15 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
   - [ ] Los Angeles event records 1 and 2 (`0x4F0420 + 0xC4 × k`): bytes `+1`, `+2`, `+6`, `+7` and word `+0xA`
         during a quake, to see the finale skipped when the time passes 107.
   - [ ] The ricochet pool (`0x4FF8D0`, 48 bytes a slot): owner, life and damage while a bomb rolls.
-- [ ] Trace Roadkill's hits and turn-back, Grasshopper's leap damage and the burn-time countdown (the open items).
+  - [ ] Roadkill's boomerang fired with no target: in its projectile record (type 51 at `+0x02`), the damage `+0x0A`
+        should go from 10 to 40, the speed `+0x06` to 50 and the turn `+0x08` to 30 when it turns back.
+  - [ ] Stats `+0x44` of a player's car (car `+0x17C`): 44 for Sweet Tooth, 0 for Axel; and a fired missile's start
+        height against the car's.
+  - [ ] A missile's range at two frame rates, if the game's own settings allow them (for example 30 and 60 fps): its
+        position at launch and when its life `+0x04` runs out. The code predicts half the range at 60 fps.
+- [ ] Trace Grasshopper's leap damage, the burn-time countdown and the boomerang's catch (the open items).
+- [ ] Find whether `0x4446B4`, `0x4485E4` and `0x448990` are ever called. If `0x4446B4` runs, its splash call skips
+      the mod's tag wrapper (F13).
 - [ ] Read Thumper's, Twister's and Mr. Slam's special cases.
 - [ ] Check level 2's events (`0x410DF4`) against OpenTM2 or the decomp, to see whether the signed-byte bug also cuts
       a finale there.
