@@ -279,13 +279,13 @@ C comes in three sizes:
 
 | Variant | What moves | Effort |
 |---|---|---|
-| **C1, online only** | The owner and the friend play OpenTM2 online. No code. | S |
-| **C2, OpenTM2 as a lab** | OpenTM2's computer-versus-computer play (while spectating, or with "Everyone equal" targets) and scripted runs measure the AI and routes. That mode changes the AI it measures: the "can't be seen" throttle is off, aimed shots steer at each car's own target, and hits between computer cars are not divided by 4 (`src/vplus/fixes.c:4656-4668`). Vanilla Plus also changes how computer cars unjam, and some routes, unless the Original preset is on (`src/vplus/vplus.c:301`); and the PC's difficulty system differs ([rosetta/02](rosetta/02-ai-and-difficulty.md)). So the data describes neither the retail PlayStation AI nor the PC AI, and every result must be re-verified on the PC. | M-L |
-| **C3, full split** | New modes, levels and online features are built only in OpenTM2. | L, then ongoing |
+| **C-online, online only** | The owner and the friend play OpenTM2 online. No code. | S |
+| **C-lab, OpenTM2 as a lab** | OpenTM2's computer-versus-computer play (while spectating, or with "Everyone equal" targets) and scripted runs measure the AI and routes. That mode changes the AI it measures: the "can't be seen" throttle is off, aimed shots steer at each car's own target, and hits between computer cars are not divided by 4 (`src/vplus/fixes.c:4656-4668`). Vanilla Plus also changes how computer cars unjam, and some routes, unless the Original preset is on (`src/vplus/vplus.c:301`); and the PC's difficulty system differs ([rosetta/02](rosetta/02-ai-and-difficulty.md)). So the data describes neither the retail PlayStation AI nor the PC AI, and every result must be re-verified on the PC. | M-L |
+| **C-split, full split** | New modes, levels and online features are built only in OpenTM2. | L, then ongoing |
 
 **Benefits**
 
-- Modern online play quickly (C1).
+- Modern online play quickly (C-online).
 - No need to build rollback, split screen or new modes into the exe.
 - The PC mod keeps its identity.
 
@@ -308,10 +308,10 @@ rules. The mod's online work (the online menu, the HOST LEFT page, name tags) go
 equivalents ([08](subsystems/08-ui-options.md), [11](subsystems/11-vplus-features-routes-hud.md),
 [12](subsystems/12-netcode.md)).
 
-**Effort.** C1: S (install and play). C2: M-L. C3: L, then ongoing.
+**Effort.** C-online: S (install and play). C-lab: M-L. C-split: L, then ongoing.
 
-**Prerequisites.** As for B, for whatever moves: the disc for everyone who plays online; the toolchain only for C2 or
-C3 builds. C2 can start with the release exe and its test switches.
+**Prerequisites.** As for B, for whatever moves: the disc for everyone who plays online; the toolchain only for C-lab or
+C-split builds. C-lab can start with the release exe and its test switches.
 
 **Licensing.** Both models at once: the PC kits (H13 applies) and OpenTM2's.
 
@@ -391,8 +391,8 @@ the build chains. This is an inference; OpenTM2 does not say so.
 |---|---|---|---|---|
 | PlayStation USA disc (SCUS-94306) as `.cue` + `.bin` | no | yes, every player | yes, for what moves (online: every player) | no (yes for a hands-on look) |
 | Windows 10 or later (`recomplauncher.json:39-41`) | already | yes | yes | no |
-| Build toolchain: CMake, Ninja, Python 3, llvm-mingw clang (`README.md:46`) | no | yes | only for C2 or C3 builds | no |
-| TM2-Decomp set up and built (`README.md:60-62`) | no (read it: H01) | only for builds (the release exe already has rollback, 16 cars and mod cars) | only for C2 or C3 builds | no |
+| Build toolchain: CMake, Ninja, Python 3, llvm-mingw clang (`README.md:46`) | no | yes | only for C-lab or C-split builds | no |
+| TM2-Decomp set up and built (`README.md:60-62`) | no (read it: H01) | only for builds (the release exe already has rollback, 16 cars and mod cars) | only for C-lab or C-split builds | no |
 | The 1997 PC version | yes | optional, for sharper art | yes | no |
 | The owner's decision | none to continue; decisions 4 and 6 below (H13, H01) help | QUESTIONS C1 | QUESTIONS C1, D3 | QUESTIONS D1 |
 
@@ -461,7 +461,7 @@ friend, population matters less than reliability.
 
 ## Recommendation and plan
 
-**Main line: A, plus D once the kits change. C1 (online only) is decided after the hands-on test. B is revisited
+**Main line: A, plus D once the kits change. C-online (online only) is decided after the hands-on test. B is revisited
 only on clear triggers.**
 
 ### Now: no decision needed
@@ -495,7 +495,7 @@ only on clear triggers.**
 
 - If the two-PC DirectPlay test passes and the owner is happy with it, keep option A for online play.
 - If DirectPlay keeps failing, or OpenTM2's online play is clearly better and both players own the disc, move online
-  play to OpenTM2 (C1). That means accepting OpenTM2's balance rules and playing online without the mod's visuals.
+  play to OpenTM2 (C-online). That means accepting OpenTM2's balance rules and playing online without the mod's visuals.
 
 ### Gate 3: collaboration (QUESTIONS D1, D2)
 
@@ -523,13 +523,13 @@ change game memory or use the game's shared random-number generator. OpenTM2 war
 
 | # | Decision | Options | Recommendation | When |
 |---|---|---|---|---|
-| 1 | The direction (QUESTIONS C1) | A, B, C, or decide after H09 | A now; C1 after H09; B only on the triggers above | Now |
+| 1 | The direction (QUESTIONS C1) | A, B, C, or decide after H09 | A now; C-online after H09; B only on the triggers above | Now |
 | 2 | The hands-on test (H09) | Yes / not now | Yes, one evening, if the disc is available | The next free evening |
 | 3 | The online path (QUESTIONS D3) | DirectPlay over a VPN / OpenTM2 online / both | Run the two-PC DirectPlay test first, then compare | After N12 and H09 |
 | 4 | Kits without a modified exe (QUESTIONS D2, H13) | From the next kit / later / no | From the next kit | Before contacting anyone |
 | 5 | Contacting the author (QUESTIONS D1, H12) | Draft a message / not now / no | Draft one after H13 | After decision 4 |
 | 6 | Attaching TM2-Decomp read-only (QUESTIONS C3, H01) | Yes / no | Yes | Now |
-| 7 | If work ever moves: upstream or fork | Upstream / fork | Upstream | Only with B or C3 |
+| 7 | If work ever moves: upstream or fork | Upstream / fork | Upstream | Only with B or C-split |
 
 ## Questions to ask the owner
 

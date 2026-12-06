@@ -132,12 +132,12 @@ docs hold the evidence for every row.
 | Start list | 15 route points, 15 used bytes, then the count (`src/mods/mod_arena.c:31`) | `0x4FE1B4` (s16[15]), `0x4FE1D2` (u8[15]), count `0x4FE1E1` | high | [04](04-levels-and-routes.md) F3, [08](08-players-cars-and-match-rules.md) F13 |
 | Level file names | PS1 `TMS\<stem>.TMS` = PC `LEVELDB\<stem>.TPC` (`tools/asset_check/hd_audit.c`) | `.DPC` name builder `0x47454C`, `.TPC` builder `0x47460C`; level names `0x474B8C`, `0x474C1C` | high | [04](04-levels-and-routes.md) F4 |
 | Section lookup | `worldSectionAt`, replicated by OpenTM2 (`tools/routes/roof_tops_grp.py:22-56`) | `0x42CBA8` (`EAX` x, `EDX` y, `EBX` z), the same arithmetic line for line | high | [04](04-levels-and-routes.md) F5 |
-| Route walk | `aiFollowRouteTarget` with `aiPickLinkNode` (`tools/routes/cyburbia.py:258-291`) | `0x4334C8` (10 callers) | high | [04](04-levels-and-routes.md) F6 |
+| Route walk | `aiFollowRouteTarget` with `aiPickLinkNode` (`tools/routes/cyburbia.py:258-291`) | `0x4334C8` (10 callers) contains the walk OpenTM2 simulates | high | [04](04-levels-and-routes.md) F6 |
 | Limits | 140 route points, 35 sections, 225 surfaces, 15 starts, 3 teleporters, 4 links (`src/mods/mod_arena.c:12-14,29-38`) | The same sizes in the PC copies and layouts (no run-time checks found) | high (sizes) | [04](04-levels-and-routes.md) F7 |
 | File formats | PTS, GRP and RMP fields (`tools/routes/roof_tops_grp.py:5-19,57-70`) | A read site in the PC exe for each field; reader script `tools/terrain_dump.py` (untested on real files) | high (PTS, GRP), medium (RMP) | [04](04-levels-and-routes.md) F8 |
 | Teleporters | `worldWarpsSetup(level)`: 3 records of 40 bytes (`src/mods/mod_arena.c:11,38,334-356`) | `0x453FAC`, records `0x502EA0`; `worldWarpStart` `0x4543F8`; AI exits in the teleporter tick `0x45450C` | high | [04](04-levels-and-routes.md) F9, F10 |
 | Hidden health spot, fall heights, chase range | (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:61-66`; `src/mods/mod_arena.c:14,37,296-309`) | Health spot in the human car tick `0x4167E1`-`0x4168E1` (table `0x415ED0`); fall heights `0x45C248`, `0x45C2A0`; short chase range byte `0x50C2C4` | high | [04](04-levels-and-routes.md) F11-F13 |
-| The mod's lab levels (N17) | A mod arena plays as a spare level number with Holland's rules (`src/mods/mod_arena.c:1-11`) | Lab levels (level 9 and 13-20) at `0xE1A700`, loader `0xE1A000`: they load `TERRAIN\LABn.*` with Holland's settings | high (code) | [04](04-levels-and-routes.md) F14 |
+| The mod's lab levels (N17) | A mod arena plays as a spare level number with Holland's rules (`src/mods/mod_arena.c:1-11`) | Lab levels (level 9 and 13-20) at `0xE1A700`, loader `0xE1A000`: they load `TERRAIN\LABn.*` through a copy of Holland's loader, so a lab route must have exactly 58 route points and 8 surfaces (fixed in the mod's code) | high (code) | [04](04-levels-and-routes.md) F14 |
 
 ### Radar, camera views and HUD text (pilot 05)
 
