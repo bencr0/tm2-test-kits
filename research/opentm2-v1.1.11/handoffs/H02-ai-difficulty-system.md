@@ -21,6 +21,10 @@ the spec.
 
 ## Why this matters (what OpenTM2 gives us)
 
+- **Context.** OpenTM2 is a PC port of the PlayStation Twisted Metal 2 (by Tokatta007; MIT for its own code). The
+  TM2 PC mod patches the 1997 Windows version's exe instead. The two share the game's code lineage but not its
+  addresses, so every PlayStation fact must be found again in the PC exe before a patch relies on it
+  ([rosetta/README](../rosetta/README.md)).
 - **The owner marked N13 "do first".** Easy, Medium and Hard are coarse. The roadmap wants ten steps and a harder AI
   than retail Hard (N15).
 - **OpenTM2 documents the AI's data and rules for the PlayStation game.** The per-car `[ai]` keys with their stock

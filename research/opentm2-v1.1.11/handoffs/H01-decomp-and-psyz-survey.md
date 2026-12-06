@@ -24,6 +24,10 @@ Facts only. No decomp code or data is copied into this repository beyond short q
 
 ## Why this matters (what OpenTM2 gives us)
 
+- **Context.** OpenTM2 is a PC port of the PlayStation Twisted Metal 2 (by Tokatta007; MIT for its own code). The
+  TM2 PC mod patches the 1997 Windows version's exe instead. The two share the game's code lineage but not its
+  addresses, so every PlayStation fact must be found again in the PC exe before a patch relies on it
+  ([rosetta/README](../rosetta/README.md)).
 - **OpenTM2 rests on the decomp, but the archives hold none of it.** The three submodules are empty
   ([ARCHIVE_INVENTORY](../ARCHIVE_INVENTORY.md), "What is missing"; `.gitmodules:1-9`). OpenTM2's release build
   compiles the decomp's C plus a small overlay ([subsystem note 03](../subsystems/03-hybrid-decomp.md)), and 1947 of

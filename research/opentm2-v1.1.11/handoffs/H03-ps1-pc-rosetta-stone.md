@@ -19,6 +19,10 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
 
 ## Why this matters (what OpenTM2 gives us)
 
+- **Context.** OpenTM2 is a PC port of the PlayStation Twisted Metal 2 (by Tokatta007; MIT for its own code). The
+  TM2 PC mod patches the 1997 Windows version's exe instead. The two share the game's code lineage but not its
+  addresses, so every PlayStation fact must be found again in the PC exe before a patch relies on it
+  ([rosetta/README](../rosetta/README.md)).
 - **OpenTM2 and the decomp document the PlayStation game address by address.** OpenTM2 names 155 game functions it
   wraps or replaces (`src/overrides.json`), sizes all 1,775 functions (`docs/recomp_inventory.json`;
   `docs/RECOMP_INVENTORY.md:20-64`), maps the car records field by field (`src/vplus/cars.h:1-38`) and lists the
@@ -43,7 +47,8 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
   | Car slots, players, audio | [06](../rosetta/06-car-slots-and-car-files.md), [08](../rosetta/08-players-cars-and-match-rules.md), [09](../rosetta/09-audio-and-music.md) | Stock array sizes hidden by the mod's patches; the model node kinds (handoff [H05](H05-car-pipeline-and-new-car-slots.md)) |
 
 - **The big caveat is the exe.** The mod rewrote 1,045 absolute operands in place to point into its own sections (982
-  of them into `.tm2bss`), hooks many sites, and moved arrays such as the computer-car records to `0xE2110C`
+  of them into `.tm2bss`), hooks many sites (such as the stats tail, `0x438547 -> 0xE11700`), and moved arrays such as
+  the computer-car records to `0xE2110C`
   ([rosetta/06](../rosetta/06-car-slots-and-car-files.md), "Not found / open"). The stock addresses and sizes of
   everything it moved can only be read from a stock exe.
 
@@ -161,7 +166,11 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
 - [ ] 11. Write each target as a pilot document `rosetta/NN-<topic>.md` in the usual shape: verdict; what was examined;
   findings with address, short excerpt and confidence; not found; what it means for the roadmap; next steps;
   reproduce. Add new scripts to `rosetta/tools/` with a README row. Run the quote checker on the new document.
-- [ ] 12. Add each high-confidence finding to the address map, in the section for its topic or in a new one.
+- [ ] 12. Add each high-confidence finding to the address map, in the section for its topic or in a new one. Also settle
+  the test kit's own addresses that are still unexplained: `0x510DB0` and `0x510DAC` (menu words not yet tied to a game
+  structure), and `0x520E94` and `0x58A944`, which the [rosetta README](../rosetta/README.md) lists as not identified
+  while [GAME_KNOWLEDGE.md](../GAME_KNOWLEDGE.md) section 2 calls them the in-match flag and the tick total (pilot 08 F9).
+  Make the two documents agree.
 
 ### Phase D: a disassembler project (optional)
 

@@ -20,6 +20,10 @@ surfaces (ramps and raised ground). The arena's model and textures are separate 
 
 ## Why this matters (what OpenTM2 gives us)
 
+- **Context.** OpenTM2 is a PC port of the PlayStation Twisted Metal 2 (by Tokatta007; MIT for its own code). The
+  TM2 PC mod patches the 1997 Windows version's exe instead. The two share the game's code lineage but not its
+  addresses, so every PlayStation fact must be found again in the PC exe before a patch relies on it
+  ([rosetta/README](../rosetta/README.md)).
 - **N18 is the owner's "first task" and N17 is approved.** Both waited on the level and AI-node formats.
 - **OpenTM2 decoded the route files and their limits for the PlayStation game.** Readers and a line-for-line replica of
   the section lookup (`tools/routes/roof_tops_grp.py:1-70`); a route generator with a walk simulator and a GRP writer

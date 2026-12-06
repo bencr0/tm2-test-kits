@@ -20,6 +20,10 @@ slot** is a place for one car in the game's tables.
 
 ## Why this matters (what OpenTM2 gives us)
 
+- **Context.** OpenTM2 is a PC port of the PlayStation Twisted Metal 2 (by Tokatta007; MIT for its own code). The
+  TM2 PC mod patches the 1997 Windows version's exe instead. The two share the game's code lineage but not its
+  addresses, so every PlayStation fact must be found again in the PC exe before a patch relies on it
+  ([rosetta/README](../rosetta/README.md)).
 - **OpenTM2's character mods are a worked design for adding cars on a base car.** A character is a folder with
   `car.dmd` and `car.tms` (PlayStation formats), portraits, a `mod.ini` with about 30 stat keys and their allowed
   ranges, 10 AI personality keys plus a fire chance, team paint, sounds and an ending (`assets/mods/characters/_TEMPLATE/GUIDE.txt:28-217`;
