@@ -3,15 +3,16 @@
 **Verdict: the weapon code transfers almost one to one. The PC exe keeps the PlayStation weapon block at the same
 offsets, uses the same weapon ids, energy-attack kinds and projectile type codes, and fires the same damage per shot
 wherever OpenTM2 gives a number: fire missile 7, homing 10, freeze 7, Shadow's blast 25, and the PlayStation's "most
-damage on one car" for 7 of the 8 specials checked. The per-car special recharge and maximum also match. Every PC timer counts 60 Hz ticks, three per
-PlayStation frame, so a PC time value is 3 times OpenTM2's number (Sweet Tooth's 360 frames are 1080 ticks, Thumper's
-1600 are 4800). The special numbers are not a data table: like the car stats, each one is an immediate operand in the
-code, so the patch points are known. Three of the four retail bugs are present in the PC exe. The machine guns flip a
-coin per bullet, and the PC bullet lives 15 frames, which is OpenTM2's "25% farther, as in the PC version". The Los
-Angeles quake keeps its end time in a signed byte, in code identical to the PlayStation's. Shadow and the remote bomb
-share one splash function that doubles its 25-point base for a car standing on a polygon surface: that is very likely
-the "slanted surfaces" bug. The ricochet bomb spares its owner only for a time window (3 seconds for a player, 5 ticks
-for a computer car) and never checks that the bomb has cleared the car, which is the mechanism of the fourth bug.**
+damage on one car" for 7 of the 8 specials checked. The per-car special recharge and maximum also match. Every PC
+timer counts 60 Hz ticks, three per PlayStation frame, so a PC time value is 3 times OpenTM2's number (Sweet Tooth's
+360 frames are 1080 ticks, Thumper's 1600 are 4800). The special numbers are not a data table: like the car stats,
+each one is an immediate operand in the code, so the patch points are known. The machine guns keep the retail coin
+flip per bullet, and the PC bullet lives 15 frames, which is OpenTM2's "25% farther, as in the PC version". All three
+retail bugs looked for have their mechanism in the PC exe. The Los Angeles quake keeps its end time in a signed byte,
+in code identical to the PlayStation's. Shadow and the remote bomb share one splash function that doubles its 25-point
+base for a car standing on a polygon surface: very likely the "slanted surfaces" bug. The ricochet bomb spares its
+owner only for a time window (3 seconds for a player, 5 ticks for a computer car) and never checks that the bomb has
+cleared the car.**
 
 This was a desk check made on 2026-12-06. The exe was disassembled, not run, and nothing was patched. Facts cited from
 OpenTM2 are from version 1.1.11 (MIT licence). The TM2-Decomp was not available, so every PlayStation fact here comes
@@ -203,7 +204,7 @@ napalm. The fire missile is the homing spawn with two fields overwritten:
 
 OpenTM2 gives no number for the power missile or the napalm. Its Gun Game list orders the weapons by damage and puts
 the power missile above "the remote bomb (25 near)" (`src/vplus/fixes.c:5391-5393`), while the PC power missile
-spawn gets 15. The projectile's hit passes its `+0x0A` damage straight to the weapon hit (`0x41596D`-`0x415990`,
+spawn gets 15. The projectile's hit passes its `+0x0A` damage straight to the weapon hit (`0x415972`-`0x415990`,
 through the mod's hook `0xE154A0`), so where a stronger power missile would get its extra damage is open. What block
 `+9` means (it unlocks a 30-point napalm) is not known.
 
@@ -497,7 +498,8 @@ walks (`for (int k = 1; k < 3; k++)`, `src/vplus/fixes.c:682`):
 OpenTM2's description of the PlayStation's `laEventsUpdate` is the same in every detail: `+1` alive, `+6` and `+7`
 the two debris lanes, `+10` the time, 20 frames of finale, and an end time in a signed byte, so a quake whose lanes
 finish after frame 107 retires at once (`docs/VANILLA_PLUS.md:36`, `src/vplus/fixes.c:669-697`). On the PC the time
-counts frames, not ticks, so at more than 20 fps the 107-frame limit comes sooner in real time.
+goes up by one per pass of the main loop, not by the tick count, so if the loop runs faster than 20 times a second the
+107 limit comes sooner in real time.
 
 Level 2's events update, `0x410DF4` (records 1-4 at `0x4F004C`, four lanes `+6`-`+9`), has the same signed-byte
 pattern at `0x4111CD`-`0x4111EB`. OpenTM2 does not mention it. This is a lead.

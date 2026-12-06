@@ -153,13 +153,15 @@ then writes a percent into each computer car's stats block:
   - **Acceleration force.** `stats+0xB0` = acceleration (`stats+0xA8`) x 5 x percent / 100. It is halved when byte
     `stats+0` is 0.
   - **A steering rate.** `stats+0x62` = `stats+0x5E` (2 for every car) x steering (`stats+0x6C`) x percent / 100.
-  - **Frame rate.** Both are then rescaled to the frame rate (`0x4931DC`, base 60).
+  - **Frame rate.** The acceleration values (`stats+0xAC`, `stats+0xB0`) are then rescaled from 60 frames per second
+    to the actual rate (`0x4931DC`).
 - **The route speed.** `0x43324D` (in `0x433000`) multiplies the route speed `rec+0x478` by 2/3 at 75% and by 6/5 at
   140%. Before that, `rec+0x478` is set to 1.5 x `stats+0x2A`, with a minimum of 160.
   - That code compares the percent with exactly `0x4B`, `0x78` and `0x8C`. A new percent value would skip it.
 
-Why it matters: an Easy computer car accelerates and steers at 75% of a Medium one's values divided by 1.2, and a Hard
-one at 140%. OpenTM2 does not describe this table, so it may be PC-only. Checking that needs the decomp (H01).
+Why it matters: measured against its own car stats, an Easy computer car gets 75% of its acceleration force and
+steering rate, a Medium one 120% and a Hard one 140%. OpenTM2 does not describe this table, so it may be PC-only.
+Checking that needs the decomp (H01).
 
 ### F4. The fire interval
 
@@ -270,8 +272,12 @@ Why it matches:
 
 - It acts when the car has a target (`rec+0x32`) or is Dark Tooth.
 - While the cooldown `rec+0x85A` is above 1, it calls the fire roll `0x43E6E0` with `EDX = 0`.
-- Otherwise it picks a weapon. It rolls `rand()/328` (0-99) against the 9-byte weight table at weapons block `+0x38`,
-  and stores the choice in `rec+0x841` (weapons `+0x0D`) at `0x41063C`/`0x41065F`.
+- Otherwise it first picks a weapon, then calls the fire roll (`0x41019C`):
+  - It rolls `rand()/328` (0-99) against a per-car weight table: weapons block `+0x38` when byte `rec+0xC8` is 0,
+    `+0x3C` when it is 1. These two tables plausibly mean "target ahead" and "target behind", like the
+    `ai_special_ahead`/`ai_special_behind` chances of OpenTM2's special templates
+    (`assets/mods/characters/_TEMPLATE/GUIDE.txt:121-122`). That reading is a lead.
+  - It stores the choice in `rec+0x841` (weapons `+0x0D`), for example at `0x4100A8` and `0x41013A`.
 
 The fire roll:
 
@@ -542,13 +548,18 @@ Why it matches: "New York and Antarctica: braking within 480 of a section's edge
 ```
 0042797a  call 0x474508
 0042797f  cmp al, 8
-00429981  ...                               ; level 8: always
+00427981  jne 0x42798a
+00427983  mov cl, 1                         ; level 8: always
+...
 00427990  call 0x45b3fc                     ; melee cars: not here
+0042799d  call 0x474508
 004279a2  cmp al, 5
+004279a4  jne 0x4279e5
 004279a6  call 0x45b3dc                     ; New York, by difficulty:
 004279b5  and eax, 0xf                      ;   Easy   (rand() & 15) == 1   1 in 16
 004279ca  and eax, 7                        ;   Medium (rand() & 7) == 1    1 in 8
 004279da  and eax, 3                        ;   Hard   (rand() & 3) == 1    1 in 4
+004279e5  call 0x474508
 004279ea  cmp al, 3                         ; Paris:
 004279ee  cmp dword ptr [ebx + 0x730], 0x190 ;  height above 400
 00427a05  cmp eax, 0x190                    ;   and |word rec+0x26| < 400

@@ -54,6 +54,7 @@ adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) 
 | `sdl-01-d3d12-descriptor-heaps.patch` | 80 | SDL D3D12: heap refusal and overflow fixes |
 | `sdl-02-d3d12-uniform-buffers.patch` | 170 | SDL D3D12: uniform-buffer refusal, skipped draws, test hook |
 | `src/runtime/gpu_psyz.c` (context) | 557 | Calls: depth, Escape, renderer check, banks |
+| `src/runtime/gpu.c` (context) | 783 | Depth rules and bias (read `:95-125`, `:195-215`, `:315-400`) |
 | `docs/RENDER_PLAN.md` (context) | 552 | Depth design notes (`:298-324`) |
 
 ## How it works
@@ -217,9 +218,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   with psyz-01's end+mute rule (:130-181). OpenTM2 maps the block to 0x1F802C00-0x1F802DFF, the PS1's unused expansion
   region 2 (`src/runtime/hw.c:280-284`).
 - **Host banks (psyz-22):** `Psyz_SpuSetVoiceBank(voice, ram, start, pitch_scale)` makes the next key-on decode a
-  512 KiB host ADPCM bank. The start is 16-aligned; the pitch is scaled by n/4096, capped at 0x3FFF; NULL returns the
-  voice to SPU RAM (psyz-22:9-31, :44-102).
-  - `src/vplus/mod_sounds.c:260` plays mods' engine and special WAVs through it.
+  512 KiB host ADPCM bank (start 16-aligned, pitch scaled by n/4096 up to 0x3FFF; NULL: SPU RAM again;
+  psyz-22:9-31, :44-102). Mods' engine and special WAVs play through it (`src/vplus/mod_sounds.c:260`).
 
 ## Features and behaviour
 
@@ -270,12 +270,10 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   car shadows -2..-7 entries (`gpu.c:348-362`).
 - **Sprites and depth:** point sprites (pickup names, smoke, sparks) need testing half their size nearer, at least 96
   units for sprites of 24 px or less, or turning models cut through them (`gpu.c:201-213`).
-- **Arena cases:**
-  - New York's roof tiles under the camera (psyz-24:13).
-  - Hong Kong's temple-wall beam (psyz-23:11) and Los Angeles' mirrored skyline panels (psyz-25:19-20).
-  - Cyburbia's sky as an HD target (psyz-32:11).
-  - Places the PS1 hides because painter's order would show them: Paris's church inside, the tunnel at any distance.
-    With depth they are drawn under `portVisual` bit 6 (`docs/RENDER_PLAN.md:323-324`).
+- **Arena cases:** New York's roof tiles under the camera (psyz-24:13); Hong Kong's temple-wall beam (psyz-23:11);
+  Los Angeles' mirrored skyline panels (psyz-25:19-20); Cyburbia's sky as an HD target (psyz-32:11). Places the PS1
+  hides because painter's order would show them (Paris's church inside, the tunnel at any distance) are drawn with
+  depth under `portVisual` bit 6 (`docs/RENDER_PLAN.md:323-324`).
 
 ## Quality, maturity and risks
 - **Strengths:** every hunk explains why (arena, issue number); fallbacks degrade to PS1 behaviour (no D32F means
@@ -288,8 +286,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 - **D3D12 fallbacks:** sdl-01 and sdl-02 restart descriptors and uniforms "from their start", so earlier draws in that
   command buffer may show the newer data (sdl-01:19-20, sdl-02:57-58). This means glitches instead of crashes.
 - **Memory:** the D32 depth texture is 32 MiB at 4x scale, 128 MiB at 8x (*inferred* from psyz-20:258-272).
-- **Overlay:** pure black cannot be drawn in blended rectangles (`options.c:17636-17637`). Linear filtering with
-  straight alpha can leave dark fringes (*inferred*); for words this helps legibility.
+- **Overlay:** blended rectangles cannot show pure black (`options.c:17636-17637`); linear filtering of straight alpha
+  may leave dark fringes (*inferred*), which helps words.
 - **Fragility and gaps:** the stack depends on order; shader blobs need external tools to regenerate (only
   `glslangValidator` is visible; psyz-30:267-272); no sign of upstreaming; no CRT or scanline look anywhere in the
   source; the GL backend lacks most features.
@@ -303,13 +301,9 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
     2. A car-only z-buffer: z test and write enabled only while car polygons are submitted, cleared per view. This is
        OpenTM2's per-polygon depth modes (0/1/2) in one painter-ordered pass, applied narrowly. D3D render states can
        change between draw calls. This is *suggested*, not done by OpenTM2.
-    3. Full depth with OpenTM2's recipe:
-       - reversed 1/w with ties to the later polygon;
-       - opaque test and write, see-through test only;
-       - no depth for HUD and sky;
-       - a slot bias of 0.25 per slot plus the push rules;
-       - re-planed 1/w after any vertex nudge;
-       - near-plane z at 1/64.
+    3. Full depth with OpenTM2's recipe: reversed 1/w with ties to the later polygon; opaque test and write,
+       see-through test only; no depth for HUD and sky; 0.25 bias per slot plus the push rules; 1/w re-planed after
+       any vertex nudge; near-plane z at 1/64.
   - Effort M (1), M (2), L-XL (3).
 - **N8 smoke:** PSY-Z shows that B-F needs reverse-subtract blending and a second pass for opaque texels. Fixed-function
   D3D of 1997 may lack reverse subtract. A plausible "darker, see-through" stand-in is multiplicative B x (1-F)
@@ -334,7 +328,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   texture banks. Expect the same budget question in the PC exe's texture memory when adding car slots.
 - **Test kits (tooling):** fault injection and timed input by environment switch (`TM2PC_TEST_UNIFORM_FAIL`,
   `TM2PC_TEST_ESCAPE_AT`, `TM2PC_TEST_QUIT_AT`; `gpu_psyz.c:123-133`) fits the PowerShell game tests.
-- sdl-01 and sdl-02 are generic SDL fixes (for OpenTM2 to upstream); no bearing on the PC mod.
+- sdl-01 and sdl-02: generic SDL fixes, no bearing on the PC mod.
 
 ## Open questions
 1. Which abr mode does PS1 TM2 use for smoke, fire, napalm and missile trails, and what did the 1997 PC exe map each to?
@@ -346,8 +340,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 5. OpenTM2-internal: can a session exceed 31 bank layers (Gun Game spares)? Will the patches go upstream?
 
 ## Task checklist for a future session
-- [ ] Rosetta: find the PC exe's model emitter and OT. Confirm the slot rule (deepest SZ >> shift) and the OT size
-  (4096?).
+- [ ] Rosetta: find the PC exe's model emitter and OT; confirm the slot rule (deepest SZ >> shift) and OT size.
 - [ ] Record the car-flicker cases in the PC mod (car select and in match) and classify them as same-slot swaps.
 - [ ] Prototype fix 1: lower the car meshes' shift by 2 with an OT clamp, behind a DEBUG menu switch. Test with the
   PowerShell kit (screens per frame).

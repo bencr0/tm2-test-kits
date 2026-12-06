@@ -51,8 +51,8 @@ belong in the log at the bottom.
 
 The project pages mention two setups that may be different machines:
 
-- a PC that renders natively at 2880x1800;
-- an RTX 4090 with a 5120x1440 G9 monitor, which the test-kit handoff calls the friend's PC.
+- a PC with a high-resolution laptop-style display;
+- a PC with a 32:9 ultrawide monitor, which the test-kit handoff calls the friend's PC.
 
 The answer decides where the hands-on evaluation runs.
 
