@@ -166,7 +166,7 @@ if (next < 0) next = s->node;
 | Time sync | Ahead: wait; 2+ steps behind: one extra unseen step per loop iteration (rollback only) | `src/net/session.c:979-984`, `src/net/game_tm2.c:192-217,1539` | shipped |
 | Desync detection and resync | Hash every 8th step; host's state sent | `src/net/session.c:1094-1155` | shipped |
 | Delta state transfer | Block hashes; differing blocks only | `src/net/game_tm2.c:477-630` | shipped |
-| Mid-match join, rejoin | Watch a running match and play from the next one (Versus Tournament: the next stage); come back as the same player | `src/net/game_tm2.c:1797-1896`, `src/ui/options.c:3736-3740,12121-12124` | shipped (the older drop-in in a CPU car's place has no callers) |
+| Mid-match join, rejoin | Watch a running match and play from the next one (Versus Tournament: the next stage); come back as the same player | `src/net/game_tm2.c:1797-1896`, `src/ui/options.c:3736-3740,12121-12124` | shipped (the older drop-in in a CPU car's place is no longer reached) |
 | Host fill, High Ping Assist | Host decides late steps; early own inputs above 190 ms | `src/net/session.c:807-858`, `src/net/game_tm2.c:912-972` | shipped |
 | Host migration and handover | Successor rule, gather window, cut-off rule | `src/net/session.c:634-674` | shipped |
 | Leaver's car to CPU | `portHumanHandOver` / `portHumanReturn`, for a leaver from a CPU/OPEN spot | `src/net/game_tm2.c:1201-1253` | shipped |
