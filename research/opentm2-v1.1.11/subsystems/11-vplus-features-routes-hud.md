@@ -109,7 +109,7 @@ The replicas cover only a personality value f001 below 2 (`tools/routes/cyburbia
 Other rules:
 
 - **Speed table** (`aiRouteSpeedLimit`, `tools/routes/roof_tops.py:110-125`): while my section differs from my next point's, the car throttles (with turbo) below the value and brakes above 1.25 times it; 0 means no forced speed. Retail SROOF has 60 everywhere and 110/120 on jumps; New York has 0 on flat crossings and 30-50 on drops.
-- **Point 0.** Dark Tooth's Hong Kong warp test fires at point 0 when the car's section is 4 or higher and warps are on (`tools/routes/cyburbia.py:236-237`; `GUIDE.txt:109`).
+- **Point 0.** Dark Tooth's Hong Kong warp test fires at point 0 when the car's section is 4 or higher and warps are on (`tools/routes/cyburbia.py:236-237`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:109`).
 - **New York (level 5)** (`src/vplus/secret_routes.c:69-71`):
   - `aiShouldChaseDirect` (800EBB74) allows a straight chase only for a melee special at the target;
   - `aiNearSectionEdge` (800F02D0) brakes within 480 of a section edge, also on Antarctica.
@@ -258,7 +258,7 @@ Risks:
 
 ## Relevance to the TM2 PC mod
 
-- **N17 (knowledge, tooling).** The format and rules suffice to write `.PTS` and `.GRP` files from scratch. Rule of thumb: "lay out every section so that heading for any of its points works from anywhere in it" (`GUIDE.txt:97-99`). Port the generator method (graph, greedy-convex sections, cost-model tables, trip simulation) as our own MIT-credited tool that emits files. Flat prototypes can reuse a retail level's ground sections, as Cyburbia did. Effort M; PC parity is pending (rosetta pilot 04, H04).
+- **N17 (knowledge, tooling).** The format and rules suffice to write `.PTS` and `.GRP` files from scratch. Rule of thumb: "lay out every section so that heading for any of its points works from anywhere in it" (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:97-99`). Port the generator method (graph, greedy-convex sections, cost-model tables, trip simulation) as our own MIT-credited tool that emits files. Flat prototypes can reuse a retail level's ground sections, as Cyburbia did. Effort M; PC parity is pending (rosetta pilot 04, H04).
 - **N18 (tooling).** Rewrite the `roof_tops_grp.py` readers, run them on the owner's PC `TERRAIN` files for all 11 stems, and plot each level's sections, floors, route graph, starts and speed table. Keep game data local.
 - **F5 (technique port; maybe data reuse).** Suicide Swamp is "the Jet Moto course" (`secret_routes.c:9`); Cyburbia and Roof Tops are TM1 arenas (general knowledge). If the PC files match and the PC game allows computer cars there, OpenTM2's routes could ship as replacement `TERRAIN` files. The fire-timer clamp and New York rules would still need exe patches, and the data licence is open.
 - **N13, F2 (knowledge).** The level drives AI strength (fire timers, "3 * level"). `ma_ai_rank` shows the technique: change the level the AI reads only during `aiMovementUpdate`. A 1-10 difficulty could map to levels that way, with lane caps and speed-table values as speed controls (note 10, H02, rosetta pilot 02).

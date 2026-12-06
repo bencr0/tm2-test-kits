@@ -355,7 +355,7 @@ and [subsystems/17-windows-release-binary.md](subsystems/17-windows-release-bina
 | Pickup respawn | "200 frames: about 7 seconds" (`src/ui/options.c:1561`, `docs/CUSTOM_BATTLE.md:47`) against a period of 200 divided by 20 steps a second (`src/vplus/fixes.c:1424-1430`) and "every 10 s" (`BALANCE_CHANGES.md`, retail baseline) | 200 steps = 10 seconds |
 | Mood 3 | "a random route node" (`src/vplus/fixes.c:3468-3473`) against "flee (state 3)" (`src/vplus/fixes.c:5437-5440`) | It is rolled as flee (P02 F9); "random node" describes how the car then drives |
 | Frame pacing | "frames alternated 3 and 2 VBlanks, about 22 a second" (`docs/RECOMP_INVENTORY.md:100-102`) against "3 VBlanks, 20 a second; the earlier note was a measurement error" (`docs/RUNTIME.md:78`) | 20 steps a second |
-| Fire-interval base | 80 (`docs/ARENA_LOADING.md:82`) against 300 in the PC exe (P02 F4, medium confidence) | Open: needs the decomp's `round_reset.c:74` |
+| Fire-interval base | 80 (`docs/ARENA_LOADING.md:82`) against 300 in the PC exe (P02 F4, medium confidence) | Open: needs the decomp's `D/round_reset.c:74` |
 | Holland teleporter landing height | 520 (`tools/mods/clone_arena.py:24`) against 544 in the PC exe (P04 F9) | Open: needs a PS1 memory read |
 | Start-point count | 15 for every arena in OpenTM2's mod loader (`src/mods/mod_arena.c:254`) against 10-15 per arena (`docs/CUSTOM_BATTLE.md:82-83`; PC count bytes 8-15, P04 F3) | Per arena |
 | Radar frame colour | (37, 150, 36) in the settings preview (`src/ui/options.c:7310`) against (36, 150, 36) in the PC exe and in OpenTM2's HUD green (`src/vplus/fixes.c:6039`) | (36, 150, 36) |

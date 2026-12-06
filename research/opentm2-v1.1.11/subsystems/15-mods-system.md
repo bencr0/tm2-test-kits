@@ -256,7 +256,7 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
   AI exits 46→9, 47→38; hidden health spot: a 64×64 square at (-1168, -6200), once a match (`clone_arena.py:17-26`;
   arena GUIDE `:61-66`).
 - Level formulas (`ARENA_LOADING.md:81-89`): `weaponFireInterval = (80 - 4*level) >> diff` (decomp
-  `round_reset.c:74`); AI strength `3*level` (`ai_route_nodes.c:45`); AI waits `(8 - level)*60`; AI rules keyed on
+  `D/round_reset.c:74`); AI strength `3*level` (`D/ai_route_nodes.c:45`); AI waits `(8 - level)*60`; AI rules keyed on
   levels 3, 5, 6 and 8. **Retail bug:** the two fire timers in `aiMovementUpdate` (800E8F38), `(8 - level)*60 + 180`
   and `+ 120`, shrink past level 8 and reach 0 or less on levels 10-12 (both on 11 and 12), so on Roof Tops a
   lined-up computer car fired every frame (about 20 specials in a row); OpenTM2 treats levels above 8 as 7 inside
@@ -282,7 +282,7 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
   "not possible from a mod" list (`ARENA_LOADING.md:104-113`). Guest memory is a bounds-checked 16 MB array
   (`src/runtime/psx_cpu.h:62-80`) in both builds (the hybrid is recompiled MIPS too, `docs/HYBRID.md:3-9`), so the
   claim that mod data cannot reach the PC (`mod_files.c:5-6`) is plausible; a crafted DMD can still crash the game.
-- **Stale docs:** arena template `mod.ini:1` "Not loaded yet"; skin GUIDE `:95` "computer cars always use the original
+- **Stale docs:** arena template `assets/mods/arenas/_TEMPLATE/mod.ini:1` "Not loaded yet"; skin GUIDE `:95` "computer cars always use the original
   look" (`random_skins` exists); the character guide's 128 KB car-select limit (in-place loading lifts it);
   `ARENA_LOADING.md:34` lists health spot, AI exits and line-up picture as not done; `mod_files.c:11` says
   `<id>~<uid>`, the code uses the fingerprint (`:274`).

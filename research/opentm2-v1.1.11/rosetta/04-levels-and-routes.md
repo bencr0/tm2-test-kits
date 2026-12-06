@@ -43,13 +43,13 @@ under [Next steps](#next-steps).
 | F4 | The level file stem and the level's name, with "UNKNOWN LEVEL" for other numbers (`docs/ARENA_LOADING.md:59`); PS1 `TMS\<stem>.TMS` = PC `LEVELDB\<stem>.TPC` (`tools/asset_check/hd_audit.c:93-99`); levels 1-8 and 10-12 (`src/ui/options.c:494-496`) | `.DPC` builder `0x47454C` (table `0x47451C`); `.TPC` builder `0x47460C` (table `0x4745DC`); six more functions that use the stem; name functions `0x474B8C` and `0x474C1C`; two more name switches | `LEVELDB\` + FREEWAY, DISH, PARIS, ISLANDS, ROOF, GLACIER, DEN, HKONG, (9: default), SWAMP, BURB, SROOF + `.DPC` or `.TPC`. The default case of ten of the functions now calls the mod (`0xE1A742`, `0xE1A75D`, `0xE1A778`) | high |
 | F5 | `worldSectionAt`, replicated line for line by OpenTM2 (`tools/routes/roof_tops_grp.py:22-56`) | `0x42CBA8` (`EAX` x, `EDX` y, `EBX` z); 14 callers, plus the mod's `0x12AE5BB` | z + 80; the count byte `GRP+0x1790`; rotation by sin and cos, divided by 4096 toward zero; shapes 0, 1 and 2 with the same divisions; the first box that holds the point with its floor below z + 80 wins; no box gives count - 1 | high |
 | F6 | The computer cars' route walk, `aiFollowRouteTarget` with `aiPickLinkNode` (`tools/routes/cyburbia.py:258-291`; `docs/SECRET_ROUTES.md:41-45`); Dark Tooth's teleport at point 0 on any level (`docs/SECRET_ROUTES.md:38-39`; `cyburbia.py:236-237`) | `0x4334C8` (10 callers, plus the mod's `jmp` at `0xE17AF4`) | `35 * section` into `GRP+0x354` (exit point) and `GRP+0x81D` (next section); the exit-point rule keyed on bit 0 of `0x4931F4`'s value; the nearest link, with +80 for the previous point while repeats < 3 (`0x433A72`); the has-drop filter `GRP+0x1218`, on the route path for moods 0 and 1 only; Dark Tooth's two teleporter tests, with no level test. OpenTM2's replica covers moods 0 and 1 without the filter; moods 2 and 3, the filter and Dark Tooth's tests were read from the PC code | high |
-| F7 | Limits: 140 route points, 35 sections, 225 surfaces, 15 start points, 3 teleporters, 4 links (`src/mods/mod_arena.c:12-14,29-38`; `GUIDE.txt:44,90-92`) | the copies and layouts of F1, F3 and F9; the route-point layout | Fixed copies `0xD20` = 140 x 24 and `0x189C` = 225 x 28; GRP arrays of 35; Hong Kong uses 140 points and Antarctica 35 sections; the link loops stop at the count byte `+0x16`, with no clamp to 4 | high (sizes); medium (no run-time checks) |
+| F7 | Limits: 140 route points, 35 sections, 225 surfaces, 15 start points, 3 teleporters, 4 links (`src/mods/mod_arena.c:12-14,29-38`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:44,90-92`) | the copies and layouts of F1, F3 and F9; the route-point layout | Fixed copies `0xD20` = 140 x 24 and `0x189C` = 225 x 28; GRP arrays of 35; Hong Kong uses 140 points and Antarctica 35 sections; the link loops stop at the count byte `+0x16`, with no clamp to 4 | high (sizes); medium (no run-time checks) |
 | F8 | The file formats (`tools/routes/roof_tops_grp.py:5-19,57-70`; `tools/routes/cyburbia.py:15-16`) | a read site for each field (tables in [F8](#f8-the-terrain-file-formats-field-by-field)) | Every PTS field, every named GRP field, the RMP stride and every RMP field but `sc` are read at OpenTM2's offsets. The GRP's first 12 bytes are never read directly. A type-2 surface uses its fields as a radius range and an angle range | high (PTS, GRP); medium (RMP type 2) |
 | F9 | Teleporters: `worldWarpsSetup(level)` fills 3 records of 40 bytes, and the game resets only part of each (`src/mods/mod_arena.c:11,38,334-356`); `worldWarpStart(index, car, human)` (`src/vplus/fixes.c:2806`); Holland's two (`clone_arena.py:24`) | `0x453FAC` (one caller, the tail at `0x4577D1`); records `0x502EA0`; `worldWarpStart` `0x4543F8` (9 callers) | The reset clears only `+0`, `+4` and `+0x20`. Holland: (4800, 4600, 24) to (4072, 3960, 544) and (4752, -4960, 24) to (4112, -4160, 544), pair bytes 2 and 2. All equal OpenTM2 except the landing height: 544 against 520. Moscow and levels 9 and above have none. The trigger accepts pad objects 694-697 (indexes 0-3), and `worldWarpStart` has no bound check | high |
-| F10 | The computer cars' teleporter exits, `aiWarpSetExitNode`: per arena and teleporter, the route point a computer car comes out at and the one it heads for; Holland's 46, 9 and 47, 38 (`docs/ARENA_LOADING.md:16-17`; `clone_arena.py:21-22,25`; `src/mods/mod_arena.c:53`; `GUIDE.txt:54`) | inline in the teleporter tick `0x45450C` (one caller, `0x459F1A`): switch at `0x454855`, table `0x4544EC`; car `+0x5BC` and `+0x52C`; then `0x432940`. An unreferenced copy at `0x4548A0` (table `0x454880`) | Holland's case `0x45481B`: teleporter 0 sets `+0x5BC` = 46 and `+0x52C` = 9; teleporters 1 and 2 set 47 and 38. That is OpenTM2's line exactly. Seven arenas have exits; Moscow and levels above 8 have none | high |
-| F11 | The hidden health spot: a 64 x 64 square; a player's car that stops in it gets its health back, once a match; Holland's corner is (-1168, -6200) (`GUIDE.txt:61-66`; `clone_arena.py:25`; `docs/ARENA_LOADING.md:16-17`) | the human car tick `0x4167E1`-`0x4168E1`; table `0x415ED0` | Skipped if car `+0x139` is set or the word `+0x6CE` is not 0. The corner comes from a level switch (`ESI` x, `EBX` y); Holland's is -1168, -6200. Then health `+0x1D8` = armor (`+0x172`) and `+0x139` = 1 | high |
-| F12 | `worldFallLimitZ(car, human)` and `worldFallDeathZ`: the heights a car is lost and destroyed at (`src/mods/mod_arena.c:14,296-309`; `docs/CUSTOM_BATTLE.md:102`; `GUIDE.txt:129-130`) | `0x45C248` (table `0x45C228`) and `0x45C2A0`; human tick `0x4165C5`-`0x416626`; computer tick `0x4253CF`-`0x42542B` | The limit is -8000 on most arenas, 6000 on New York and Roof Tops, 3840 on Antarctica, and 0 for a human car in one Hong Kong zone. The death height is 80, or -800 on Hong Kong. Below the limit a car is marked as falling; then, below the death height, its health is set to -1 | high (code); medium (names) |
-| F13 | The short chase range (`src/mods/mod_arena.c:37,249`; `GUIDE.txt:126`) | byte `0x50C2C4`; getter `0x45B2F4`; AI use at `0x429780` | Written only by the arena loaders: 1 on Paris, Amazonia, New York, Holland and Hong Kong, 0 on LA, Moscow and Antarctica. It is not written on levels 10-12, which keep the previous arena's value. With 0, the chase distance doubles before the clamp to 320..4800 | high |
+| F10 | The computer cars' teleporter exits, `aiWarpSetExitNode`: per arena and teleporter, the route point a computer car comes out at and the one it heads for; Holland's 46, 9 and 47, 38 (`docs/ARENA_LOADING.md:16-17`; `clone_arena.py:21-22,25`; `src/mods/mod_arena.c:53`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:54`) | inline in the teleporter tick `0x45450C` (one caller, `0x459F1A`): switch at `0x454855`, table `0x4544EC`; car `+0x5BC` and `+0x52C`; then `0x432940`. An unreferenced copy at `0x4548A0` (table `0x454880`) | Holland's case `0x45481B`: teleporter 0 sets `+0x5BC` = 46 and `+0x52C` = 9; teleporters 1 and 2 set 47 and 38. That is OpenTM2's line exactly. Seven arenas have exits; Moscow and levels above 8 have none | high |
+| F11 | The hidden health spot: a 64 x 64 square; a player's car that stops in it gets its health back, once a match; Holland's corner is (-1168, -6200) (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:61-66`; `clone_arena.py:25`; `docs/ARENA_LOADING.md:16-17`) | the human car tick `0x4167E1`-`0x4168E1`; table `0x415ED0` | Skipped if car `+0x139` is set or the word `+0x6CE` is not 0. The corner comes from a level switch (`ESI` x, `EBX` y); Holland's is -1168, -6200. Then health `+0x1D8` = armor (`+0x172`) and `+0x139` = 1 | high |
+| F12 | `worldFallLimitZ(car, human)` and `worldFallDeathZ`: the heights a car is lost and destroyed at (`src/mods/mod_arena.c:14,296-309`; `docs/CUSTOM_BATTLE.md:102`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:129-130`) | `0x45C248` (table `0x45C228`) and `0x45C2A0`; human tick `0x4165C5`-`0x416626`; computer tick `0x4253CF`-`0x42542B` | The limit is -8000 on most arenas, 6000 on New York and Roof Tops, 3840 on Antarctica, and 0 for a human car in one Hong Kong zone. The death height is 80, or -800 on Hong Kong. Below the limit a car is marked as falling; then, below the death height, its health is set to -1 | high (code); medium (names) |
+| F13 | The short chase range (`src/mods/mod_arena.c:37,249`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:126`) | byte `0x50C2C4`; getter `0x45B2F4`; AI use at `0x429780` | Written only by the arena loaders: 1 on Paris, Amazonia, New York, Holland and Hong Kong, 0 on LA, Moscow and Antarctica. It is not written on levels 10-12, which keep the previous arena's value. With 0, the chase distance doubles before the clamp to 320..4800 | high |
 | F14 | (The TM2 PC mod's own work. OpenTM2's equivalent: a mod arena plays as a spare level number with Holland's rules, `src/mods/mod_arena.c:1-11`) | lab levels: `0xE1A700` (level 9 and 13-20), `0xE1A000` (the loader), `0xE1A742`/`0xE1A75D`/`0xE1A778` (names); the Paris switch `0xE16100`-`0xE16152` | Level 9 and levels 13-20 load `TERRAIN\LAB1.*`-`LAB9.*` and `LEVELDB\LABn.*`, with Holland's sky, chase byte, start list and counts (58, 7, 8). The level getter `0x474508` is not wrapped, so every other per-level rule sees 9 or 13-20 (OpenTM2's getter answers 7). Paris loads `TERRAIN4\PARIS.*` when the mod's mode byte `0xE127C4` is 3 and the settings mode `0x624EA8` is 1 | high (code) |
 | F15 | The level events, "LA's quakes, Moscow's bridges, Paris's tower..." (`src/mods/mod_arena.c:10`). Leads: the Eiffel Tower's AI route patch (`docs/CUSTOM_BATTLE.md:72-73`); Antarctica's collapsing ice (`docs/CUSTOM_BATTLE.md:71`); Hong Kong's section rules | the level-event switch `0x46C87E` (table `0x46C6E0`); `0x4325A8`, `0x4325C8`; `0x4325F8`; `0x42C3E0`, `0x45C2B4`, `0x45C300`; `0x43B440`; `0x455014`, `0x45548E`-`0x455535`; `0x472B74`; `0x502F7C` | A level switch runs event functions on LA, Moscow, Paris, New York and Holland only, each through a mod wrapper. Paris's event (`0x411FCC`) rewrites route data in place; so does a Hong Kong patch when the first computer car is Dark Tooth. Section floors and ground bytes change during play (Holland's event writes the ground bytes). A flag Holland sets is cleared again by the shared tail | high (event switch); medium (other code); low (purpose) |
 
@@ -117,7 +117,7 @@ Why these match the PS1:
   - Cyburbia's 2 sections and 46 surfaces show in "retail's plaza box, with its surfaces 0..39" and "retail's
     section-1 ground (floor 0, surfaces 40..45)" (`docs/SECRET_ROUTES.md:35-36`).
   - Roof Tops' 14 sections are "Retail's 14 sections" (`docs/SECRET_ROUTES.md:67`).
-- Hong Kong's extra 2 is `mod_arena.c:36` ("Hong Kong's 2, the rest 0"). LA's 10 start points are in `GUIDE.txt:82`.
+- Hong Kong's extra 2 is `mod_arena.c:36` ("Hong Kong's 2, the rest 0"). LA's 10 start points are in `assets/mods/arenas/_TEMPLATE/GUIDE.txt:82`.
 - The three sizes are OpenTM2's `PTS_BYTES`, `GRP_BYTES` and `RMP_BYTES` (`mod_arena.c:42-44`).
 
 The 33 original strings sit at `0x4E0440`-`0x4E0672`. The mod adds six more: `TERRAIN4\PARIS.RMP/.GRP/.PTS`
@@ -458,12 +458,12 @@ record: `+0xC6` for a human car, `+0x45E` for a computer car.
 
 | Limit | OpenTM2 | PC evidence |
 |---|---|---|
-| 140 route points | `mod_arena.c:12,29`; `GUIDE.txt:90` | Every PTS copy is `0xD20` = 140 x 24 bytes, including the mod's LAB loader. Hong Kong uses 140. No loader or reader checks a count: each count is a constant |
-| 35 sections | `mod_arena.c:13`; `GUIDE.txt:44,90` | The GRP layout has arrays of 35 and 35 x 35 tables (the `35 * s` index of F6). Antarctica uses 35. The count byte comes straight from the file |
-| 225 surfaces | `mod_arena.c:13,34`; `GUIDE.txt:44` | Every RMP copy is `0x189C` = 225 x 28 bytes, and the surface index is scaled by 28 (`0x42B9BB`-`0x42B9C5`). Amazonia uses 206, and Hong Kong 200 + 2 |
-| 15 start points | `mod_arena.c:31`; `GUIDE.txt:91` | 15 s16 entries, 15 used bytes and the count at `+0x2D`. The clear loop stops at 15 (`0x43C834`) |
+| 140 route points | `mod_arena.c:12,29`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:90` | Every PTS copy is `0xD20` = 140 x 24 bytes, including the mod's LAB loader. Hong Kong uses 140. No loader or reader checks a count: each count is a constant |
+| 35 sections | `mod_arena.c:13`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:44,90` | The GRP layout has arrays of 35 and 35 x 35 tables (the `35 * s` index of F6). Antarctica uses 35. The count byte comes straight from the file |
+| 225 surfaces | `mod_arena.c:13,34`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:44` | Every RMP copy is `0x189C` = 225 x 28 bytes, and the surface index is scaled by 28 (`0x42B9BB`-`0x42B9C5`). Amazonia uses 206, and Hong Kong 200 + 2 |
+| 15 start points | `mod_arena.c:31`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:91` | 15 s16 entries, 15 used bytes and the count at `+0x2D`. The clear loop stops at 15 (`0x43C834`) |
 | 3 teleporters | `mod_arena.c:38`; `docs/ARENA_LOADING.md:77` | 3 records of 40 bytes from `0x502EA0`. The reset loop stops at `0x78` = 3 x 40 (`0x453FD2`). The pad trigger accepts four object numbers (indexes 0-3), and `worldWarpStart` does not check the index (F9) |
-| 4 links per point | `cyburbia.py:15-16`; `GUIDE.txt:92` | Four s16 links at `+0x0A` and four lane bytes at `+0x12`. The loops of F6 stop at the count byte `+0x16` (for example `0x433868`), and no clamp to 4 was seen there. A count above 4 would read the lane bytes as links |
+| 4 links per point | `cyburbia.py:15-16`; `assets/mods/arenas/_TEMPLATE/GUIDE.txt:92` | Four s16 links at `+0x0A` and four lane bytes at `+0x12`. The loops of F6 stop at the count byte `+0x16` (for example `0x433868`), and no clamp to 4 was seen there. A count above 4 would read the lane bytes as links |
 
 ### F8. The TERRAIN file formats, field by field
 
@@ -592,7 +592,7 @@ Holland's case:
   `cmp eax, 0x2b6; jl` and `cmp eax, 0x2b9; jg` at `0x41985A`-`0x41986A`, on the word loaded at `0x4197D7`). It then
   passes the object number minus `0x2B6` as the teleporter (`0x4198E8`-`0x4198FB`: `sar eax, 0x10; mov edx, edi;
   sub eax, 0x2b6; call 0x4543f8`), so the index is 0 to 3. The trigger is the pad object, not the record (medium).
-  OpenTM2's guide says the pads are objects 693-697 in the arena's DMD (`GUIDE.txt:50`); the PC accepts 694-697.
+  OpenTM2's guide says the pads are objects 693-697 in the arena's DMD (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:50`); the PC accepts 694-697.
   `worldWarpStart` does not check the index (`lea edx, [eax*4]; add edx, eax; shl edx, 3; add edx, 0x502ea0`).
   Index 3 (object 697) would address `0x502F18`, past the three records: a pointer that 55 instructions in
   `0x455EB7`-`0x457070` load or store. Whether any arena's DMD holds object 697 was not checked.
@@ -634,7 +634,7 @@ calls `0x432940`:
 
 OpenTM2's Holland line is `'warp1_exit = 46, 9', 'warp2_exit = 47, 38', 'warp3_exit = 47, 38'`
 (`clone_arena.py:25`): "a computer car leaving it: the route point it comes out at, the one it heads for"
-(`GUIDE.txt:54`; `mod_arena.c:53`). The PC values are the same. Every arena's exits, as (comes out at, heads for):
+(`assets/mods/arenas/_TEMPLATE/GUIDE.txt:54`; `mod_arena.c:53`). The PC values are the same. Every arena's exits, as (comes out at, heads for):
 
 | Arena | Teleporter 0 | Teleporter 1 | Teleporter 2 | Case |
 |---|---|---|---|---|
@@ -689,7 +689,7 @@ In the human car tick:
 
 [Pilot 05](05-radar-views-hud.md) found the human car records (`0x898` bytes apart from `0x5030A8`), with x `+0x6E4`,
 height `+0x6EC` and health `+0x1D8`. Armor `+0x172` is from [pilot 01](01-car-stats.md). Holland's corner equals
-`clone_arena.py:25` and `GUIDE.txt:63`. The other arenas' corners, read with
+`clone_arena.py:25` and `assets/mods/arenas/_TEMPLATE/GUIDE.txt:63`. The other arenas' corners, read with
 `terrain_cases.py EXE 0x415ed0 12 --first 1`:
 
 | Arena | Corner (x, y) | Arena | Corner (x, y) |
@@ -755,7 +755,7 @@ The human car tick uses them like this:
 
 - **In effect**, a car on most arenas dies once it falls below -8000. On New York and Roof Tops a car is marked as
   falling below 6000 and dies below 80; on Antarctica, below 3840 and 80. OpenTM2 calls the two heights the ones "a car
-  is lost and destroyed at" (`mod_arena.c:14`), with -8000 and 80 as its template's example (`GUIDE.txt:129-130`).
+  is lost and destroyed at" (`mod_arena.c:14`), with -8000 and 80 as its template's example (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:129-130`).
 - **The computer tick** does the same with flag `+0x87`, z `+0x730` and health `+0x58C`, and the human flag 0
   (`0x4253CF`-`0x42542B`). It still calls `0x45C2A0` directly (`0x4253FA`).
 - **The mod's changes.** `0xE18C00` calls `worldFallDeathZ` and takes 3000 off the result for the first human car
@@ -783,7 +783,7 @@ The original code writes the byte in 16 places: the 8 live cases of `arenaSetup`
 at `0x429780`. The cases for levels 10-12 (`0x4578ED`-`0x457957`) do not write it, so Suicide Swamp, Cyburbia and
 Roof Tops keep whatever the arena before them set. OpenTM2's mod loader always writes it (`mod_arena.c:249`).
 OpenTM2's guide matches the effect: "1: computer cars chase from nearer (small arenas), 0: from farther (big ones)"
-(`GUIDE.txt:126`).
+(`assets/mods/arenas/_TEMPLATE/GUIDE.txt:126`).
 
 ### F14. The TM2 PC mod's lab levels and the Paris switch
 

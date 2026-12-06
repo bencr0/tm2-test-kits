@@ -315,9 +315,9 @@ The mod's build test today sends keys with SendInput, reads process memory (writ
   - the same baseline JSON and prefix check, with a guard for too few frames.
 
   On the PC side, the rosetta pilots found:
-  - `rand()` at `0x4899C2`, seeded from the clock at battle start (`rosetta/02-ai-and-difficulty.md:329`, `rosetta/05-radar-views-hud.md:11`);
-  - human records of `0x898` bytes from `0x5030A8`, and AI records of `0x880` bytes at `0xE2110C` in the x97n kit (`rosetta/02-ai-and-difficulty.md:628-636`);
-  - the mood clock adds the frame's ticks (`rosetta/02-ai-and-difficulty.md:791`).
+  - `rand()` at `0x4899C2`, seeded from the clock at battle start ([pilot 05](../rosetta/05-radar-views-hud.md) F1; [pilot 02](../rosetta/02-ai-and-difficulty.md));
+  - human records of `0x898` bytes from `0x5030A8`, and AI records of `0x880` bytes at `0xE2110C` in the x97n kit ([pilot 02](../rosetta/02-ai-and-difficulty.md) F14; [pilot 08](../rosetta/08-players-cars-and-match-rules.md) F1-F2);
+  - the mood clock adds the frame's ticks ([pilot 02](../rosetta/02-ai-and-difficulty.md) F9).
 
   So the hash and the fixed timestep are within reach. A failing run would then name the first differing frame. This should cut both the test time and the number of fix rounds; that is an estimate, not a measurement.
 - **N14 (technique and knowledge).** OpenTM2 has no bot that plays like a human. It has:
@@ -328,7 +328,7 @@ The mod's build test today sends keys with SendInput, reads process memory (writ
   - a fire-request counter (`secret_routes.c:126-140`).
 
   The metrics should come from in-game hooks on the PC equivalents of `carApplyDamage` and "destroyed", not from polling.
-- **N13/F2 (technique and knowledge).** A difficulty sweep needs A/B runs that differ only in the setting: the same seed, the same frame rate and camera settings, and the same scripts. Watch for per-frame `rand()` consumers: on the PC the radar's `rand()%5` runs in the world update, once per frame for each pair of cars 400 or more apart in height, and pilot 05 found no battle draw code that reaches `rand()` (`rosetta/05-radar-views-hud.md:546-553`). So the 60/120/240 fps modes change the stream only if they run the world update more often. That is unverified.
+- **N13/F2 (technique and knowledge).** A difficulty sweep needs A/B runs that differ only in the setting: the same seed, the same frame rate and camera settings, and the same scripts. Watch for per-frame `rand()` consumers: on the PC the radar's `rand()%5` runs in the world update, once per frame for each pair of cars 400 or more apart in height, and pilot 05 found no battle draw code that reaches `rand()` ([pilot 05](../rosetta/05-radar-views-hud.md) F17). So the 60/120/240 fps modes change the stream only if they run the world update more often. That is unverified.
 - **N4 (technique).** "Freeze" is proven when the hash of the AI records stays constant across frames while the hash of the human records changes. OpenTM2's freeze writes (`fixes.c:2887-2918`) and its `aiCarShouldUpdate` gate are leads.
 - **N12/F1/F3/F4 (technique).**
   - Two copies on one PC, with their logs compared from the battle start (`net_lockstep.py`), is the model for a two-instance DirectPlay test. Whether DirectPlay allows two copies on one PC is unknown.
