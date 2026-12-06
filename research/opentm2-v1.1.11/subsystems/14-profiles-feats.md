@@ -38,7 +38,7 @@ All nine slice files were read in full.
 - **Sections** (`profile_save`, `profile.c:735-824`): `[profile]` (name, picture), `[controls]`, `[hud]`, `[endings]` (14 drivers yes/no plus `check`), `[mod_endings]`, `[save1]`..`[save5]`, `[feats]`, `[stats]`, `[battle]`, `[custom_tournament]`, `[versus_tournament]`, `[game_type1..24]`, `[playlist*]`, `[online]` (`id`, `secret`, `stats_name`).
 - **Crash safety.** Each save rotates `profiles/backup/<name>.1..5.ini` (`profile.c:742-755`), then writes `<name>.ini.new` and renames it over the file (`profile.c:756-823`). A truncated file (no `[profile]` line) is replaced by the newest whole backup (`profile.c:708-733`). Other players' files are patched by section via a `.tmp` file (`profile.c:960-1004`).
 - **Tamper checks.** SipHash-2-4, keys compiled in, over canonical strings: progress `"tm2pc progress 1:"` plus 14 `0`/`1` digits (`profile.c:404-410`), saves `"tm2pc save 2/3/4:..."` (`profile.c:419-436`), feats `"tm2pc feats 1:<flags>:<counts>"` (`src/profile/feats.c:142-149`), stats `"tm2pc stats 1..."` (`feats.c:152-161`). On a mismatch, progress is restored from the newest passing backup or cleared (`profile.c:619-638`), a save is dropped (`profile.c:541-555`), feats and stats are cleared (`feats.c:176-189`, `211-226`).
-- **Seats.** Players 2-4 sign in per session; only their `[controls]`, `[feats]`, `[stats]` and `[hud]` are read (`profile.c:888-955`). Guests count nothing (`feats.c:44`).
+- **Seats.** Players 2-4 sign in per session; their `[controls]`, `[feats]`, `[stats]` and `[hud]` are loaded, player 2's picture too (`profile.c:888-955`), and their `[endings]` and game types are read for the shared unlocks and the game-type list (`profile.c:1064-1104`). Guests count nothing (`feats.c:44`).
 
 ### Unlocks
 
@@ -46,11 +46,11 @@ All nine slice files were read in full.
 - **Win detection.** `profile_WinnerMovies` wraps the winner-movie routine `80136D98` and first reads the settings struct `8016475C` (mode, humans, car-select indexes, difficulty; `src/profile/profile_hooks.c:5-28`).
 - **Thresholds** (`profile.c:100-110`): Sweet Tooth 1 ending, Minion 7, Dark Tooth 14, secret arenas 2/3/4. The count covers everyone signed in together (`profile.c:80-98`, `1066-1110`) and is 14 in Network Play.
 - **Into the game.** Every frame (`src/runtime/hle.c:310`) `profile_apply_unlocks` keeps the game's car-select flags `D_80180D04` (Sweet Tooth) and `D_80180D05` (Minion) set; it never clears them, so the codes still work, but writes exact values on a profile change (`profile_hooks.c:61-85`). Online matches skip it: the flags are synchronised state (`profile_hooks.c:51-60`).
-- **Portraits.** Portrait 1 of each driver is free, portrait 2 needs 10 kills with that driver's special (or the ending), portrait 3 the ending (`profile.c:261-275`). Each of the 38 movie stills has a goal with "n / N" progress (`profile.c:189-229`).
+- **Portraits.** Portrait 1 of each driver is free, portrait 2 needs 10 kills with that driver's special (or the ending), portrait 3 the ending (`profile.c:261-275`). 38 movie stills are earned by a goal rather than an ending; the 18 counted goals show "n / N" progress (`profile.c:187-229`, `284-291`).
 
 ### Feats and stats
 
-`Feats` holds 12 counters, a 64-bit flag word (35 used) and local and online sets of 49 stats (`src/profile/feats.h:11-85`); `feat_add` also bumps the mirror stat (`feats.c:63-72`). Nothing counts in the kill cam or a replay (`feats.c:62`), and online only this PC's players count (`feats.c:45-48`). Profiles are written at match end, pause and exit (`feats.c:130-136`); rollback restores stats per re-simulated step (`feats.c:277-286`).
+`Feats` holds 12 counters, a 64-bit flag word (35 used) and local and online sets of 49 stats (`src/profile/feats.h:11-85`); `feat_add` also bumps the mirror stat (`feats.c:63-72`). Nothing counts in the kill cam or a replay (`feats.c:62`), and online only this PC's players count (`feats.c:45-48`). Profiles are written at match end, pause and exit (`feats_flush`, `feats.c:130-136`, called at `options.c:16058`, `15830` and `src/main.c:809`); rollback restores stats per re-simulated step (`feats.c:277-286`).
 
 ### The combat-event hooks
 
@@ -85,10 +85,10 @@ Each hook is a `wrap:` entry in `src/overrides.json`; the original stays callabl
 
 ### The match tally and kill list
 
-- **Start.** `match_begin` runs at each round start with the match's lives (99 in Deathmatch) (`src/ui/options.c:19880-19884`) and makes one `MatchCar` per car from `humanCarTotal` (`80181014`) and `aiCarTotal` (`8018101C`) (`feat_hooks.c:358-381`).
+- **Start.** `match_begin` runs at each round start, except a Challenge Match round restarted after a lost life (it keeps the tally), with the match's lives (99 in Deathmatch; 1 in tournaments and Survival) (`src/ui/options.c:19880-19884`) and makes one `MatchCar` per car from `humanCarTotal` (`80181014`) and `aiCarTotal` (`8018101C`) (`feat_hooks.c:358-381`).
 - **Damage.** `match_damage` adds HP lost (floored at 0) to the attacker (`feat_hooks.c:407-415`).
 - **Deaths.** `match_destroyed` adds deaths and kills; in Deathmatch a suicide or teamkill costs a kill; a car out of lives gets place `malive--`, so the first out is last (`feat_hooks.c:428-454`).
-- **Kill list.** `match_kill_log` appends `{victim, killer (0xFF none), attack, secs}`, up to 512 (`feat_hooks.c:417-427`, `feats.h:121-126`); seconds = gameplay VBlanks since round start / 60 (`feat_hooks.c:357`).
+- **Kill list.** `match_kill_log` appends `{victim, killer (0xFF none), attack, secs}`, up to 512 (`feat_hooks.c:417-427`, `feats.h:121-126`); seconds = gameplay VBlanks since `match_begin` / 60 (`feat_hooks.c:357`, `425`).
 - **Shared state.** The tally is saved with the kill cam's and rollback's state, so every machine agrees (`feat_hooks.c:781-788`).
 
 ### Per-frame checks (`feats_frame`, `feat_hooks.c:618-731`)
@@ -106,7 +106,7 @@ A `GameType` (`src/profile/battle.h:27-73`) is a Challenge Match rule set: mode 
 | Profiles and safe saving | Per-player INI; 5 rotating backups; write then rename; broken files restored | `profile.c:708-1292` | shipped |
 | Tamper checks | SipHash-2-4 over progress, saves, feats, stats | `profile.c:378-436`; `feats.c:142-161` | shipped (deterrent only) |
 | Endings and unlocks | Medium/Hard wins unlock drivers and secret arenas for everyone signed in; all in Network Play; game flags kept set | `profile.c:80-110`, `1294-1323`; `profile_hooks.c:51-85` | shipped |
-| Portrait goals | 38 achievement-like goals with "n / N" progress | `profile.c:189-305` | shipped |
+| Portrait goals | 38 achievement-like goals; the 18 counted ones show "n / N" progress | `profile.c:189-305` | shipped |
 | Feats and stats | 12 counters, 35 flags, 49 stats local and online | `feats.h:11-79` | shipped |
 | Combat-event hooks and kill credit | 12 wraps attributed by return address; killing-blow attack; last-hit and burn credit | `feat_hooks.c:113-776` | shipped |
 | Match tally and kill list | Per-car kills, deaths, place, damage, lives, points; up to 512 kills | `feat_hooks.c:351-454` | shipped |
@@ -130,7 +130,7 @@ All addresses are PS1 RAM (USA retail), not PC addresses.
 - `801648C4`: ending table, 12-byte entries (movie, last frame, flag) by car-select index (`docs/PROFILES.md:81-84`).
 - `80180D04` / `80180D05`: Sweet Tooth / Minion offered at car select; set only by their codes; lost at power-off (`profile_hooks.c:30-39`).
 - `80180FB0` roundWonFlag (`feat_hooks.c:464`); `80181014` / `8018101C` humanCarTotal / aiCarTotal (`feat_hooks.c:34`, `363`).
-- `80187B10`: human car records, 0x814 bytes; room for 2 at this retail address (the port's variant moves them, 4) (`rebase_table.h:16`; `cars.h:4-5`, `23`). `80188B5C`: computer car records, 0x854 bytes, 9 in retail (`feat_hooks.c:20`; `runtime.h:147`).
+- `80187B10`: human car records, 0x814 bytes; room for 2 at this retail address (the port's variant moves them, 4) (`rebase_table.h:16`, `47`; `cars.h:4-5`, `23`). `80188B5C`: computer car records, 0x854 bytes, 9 in retail (`feat_hooks.c:20`; `runtime.h:147`).
 - `801A5B08`: projectile records, 980 bytes, 16 in retail (`feat_hooks.c:24-27`; `runtime.h:144`).
 - `801AB810`: Eiffel Tower falling, u8 (`feat_hooks.c:28`, `226`). `801AB438`: LA quake event records, 196 bytes (`feat_hooks.c:671-682`).
 - `8012BE5C` session runner: returns 3 for a win, 1 for a loss (`options.c:15897-15898`).
@@ -164,7 +164,7 @@ Block-relative offsets may carry over to the PC exe. Stats block: human `+0x14C`
 
 - **Object ids:** humans 1-7, 9, 11-18 (8 and 10 are other objects); computer cars 50+i; targets and pedestrians 6000 and up (`feat_hooks.c:55-66`, `193`).
 - **Car types** (`type >> 4` -> car-select index; `feat_hooks.c:41-45`, `battle.c:61-62`): 1 Sweet Tooth (12); 2-13 Hammerhead (0) through Shadow (11) in car-select order; 14 Minion (13); 15 Dark Tooth (14).
-- **Projectiles** (`feat_hooks.c:153`, `164-173`): `+2` type, `+4` life, `+0x0A` amount, `+0x0C` target, `+0x42` owner. Types 10 fire, 11 homing, 12 power, 15 napalm; 14 freeze (Minion's special when tagged special); 41 a special when fired by Warthog or Minion; 43, 49, 51, 61 always specials.
+- **Projectiles** (`feat_hooks.c:98`, `153`, `160-173`): `+2` type, `+4` life, `+0x0A` amount, `+0x0C` target, `+0x42` owner. Types 10 fire, 11 homing, 12 power, 15 napalm; 14 freeze (Minion's special when tagged special); 41 a special when fired by Warthog or Minion; 43, 49, 51, 61 always specials.
 - **Pickup ids** (`src/vplus/fixes.c:1359-1361`, `1389`; `feat_hooks.c:572-585`): 401 fire, 403 homing, 404 power, 406 remote bomb, 411 napalm, 413 ricochet, 419 lightning, 417/418 health, 430 turbo, 402 nothing; +40 (441-480) stays on the map; 400/440 are OpenTM2's own.
 - **Weapon ids:** fire 1, homing 2, remote 3, power 4, napalm 5, ricochet 6, lightning 7; pickupAmmoTable `8018429C` gives 2 per pickup, remote bombs 1 (`fixes.c:1356-1358`; `battle.c:31`).
 - **Pedestrians:** kinds 514, 516, 517; state 2 = killed; run-overs from `80126C80` in targetActorsUpdate `80126464` (human index in s2), weapon kills from `80127344` (`feat_hooks.c:598-612`).
@@ -211,7 +211,7 @@ Block-relative offsets may carry over to the PC exe. Stats block: human `+0x14C`
 - **D9 / F6 / D10 (car slots). Low to medium; knowledge.** Car-select and type-code orders differ; the ending table is indexed by car-select index and Dark Tooth (14) has none; OpenTM2 gives mod characters endings by uid instead of adding car slots.
 - **N12 / F1 (online). Low; knowledge.** Results count only when two machines agree; per-PC options (here the unlock flags) stay out of the synchronised state.
 - **F4 (far view). Low; tooling.** The `TM2PC_CAM_TRACE` columns.
-- **What the PC mod lacks entirely.** Profiles and persistent unlocks (Sweet Tooth and Minion would need the PC's equivalent of `D_80180D04/05`), achievements, a stats screen, a kill feed, Deathmatch/Juggernaut/Gun Game/Hunted/King of the Hill/teams/sudden death, tournament saves. An external stats tracker in the test kit is cheap; a kill feed could reuse the mod's HUD text and name tags; the game modes are XL.
+- **What the PC mod lacks entirely.** Profiles and persistent unlocks (Sweet Tooth and Minion would need the PC's equivalent of `D_80180D04/05`), achievements, a stats screen, a kill feed, kill-count Deathmatch/Juggernaut/Gun Game/Hunted/King of the Hill/teams/sudden death, tournament saves. An external stats tracker in the test kit is cheap; a kill feed could reuse the mod's HUD text and name tags; the game modes are XL.
 - **Adopting or contributing.** OpenTM2 already uses PC-version data (Santa); the TM2 PC mod's PC-layout findings could be offered back. Code reuse is limited to generic MIT parts (crash-safe INI save, SipHash check pattern).
 
 ## Open questions
@@ -241,5 +241,5 @@ Block-relative offsets may carry over to the PC exe. Stats block: human `+0x14C`
 - [ ] 11. N4: in a debug build, set the computer cars' frozen field each frame; check whether they stop driving and firing.
 - [ ] 12. N18: find the PC section lookup (pilot 04's `.GRP` loader) and sample it on a 200-unit grid, as `TM2PC_LA_DEBUG` does.
 - [ ] 13. Check Santa in the stock PC Antarctica: the target-state function and kinds 514/516/517.
-- [ ] 14. Find the PC difficulty, mode, level and human-count fields (settings `+36`, `+0`, `+24`, `+4`); cross-check pilot 02 and the kit's `0x510DC4`, `0x510DB0`, `0x510DAC`.
+- [ ] 14. Pilot 02 has the PC difficulty, level and mode bytes (block `0x624EA8` `+0x28`, `+0x1F`, `+0`; PS1 settings `+36`, `+24`, `+0`); find the human count (`+4`) and cross-check all four with the kit's `0x510DC4`, `0x510DB0`, `0x510DAC`.
 - [ ] 15. Once the decomp is attached (H01), check `GAME_EVENTS.md`, `RETAIL_BUGS.md` 7, `AI_VS_AI.md` 3 and `CAR_STATS.md` 6 against this note.

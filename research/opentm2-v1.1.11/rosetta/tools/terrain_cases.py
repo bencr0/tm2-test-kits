@@ -1,18 +1,21 @@
 """List the constants that each case of a jump-table switch sets (static, read-only).
 
-    python -I terrain_cases.py EXE TABLE_VA COUNT [--first N] [--base VA --stride N]
+    python -I terrain_cases.py EXE TABLE_VA COUNT [--first N] [--base VA --stride N] [--set REG=VALUE ...]
 
 For each of the COUNT dword entries at TABLE_VA (the table of a Watcom `jmp dword ptr cs:[reg*4 + TABLE]`) the
 script walks the case's code in a straight line from its entry. It tracks constant register values (`mov`,
 `xor`/`sub` of a register with itself, `add`/`sub`/`or`/`and`/`shl`/`shr` with known values, `inc`/`dec`, on 32-,
 16- and 8-bit registers), lists every `mov` store to a fixed address with its value, and stops at `ret`, at any
-`jmp` (the end of the case) or where the walk runs into another case's entry. It then prints the registers the
-case set to constants: the values a shared tail goes on to use. Conditional jumps are not followed (the walk
-falls through and says so).
+`jmp` (the end of the case), or where the walk runs into another case's entry or the place where other cases
+jump to when they end (a shared tail). For a case that ends in a `jmp` or runs into such a place, it then prints
+the registers the case set to constants: the values the shared tail goes on to use. For a case that ends in
+`ret`, it prints EAX (the return value) when the case set it to a constant. Conditional jumps are not
+followed (the walk falls through and says so).
 
 --first N numbers the cases from N (a level switch indexed by level - 1: --first 1). With --base and --stride
 (hex base, decimal stride), a store at base + k*stride + off is also shown as record k, +off (for example a table
-of 40-byte records).
+of 40-byte records). --set REG=VALUE (repeatable; 32-bit register, hex with 0x or decimal) gives a register's
+value at the dispatch, when the code before the switch leaves a known constant in it (such as `xor ebx, ebx`).
 
 The exe is read from disk, never executed or modified. No game data is stored in this script.
 """
@@ -85,15 +88,18 @@ class Regs:
             self.b[r][lo + i] = None if val is None else (val >> (8 * i)) & 0xFF
 
 
-def walk(exe, start, entries, max_steps=200):
-    """Returns (stores, end_text, notes, regs). stores: [(insn VA, address, size, value or None)]."""
+def walk(exe, start, stops, seed=None, max_steps=200):
+    """Returns (stores, end_text, notes, regs, jmp_target). stores: [(insn VA, address, size, value or None)]."""
     regs = Regs()
+    for r, v in (seed or {}).items():
+        regs.set(r, v)
+    regs.written = set()
     stores, notes = [], []
     va = start
-    end = 'step limit'
+    end, target = 'step limit', None
     for _ in range(max_steps):
-        if va != start and va in entries:
-            end = 'runs into the case at %08x' % va
+        if va != start and va in stops:
+            end = 'runs into %08x (another case or a shared tail)' % va
             break
         i = exe.insn(va)
         if i is None:
@@ -105,6 +111,8 @@ def walk(exe, start, entries, max_steps=200):
             break
         if m == 'jmp':
             end = 'jmp at %08x -> %s' % (va, i.op_str)
+            if ops and ops[0].type == x86.X86_OP_IMM:
+                target = ops[0].imm & 0xFFFFFFFF
             break
         if m.startswith('j') or m in ('loop', 'jecxz'):
             notes.append('conditional %s %s at %08x (not followed)' % (m, i.op_str, va))
@@ -146,7 +154,7 @@ def walk(exe, start, entries, max_steps=200):
             elif m not in ('push',):
                 regs.set(dn, None)
         va += i.size
-    return stores, end, notes, regs
+    return stores, end, notes, regs, target
 
 
 def main():
@@ -157,7 +165,19 @@ def main():
     first = int(arg('--first', '0'))
     base = int(arg('--base'), 16) if arg('--base') else None
     stride = int(arg('--stride', '0'))
+    seed = {}
+    for k, a in enumerate(sys.argv):
+        if a == '--set':
+            r, v = sys.argv[k + 1].split('=')
+            seed[r] = int(v, 0) & 0xFFFFFFFF
     entries = [struct.unpack('<I', exe.read(table + 4 * k, 4))[0] for k in range(count)]
+    # first pass: where the cases jump to when they end (shared tails); the walk stops there too
+    joins = set()
+    for ent in set(entries):
+        t = walk(exe, ent, set(entries), seed)[4]
+        if t is not None:
+            joins.add(t)
+    stops = set(entries) | joins
     seen = {}
     for k, ent in enumerate(entries):
         num = first + k
@@ -165,7 +185,7 @@ def main():
             print('case %2d: %08x  (same code as case %d)' % (num, ent, seen[ent]))
             continue
         seen[ent] = num
-        stores, end, notes, regs = walk(exe, ent, set(entries))
+        stores, end, notes, regs, _ = walk(exe, ent, stops, seed)
         print('case %2d: %08x  %s' % (num, ent, end))
         for (a, addr, size, v) in stores:
             lab = ''
@@ -175,7 +195,10 @@ def main():
         for n in notes:
             print('    note: %s' % n)
         known = ['%s=%s' % (r, fmt(regs.get(r))) for r in R32 if r in regs.written and regs.get(r) is not None]
-        if known:
+        if end.startswith('ret'):
+            if 'eax' in regs.written and regs.get('eax') is not None:
+                print('    returns eax=%s' % fmt(regs.get('eax')))
+        elif known:
             print('    registers at the end: %s' % ', '.join(known))
 
 

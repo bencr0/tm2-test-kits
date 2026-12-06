@@ -5,9 +5,8 @@
 > Files (all read fully): `src/runtime/{cd.c,cd_audio.c,mdec.c,mdec.h,movie.c,input.c}`,
 > `src/music/{music.c,music.h,decoders.c,decoders.h}`, `src/mods/{mod_video.c,mod_wav.c}`,
 > `src/controls/{bindings.c,bindings.h}`, `tools/audio/render_spu_sounds.py`, `src/vplus/{rumble.c,mod_sounds.c}`.
-> Read for context: `src/runtime/hle.c:22-183, 317-513`, `tools/disc/extract_music.py`, `docs/RUNTIME.md:80-91`,
-> `docs/OPTIONS.md:52-135`, `docs/MODDING.md` 4.1 and 6, the cited lines of `src/vplus/fixes.c` and `src/ui/options.c`.
-> Skimmed: the headers of the PSY-Z patches 01, 06, 17 and 22.
+> Context: `src/runtime/hle.c:22-183, 317-513`, `docs/RUNTIME.md:80-91`, `docs/OPTIONS.md:52-135`, cited lines
+> elsewhere. Skimmed: PSY-Z patch headers 01, 06, 17, 22.
 
 ## Summary
 
@@ -62,11 +61,9 @@ unmapped. For the TM2 PC mod it offers:
 - **Sector reads.** Data comes from track 1 at `lba*2352+24`, Mode 2 Form 1 (`:157-162`). `cd_read_raw` serves whole
   sectors of any track, for the movies (`:165-181`). The ISO 9660 lookup starts at the primary volume descriptor
   (sector 16) and compares names case-insensitively up to `;` (`:183-240`).
-- **libcd at API level** (`src/runtime/hle.c:317-513`; see note 02):
-  - `CdControl` handles Setloc 0x02, Play 0x03, ReadN/ReadS 0x06/0x1B, Stop 0x08, Pause 0x09, Mute/Demute
-    0x0B/0x0C, Setmode 0x0E, GetlocP 0x11, GetTN 0x13 and GetTD 0x14 (`:377-440`).
-  - `CdRead` copies at once, through the `vp_disc_sector` fixes (`:470-494`).
-  - With Setmode Report on, the CdReadyCallback gets a position report every 8 VBlanks (`:444-468`).
+- **libcd at API level** (`src/runtime/hle.c:317-513`; note 02): `CdControl` covers Setloc, Play, ReadN/ReadS, Stop,
+  Pause, Mute/Demute, Setmode, GetlocP, GetTN and GetTD (`:377-440`). With Setmode Report on, the CdReadyCallback gets
+  a position report every 8 VBlanks (`:444-468`).
 
 ### 2. CD music (`cd_audio.c`)
 
@@ -161,8 +158,7 @@ There is also `order:FOLDER`, plus `at_end = next|repeat` and `include_original 
   - a forced sound (car select);
   - a scream: sample `0x508C` (male) or `0x5574` (female) keyed within a VBlank of the scream (`:131-140`).
 
-  The voice then plays from the bank (PSY-Z patch 22) with the pitch scale `rate/44100 × 4096/pitch` (`:164-199`).
-  `--test-mod-sound` renders 3 s to a WAV (`:204-271`).
+  The voice plays from the bank (PSY-Z patch 22) at pitch scale `rate/44100 × 4096/pitch` (`:164-199`).
 
 ### 6. Input (`input.c`, `bindings.c`)
 
@@ -189,8 +185,8 @@ There is also `order:FOLDER`, plus `at_end = next|repeat` and `include_original 
   - Steering: 0..4096 of full lock, minimum 400 (`src/runtime/input.c:403-413`).
   - Trigger throttle: 1024..4096 (`:418-438`).
   - The amounts go through decomp port symbols (`src/vplus/humans.c:51-55`); each PC sends amounts, not buttons.
-- **Also:** energy attacks on buttons (`src/runtime/input.c:460-511`), the retail cheat codes kept working
-  (`:337-343`), extra controls (`:556-595`) and Controls-page helpers (`:605-801`).
+- **Also:** energy attacks on buttons (`src/runtime/input.c:460-511`), retail cheats kept working (`:337-343`), extra
+  controls (`:556-595`), Controls-page helpers (`:605-801`).
 
 ### 7. Rumble and light bar (`rumble.c`)
 
@@ -236,7 +232,7 @@ and renders every sample plus menu-sound candidates with an HTML player (`:158-2
 | Extra controls | Songs, push-to-talk, scoreboard, quit, text chat | `src/controls/bindings.c:81-88` | shipped |
 | Rumble, light bar | Effects from read-only car state | `src/vplus/rumble.c` | shipped (added 2026-12-05, least tested) |
 | SPU renderer | Dump to WAV + HTML | `tools/audio/render_spu_sounds.py` | experimental tool |
-| Test hooks | `TM2PC_PAD1..4_SCRIPT`, `--tape`, `TM2PC_TEST_*`, `TM2PC_MUSIC_DEBUG`, `TM2PC_RUMBLE_LOG` | `src/runtime/hle.c:92-152` | shipped (dev) |
+| Test hooks | Pad scripts, `--tape`, `TM2PC_TEST_*` and debug logs | `src/runtime/hle.c:92-152` | shipped (dev) |
 
 ## Game knowledge harvested
 
@@ -388,9 +384,9 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
 - **Gamepads and rebinding** (knowledge/technique, M-L). Map buttons by position, with deadzone 12,000, trigger
   threshold 8,000, the analog curves, virtual-device filtering and the opposite-direction rule. This needs the PC
   input API first.
-- **Per-car sounds** (knowledge, M; D9, F6). Imported cars need engine, special and scream sounds. Reuse the WAV
-  limits (4/6/4 s, 8-48 kHz), the pitch-scale formula and the sound codes.
-- **Volume sliders** (technique, S). Square law, with a -1.5 dB trim on effects.
+- **Per-car sounds** (knowledge, M; D9, F6). Imported cars need engine, special and scream sounds: reuse the WAV
+  limits (4/6/4 s, 8-48 kHz), the pitch-scale formula and the sound codes. Any new volume slider can use the square
+  law and the -1.5 dB effects trim (S).
 
 **By roadmap ID**
 
@@ -446,6 +442,6 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
 - [ ] Find the PC action-binding table, using the layout values in `src/controls/bindings.c:36-57` as a byte pattern.
 - [ ] Test PC keyboard Left+Right. If it cancels, port `one_direction` (`src/runtime/input.c:275-295`).
 - [ ] Prototype an external rumble helper, reading memory only (`src/vplus/rumble.c:56-156`).
-- [ ] Build a STR to PNG/WAV extractor from `mdec.c` and `movie.c` (MIT, credited). Test it on the TM2 PS1 disc, and
-      on TM1 or Rogue Trip if owned; note any format differences.
+- [ ] Build a credited STR to PNG/WAV extractor from `mdec.c`/`movie.c`; test it on TM2, then on TM1 or Rogue Trip
+      if owned, noting format differences.
 - [ ] Feed the results into H15 and rosetta 09. With owner approval (H12), report the small defects upstream.

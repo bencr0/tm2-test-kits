@@ -113,7 +113,7 @@ Online nobody pauses, so the Options loop runs on a Windows fiber (`CreateFiberE
 | Survival | 10 rounds, Dark Tooth final boss on any arena | CUSTOM_BATTLE.md:330-335, 379-404 | shipped |
 | Custom Tournament | 6-8 stages, bosses, roster, lives | CUSTOM_TOURNAMENT.md:7-54 | shipped |
 | Versus Tournament + podium | online stages, boss rounds, podium | CUSTOM_TOURNAMENT.md:18-29, podium.c | shipped |
-| Network menus | browser, host, lobby, playlist vote, host migration | NETWORK_MENUS.md:3-80 | shipped (master server to come) |
+| Network menus | browser, host, lobby, playlist vote, host migration | NETWORK_MENUS.md:3-80 | partial (master server to come; doc partly stale) |
 | 16 cars, duplicates, texture banks | more cars and types per arena | CUSTOM_BATTLE.md:504-585 | shipped (hybrid only) |
 | Hazard / destructible switches | per game type | CUSTOM_BATTLE.md:69-75 | shipped (hybrid) |
 
@@ -124,7 +124,7 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 **Data and records**
 
 - Session settings `0x8016475C`: `+0` mode (2 co-op tournament, 3 challenge, 4 two-player Deathmatch; 0-1 undocumented), `+4` humans, `+5` opponents, `+8/+9` players 1-2 cars, `+24` level (`four.c:21, 64-68, 106, 117, 134`; `podium.c:90`). settingsGetOpponentCar `0x8013783C` (`four.c:171`).
-- humanCars `0x80187B10`, `0x814` a record (retail holds 2): `+0x90` type, `+0x14C` stats, `+0x1F0` HP, `+0x6FC` x/y/z, `+0x710` heading 0..4095, `+0xD9..+0xDB` view hotkeys, `+0xF0` move-code armed (`cars.h:23`; `photo.c:415-417`; `four.c:660-716`; `humans.c:276-277`).
+- humanCars `0x80187B10`, `0x814` a record (retail holds 2): `+0x90` type, `+0x14C` stats, `+0x1F0` HP, `+0x6FC` x/y/z, `+0x710` heading 0..4095, `+0xD9..+0xDB` view hotkeys, `+0xF0` move-code armed (`cars.h:23`; `four.c:660-716, 845`; `photo.c:415-417`; `humans.c:276-277`).
 - aiCars `0x80188B5C`, 9 x `0x854`: `+0x30` type, `+0x6C` destroyed, `+0x4FC` stats, `+0x5A0` HP, `+0x73C` position (`cars.h:24, 38`; `four.c:838-851`). aiCarObjects `0x80188B38`, humanCarObjects `0x80180FEC`, object `+8` visible (`podium.c:218-221`).
 - Stats block: `+0x42` ride height, `+0x46` roof, `+0x48` wheel track, `+0x4E/+0x50` front/rear axle (`podium.c:206-212`).
 - humanCarTotal `0x80181014`, aiCarTotal `0x8018101C`, gameMode `0x80180FC4` (`humans.c:22`; `four.c:839`).
