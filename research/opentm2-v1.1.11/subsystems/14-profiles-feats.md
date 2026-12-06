@@ -33,53 +33,24 @@ All nine slice files were read in full.
 
 ### Profiles and sign-in
 
-- **Files.** Each profile is `profiles/<name>.ini` (`src/profile/profile.c:352-355`). The settings INI remembers the profile signed in last as `[profile] name =` (`profile.c:327-337`). The docs call that file `tm2pc.ini`, the code comments call it `OpenTM2.ini` (`docs/PROFILES.md:11`, `profile.c:3`).
-- **Names.** 1-16 characters from letters, digits, space, `-`, `_` and `.`. At least one character must be something other than a space or dot, and the name may not start or end with a space (`profile.c:341-350`). The list shows up to 32 profiles (`src/profile/profile.h:10`).
-- **Sections** (written by `profile_save`, `profile.c:735-824`):
-  - `[profile]` (name, picture), `[controls]`, `[hud]`;
-  - `[endings]` (14 drivers, yes or no, plus `check`), `[mod_endings]`;
-  - `[save1]`..`[save5]`, `[feats]`, `[stats]`;
-  - `[battle]`, `[custom_tournament]`, `[versus_tournament]`, `[game_type1..24]`, `[playlist*]`;
-  - `[online]` (`id`, `secret`, `stats_name`).
-- **Crash safety.**
-  - Each save first rotates `profiles/backup/<name>.1..5.ini` (`profile.c:742-755`).
-  - The file is written to `<name>.ini.new` and then renamed over the old one (`profile.c:756-823`).
-  - A truncated file (one with no `[profile]` line) is replaced by the newest whole backup (`profile.c:708-733`).
-  - Other players' files are patched one section at a time through a `.tmp` file (`rewrite_sections`, `profile.c:960-1004`).
-- **Tamper checks.** Each check is a SipHash-2-4 of a canonical string, with keys compiled into the program:
-  - progress: `"tm2pc progress 1:"` followed by 14 `0`/`1` digits (`profile.c:404-410`);
-  - saves: `"tm2pc save 2/3/4:..."` (`profile.c:419-436`);
-  - feats: `"tm2pc feats 1:<flags>:<counts>"` (`src/profile/feats.c:142-149`);
-  - stats: `"tm2pc stats 1..."` (`feats.c:152-161`).
-- **When a check fails:**
-  - progress is taken from the newest backup that passes, or cleared (`profile.c:619-638`);
-  - a bad save is dropped (`profile.c:541-555`);
-  - feats and stats are cleared (`feats.c:176-189`, `feats.c:211-226`).
-- **Seats.** Player 1 is the signed-in profile. Players 2-4 sign in for the session, and only their `[controls]`, `[feats]`, `[stats]` and `[hud]` are read (`profile.c:888-955`). Guests count nothing (`feats.c:44`).
+- **Files.** Each profile is `profiles/<name>.ini` (`src/profile/profile.c:352-355`); the settings INI remembers the last one as `[profile] name =` (`profile.c:327-337`). The docs call that file `tm2pc.ini`, the code comments `OpenTM2.ini` (`docs/PROFILES.md:11`, `profile.c:3`).
+- **Names.** 1-16 characters (letters, digits, space, `-`, `_`, `.`), not only spaces and dots, no leading or trailing space (`profile.c:341-350`); up to 32 listed (`src/profile/profile.h:10`).
+- **Sections** (`profile_save`, `profile.c:735-824`): `[profile]` (name, picture), `[controls]`, `[hud]`, `[endings]` (14 drivers yes/no plus `check`), `[mod_endings]`, `[save1]`..`[save5]`, `[feats]`, `[stats]`, `[battle]`, `[custom_tournament]`, `[versus_tournament]`, `[game_type1..24]`, `[playlist*]`, `[online]` (`id`, `secret`, `stats_name`).
+- **Crash safety.** Each save rotates `profiles/backup/<name>.1..5.ini` (`profile.c:742-755`), then writes `<name>.ini.new` and renames it over the file (`profile.c:756-823`). A truncated file (no `[profile]` line) is replaced by the newest whole backup (`profile.c:708-733`). Other players' files are patched section by section through a `.tmp` file (`rewrite_sections`, `profile.c:960-1004`).
+- **Tamper checks.** SipHash-2-4 with keys compiled into the program, over canonical strings: progress `"tm2pc progress 1:"` plus 14 `0`/`1` digits (`profile.c:404-410`), saves `"tm2pc save 2/3/4:..."` (`profile.c:419-436`), feats `"tm2pc feats 1:<flags>:<counts>"` (`src/profile/feats.c:142-149`), stats `"tm2pc stats 1..."` (`feats.c:152-161`). On a mismatch, progress comes from the newest backup that passes or is cleared (`profile.c:619-638`), a save is dropped (`profile.c:541-555`), and feats and stats are cleared (`feats.c:176-189`, `211-226`).
+- **Seats.** Player 1 is the signed-in profile. Players 2-4 sign in for the session; only their `[controls]`, `[feats]`, `[stats]` and `[hud]` are read (`profile.c:888-955`). Guests count nothing (`feats.c:44`).
 
 ### Unlocks
 
-- **Endings.** A tournament won on Medium or Hard records that driver's ending (`profile.c:1294-1323`). A win on Easy only adds to `tournament_wins`. Dark Tooth (car 14) has no ending.
-- **How a win is detected.** `profile_WinnerMovies` wraps the PS1 winner-movie routine `80136D98`. Before the movies play it reads the settings struct at `8016475C`: `+0` mode, `+4` human players, `+8+i` each player's car-select index, `+36` difficulty (`src/profile/profile_hooks.c:5-28`).
-- **Thresholds** (`profile.c:100-110`): Sweet Tooth at 1 ending, Minion at 7, Dark Tooth at all 14. The secret arenas open one at a time at 2, 3 and 4 endings.
-  - The count includes everyone signed in together (`profile.c:80-98`, `1066-1110`).
-  - In Network Play the count is always 14.
-  - For tests, `TM2PC_UNLOCK_ALL` unlocks everything.
-- **Into the game.** Every frame (`src/runtime/hle.c:310`), `profile_apply_unlocks` keeps the game's own car-select flags set: `D_80180D04` (Sweet Tooth) and `D_80180D05` (Minion).
-  - While the same profile stays signed in, it only ever sets them, so the original codes still work. When the profile changes, it writes the new profile's exact values (`profile_hooks.c:61-85`).
-  - It does nothing during an online match, because the flags are part of the synchronised state (`profile_hooks.c:51-60`).
-- **Portraits.** Each driver has three portraits, plus stills from the movies.
-  - Portrait 1 is free. Portrait 2 needs 10 kills with that driver's special, or the ending. Portrait 3 needs the ending (`profile.c:261-275`).
-  - Each of the 38 movie stills has a goal: a counter, a flag or a stat (`profile.c:189-229`). Goals with a count show their progress as "n / N".
+- **Endings.** A tournament won on Medium or Hard records that driver's ending (`profile.c:1294-1323`); Easy only adds to `tournament_wins`; Dark Tooth (car 14) has no ending.
+- **Win detection.** `profile_WinnerMovies` wraps the PS1 winner-movie routine `80136D98` and, before the movies play, reads the settings struct `8016475C`: `+0` mode, `+4` human players, `+8+i` car-select index, `+36` difficulty (`src/profile/profile_hooks.c:5-28`).
+- **Thresholds** (`profile.c:100-110`): Sweet Tooth at 1 ending, Minion at 7, Dark Tooth at 14; the secret arenas at 2, 3 and 4. The count includes everyone signed in together (`profile.c:80-98`, `1066-1110`), is 14 in Network Play, and `TM2PC_UNLOCK_ALL` forces it for tests.
+- **Into the game.** Every frame (`src/runtime/hle.c:310`) `profile_apply_unlocks` keeps the game's own car-select flags `D_80180D04` (Sweet Tooth) and `D_80180D05` (Minion) set. It only ever sets them, so the original codes still work, and writes exact values when the profile changes (`profile_hooks.c:61-85`). It is skipped during an online match, because the flags are part of the synchronised state (`profile_hooks.c:51-60`).
+- **Portraits.** Portrait 1 of each driver is free, portrait 2 needs 10 kills with that driver's special (or the ending), portrait 3 the ending (`profile.c:261-275`). Each of the 38 movie stills has a goal (counter, flag or stat) shown with "n / N" progress (`profile.c:189-229`).
 
 ### Feats and stats
 
-`Feats` holds 12 counters, a 64-bit flag word (35 flags used) and two sets of 49 stats, one for local and one for online play (`src/profile/feats.h:11-85`).
-- `feat_add` adds to a counter and to the stat that mirrors it (`feats.c:63-72`).
-- Nothing counts while the kill cam or a replay plays (`feats.c:62`).
-- Online, only this PC's players count (`feats.c:45-48`).
-- `feats_flush` writes the profiles that changed at match end, on pause and on exit (`feats.c:130-136`; `docs/PORTRAIT_UNLOCKS.md:26-27`).
-- Rollback restores the stats together with each re-simulated step, except the real-time counters (`feats.c:277-286`, `feat_hooks.c:793-797`).
+`Feats` holds 12 counters, a 64-bit flag word (35 flags used) and two sets (local, online) of 49 stats (`src/profile/feats.h:11-85`). `feat_add` bumps a counter and its mirror stat (`feats.c:63-72`). Nothing counts during the kill cam or a replay (`feats.c:62`); online only this PC's players count (`feats.c:45-48`). `feats_flush` writes changed profiles at match end, pause and exit (`feats.c:130-136`; `docs/PORTRAIT_UNLOCKS.md:26-27`). Rollback restores the stats with each re-simulated step, except the real-time counters (`feats.c:277-286`, `feat_hooks.c:793-797`).
 
 ### The combat-event hooks
 

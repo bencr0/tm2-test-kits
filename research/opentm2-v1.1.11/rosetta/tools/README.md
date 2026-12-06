@@ -26,6 +26,7 @@ not contain the exe.
 | `ai_fieldscan.py LIN.txt NAME=OFF...` | Finds reads and writes of struct fields in a linear disassembly, including Watcom's `mov r32, dword [base+F-2]; sar r32, 0x10` load of the 16-bit field at `F` |
 | `ai_funcs.py LIN.txt VA...` | Names the function that contains each address and lists its direct callers (approximate function starts) |
 | `ai_callgraph.py EXE ROOT... [--gated WRAP=ORIG,...] [--depth N]` | Recursive-descent call graph from root functions. With `--gated`, lists the direct calls to a hooked function that bypass the mod's wrapper (calls a debug flag cannot stop) |
+| `hud_callmod.py EXE FUNC_VA [--window N] [--divisor D]` | For every direct call to a function, shows the constant divisors (`idiv`/`div`) and `and eax` masks applied to its result in the next `N` instructions: finds `rand() % D` sites. With `--divisor 5` and rand() at `0x4899C2` it lists the radar's four `rand() % 5` tests. Used by the [radar, views and HUD pilot](../05-radar-views-hud.md) |
 
 Never commit the exe or other game files next to these scripts. Record the facts the scripts find (addresses,
 offsets, values) in the research notes instead.

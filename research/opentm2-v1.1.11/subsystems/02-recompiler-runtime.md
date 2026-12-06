@@ -125,8 +125,8 @@ wrap lets one VBlank pass when a screen busy-polls the pads (`hle.c:266-279`).
 
 **7. Hardware registers.** Only what the SDK touches: IRQ status/mask, DMA 2 (GPU), 4 (SPU), 6 (OT clear), the root
 counters, GPU ports, and the SPU via PSY-Z with 24 extra voices at `0x1F802C00` (`hw.c:12-72`, `:280-401`). CD-ROM and
-MDEC ports are not modelled (`hw.c:1-4`). In battles, duplicate key-ons of one sample at one volume are muted
-(`hw.c:197-278`).
+MDEC ports are not modelled (`hw.c:1-4`). In battles, extra key-ons of one sample at one volume are muted: past two voices at
+once, or past one within 12 VBlanks for the car explosion (`hw.c:197-278`).
 
 **8. Address layer.** In a build at another layout, `ga(retail)` binary-searches the generated address map behind a
 1,024-entry cache and `gr()` maps back (`addrmap.c:13-58`). `check_addresses.py` fails when the port's C uses a raw
@@ -141,7 +141,7 @@ callee-saved registers strictly (`test_fixtures.py:10-14`, `:76-110`; format `fi
 hardware writes held back, restores, runs retail for real, and compares RAM, scratchpad, caller-visible registers and
 ordered hardware writes; `TM2PC_AB_BREAK=N` corrupts every Nth result so the check proves it can fail
 (`abcheck.c:85-87`). (c) Whole game: per-frame FNV-1a hash of the car records and car-pair tables, optionally all RAM
-minus known run-to-run noise (`main.c:289-343`; `docs/HYBRID.md:41-48`).
+minus known run-to-run noise (`main.c:289-343`; `docs/HYBRID.md:38-43`).
 
 ## Features and behaviour
 
@@ -153,7 +153,7 @@ minus known run-to-run noise (`main.c:289-343`; `docs/HYBRID.md:41-48`).
 | Indirect dispatch | Binary search of 1,776 starts, BIOS routing, unknown targets logged | `src/runtime/core.c:25-53` | shipped |
 | BIOS HLE | C library, rand/srand, events, exception hooks, syscalls | `src/runtime/bios.c:67-174` | shipped |
 | Safe-point interrupts | Counters, VBlank, DMA delivered at VSync, polling, critical-section exit | `src/runtime/core.c:125-180` | shipped |
-| VBlank time model | 59.826 Hz VBlanks, 1.080 game-clock ticks each | `src/runtime/hle.c:194-264` | shipped |
+| VBlank time model | 59.826 Hz VBlanks, 1.080 game-clock ticks each | `src/runtime/hle.c:194-264`, `runtime.h:20-21` | shipped |
 | libcd on disc image | File search, sector reads, CD-DA control and reports | `src/runtime/hle.c:317-513` | shipped |
 | Pad HLE, pad scripts | Digital pad buffers; `TM2PC_PAD1..4_SCRIPT` timelines; stuck-car auto-reverse | `src/runtime/hle.c:26-181` | shipped (scripts: test tool) |
 | HW registers, SPU | IRQ, DMA 2/4/6, timers, GPU ports, 48-voice SPU, `--wav` capture | `src/runtime/hw.c` | shipped |
@@ -186,7 +186,8 @@ bytes), libsnd 103, libgpu 74, libcd 62, libspu 61, libgte 36, libetc 24, libapi
 sdk 2, startup 1 (81 assignments inferred). Only 462 of the 1,775 IDA names are real names (1,291 `sub_`, 22
 `nullsub_`). The decomp itself counts 1,948 functions (`docs/HYBRID.md:54`).
 
-**Callbacks** (26 found statically), among them `cbvsync` `8015ECD8`, SDK VSync/DMA/CD handlers, and the game clock
+**Callbacks** (26 registrations found statically, 16 of them with a handler computed at run time), among them `cbvsync`
+`8015ECD8`, SDK VSync/DMA/CD handlers, and the game clock
 `SysClkIntHandler` `801553A8` installed by `InitTimer` `8015510C` (`RECOMP_INVENTORY.md:81-91`).
 
 **Time and randomness.** The game clock is root counter 2 (target `0xFFFF` at sysclk/8, about 64.6 interrupts per
@@ -197,9 +198,9 @@ supersedes the 2/3-VBlank mix in `RECOMP_INVENTORY.md:100-102`). The timestep is
 per-frame tick count is the u16 at `8017EBF8` (`main.c:285-287`). BIOS `rand`: seed word at `0x80009010`, `seed = seed
 * 0x41C64E6D + 0x3039`, returns `(seed >> 16) & 0x7FFF` (`bios.c:8`, `:103-116`). `rand`: 298 sites in 85 functions,
 all game code (top `80125A18` 26, `8014BAD4` 17); `srand(GetCurTics())` at boot `801197D4`, level setup `80119C78`,
-round reset `8011A03C`; `GetCurTics` is read by the car update `800DC88C`, camera `80102BE8`, world update `8011A700`
-and `rtMainLoop`; `SetFrameStart` `80155214` has 2 callers (`rtMainLoop` `800D1668`, `80122C44`)
-(`RECOMP_INVENTORY.md:107-113`).
+round reset `8011A03C`; `GetCurTics` (26 calls in 11 functions) is read by, among others, the car update `800DC88C`,
+camera `80102BE8`, world update `8011A700`, `rtMainLoop` and `80151138`; `SetFrameStart` `80155214` has 2 callers
+(`rtMainLoop`, call at `800D1668`; `80122B34`, call at `80122C44`) (`RECOMP_INVENTORY.md:107-113`).
 
 **Records and constants.** Human cars `humanCars` at `80187B10`, 2 x `0x814` bytes; position x,y,z at `+0x6FC`;
 `+0x9C` non-zero means wrecked (`rebase_arrays.tsv:9`, `hle.c:31`, `:56-64`). Computer cars `aiCars[9]` at `80188B5C`,
@@ -215,9 +216,9 @@ into audio tracks 2-11 (`hle.c:444-449`, `RUNTIME.md:84`). Pad bits are the stan
 level schedules event 3 after 420 ticks, 210 against Dark Tooth (`fixes.c:1869-1871`, `:3211-3219`). Car explosion
 sample `0x1264` starts on several voices (`hw.c:197-206`). "Relocatable..." is printed when VRAM
 has no room for a car texture (`bios.c:23`). From the AI and rules hooks (cross-slice): `aiUpdateMood` has a "flee"
-state 3 (`fixes.c:5437-5438`); lava costs 3 HP every 61 ticks in `carGroundEffects` (`fixes.c:5640`); `roundIsWon` is
-set when no computer car is left and stops all damage (`fixes.c:8142-8145`); a dead car's wreck burns while within
-4320 units of its target, else explodes at once (`fixes.c:8420`).
+state 3 (`fixes.c:5437-5438`); lava costs 3 HP every 61 ticks in `carGroundEffects`, outside `carApplyDamage` (`fixes.c:5640`); `roundIsWon` is
+set when no computer car is left and stops damage through `carApplyDamage` (`fixes.c:8142-8145`); a dead computer car's
+wreck burns while within 4320 units of its target, else explodes at once (`fixes.c:8420`).
 
 **The overrides symbol map (all 155 entries).** Each entry: PS1 address; OpenTM2's host name, often without its prefix
 (exact names by address in `src/overrides.json:3-157`), or the decomp's lower-camel name; `= name(args)` as quoted in
@@ -296,12 +297,13 @@ code: `hle_` `src/runtime/hle.c` (movie in `movie.c`), `vp_` `src/vplus/` (`fixe
 **`src/rebase.json`.** 29 arrays doubled (`viewModeTable` 9 to 16 rows) and moved to `0x80DE0000..0x80DE5F50`:
 `humanCars` `80187B10` (`0x1028`) to `80DE0000`; `hudPlayerRecords` `801828F0` (2 x `0x76C`) to `80DE21D0`;
 `hudRadars` `801837C8` (`0x6E0`) to `80DE3F80`; `hudTargetNameSprites` `80182420` (`0x4B0`); `viewModeTable`
-`8017EC44`; `viewEyePositions` `801A51A8`; `viewMatrices` `801A51C0`; the rest are 2-entry word arrays (car
-objects/slots/types, pad configs, speeds, view objects/envs/modes, blink counters, radar arrows)
-(`rebase_table.h:16-76`). 569 instruction deltas (`humanCars` 195, `hudPlayerRecords` 172, `hudRadars` 43) in 78
-functions, led by `uadashInitRearViewMirror` `800FB8AC` (53) and `hudDisplayRadar` (38), plus 29 in dead gap code.
+`8017EC44`; `viewEyePositions` `801A51A8`; `viewMatrices` `801A51C0`; the rest are 2-entry arrays: 13 of words (car
+objects/slots/types, pad configs, speeds, view objects/envs/modes, blink counters), `hudTargetNameModes` (12-byte
+entries) and 8 radar-arrow prim and sprite arrays (`rebase_table.h:16-76`). 569 instruction deltas (`humanCars` 195,
+`hudPlayerRecords` 172, `hudRadars` 43) in 77 functions, led by `uadashInitRearViewMirror` `800FB8AC` (53) and `hudDisplayRadar` (38), plus 29 in dead gap code.
 Three immediates raise the 2-player limit to 4: `uaInit` `8011975C`, `carTablesClear` `801198AC`, `viewCreate`
-`801558A4` (`rebase.py:28-33`). Together this is the list of every array sized by the human-player count.
+`801558A4` (`rebase.py:28-33`). Together this lists the arrays sized by the human-player count, except
+`hudOrderTables`, not moved yet (`rebase_arrays.tsv:4-5`).
 
 ## Quality, maturity and risks
 
@@ -327,7 +329,7 @@ Three immediates raise the 2-player limit to 4: `uaInit` `8011975C`, `carTablesC
 
 ## Relevance to the TM2 PC mod
 
-OpenTM2 runs only the PS1 executable (the PC version supplies sharper art, `README.md:41-44`); nothing here reads or
+OpenTM2 runs only the PS1 executable (the PC version supplies sharper art, `README.md:36-37`); nothing here reads or
 patches the 1997 x86 exe, so the value is knowledge and techniques, not code.
 
 - **N13 / F2 (difficulty, AI 1-10)**: knowledge. The PS1 difficulty is one byte, `sessionSettings+36` (0-2). The AI

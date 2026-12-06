@@ -21,9 +21,9 @@ Everything in the slice ships. The main risks are the missing decomp source behi
 
 | File | Lines | Role |
 |---|---|---|
-| `src/vplus/secret_routes.c` | 146 | Wraps the secret-arena loaders, fixes their routes, adds New York's roof rules on Roof Tops |
+| `src/vplus/secret_routes.c` | 146 | Secret-arena loader wraps, route fixes, Roof Tops rules |
 | `src/vplus/cyburbia_route.inc`, `roof_tops_route.inc` | 310, 158 | Generated routes and their RAM writers |
-| `tools/routes/cyburbia.py` | 472 | Cyburbia generator: graph, sections, tables, walk simulator, C and JSON output |
+| `tools/routes/cyburbia.py` | 472 | Cyburbia generator and walk simulator |
 | `tools/routes/roof_tops.py` | 381 | Roof Tops generator over the retail `SROOF.*` files |
 | `tools/routes/roof_tops_grp.py` | 70 | GRP, PTS and RMP readers; `worldSectionAt` replica |
 | `docs/SECRET_ROUTES.md` | 121 | Route design, results, in-game metrics |
@@ -205,7 +205,7 @@ Frames are written once final, so rollback never changes them (`:7`, `:360-361`)
 
 ## Game knowledge harvested
 
-Note 10 covers the AI record and fire timers in depth, and note 15 the mod-arena loader. This section adds what this slice shows.
+Notes 10 and 15 cover the AI record, fire timers and mod-arena loader; this adds what this slice shows.
 
 **Limits.** 140 points, 35 sections, 225 surfaces, 15 starts, 4 links per point (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:88-95`).
 
@@ -294,6 +294,6 @@ Risks:
 - [ ] 7. N17 prototype: a flat arena on Holland's ground with 2 sections and about 20 points; generate, simulate, then test in game (needs a PC level-swap method, H04).
 - [ ] 8. In the PC exe, find `aiMovementUpdate`, `aiFollowRouteTarget` and `aiPickLinkNode` from the route-point loader, using the 24-byte stride and the +0x354/+0x81D offsets (H03).
 - [ ] 9. Find the PC fire-timer arithmetic and the level-5/6 checks (H02, rosetta pilot 02).
-- [ ] 10. Map the PC car-struct fields from "Game knowledge harvested". Add an AI trace and a per-frame car hash to the test kit (N14, H08, H10).
+- [ ] 10. Map the PC car-struct fields from "Game knowledge harvested"; add an AI trace and a per-frame car hash to the test kit (N14, H08, H10).
 - [ ] 11. Measure the PC effect-sprite pool before the N7-N10 work.
-- [ ] 12. Optional: prototype a PC death or spectator camera from `place_camera`'s five shots, and feed the result into the adoption decision (QUESTIONS C1).
+- [ ] 12. Optional: prototype a PC death or spectator camera from `place_camera`'s five shots; feed the result into QUESTIONS C1.
