@@ -615,8 +615,9 @@ from `rand() % 10 - 5` (`0x481A27`-`0x481A9A`). Nothing here shows that car sele
 of `CARSDS`, `AICARSDS` and `CARCARDS` they name: `0x2329` is loaded as a base in many other shell routines too (for
 example `mov esi, 0x2329` at `0x47811B`, `0x47BBE7` and `0x4824E1`).
 
-The car-select screen also keeps a cursor byte at `0x4E8021`, set to `(car + 13) % 14` at `0x47DEF8`-`0x47DF04`, a
-ring of 14 cars (lead).
+The car-select screen also keeps a cursor byte at `0x4E8021`, set to `(car + 13) % 14` at `0x47DEF3`-`0x47DF04`, a
+ring of 14 cars (lead). In x97n the `+ 13` sits in the bytes that the hook `0x47DEF3: call 0xE11D90` replays
+(`mov dl, al; add edx, 0xd`), after it saves the car at `0xE11DF0`.
 
 ### F20. Tournament passwords
 
