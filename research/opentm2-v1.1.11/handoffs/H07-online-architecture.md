@@ -131,9 +131,10 @@ relay for DirectPlay would need a network shim (XL, [note 13](../subsystems/13-m
       nothing else moves view 4's camera. Write the two patch candidates: remove the 6-byte `jne` at `0x43CDFF`
       (`0F 85 5C 0C 00 00`), or map view 4 to view 1 (the same far offset) in the mod's view-cycle tables `0xE102C0`
       and `0xE102D0` during network games.
-- [ ] 7. F1: list every reader of the host flag (dword `0x50F9A8 + 0x0C`): pickups, the round end (event 8 in network
-      modes 5 and 6), the Endurance start-point re-deal (`0x45A1DE`, `0x4327FC`), level changes in mode 5. These are the
-      host-only duties a migration must hand over.
+- [ ] 7. F1: list every reader of the host flag (dword `0x50F9A8 + 0x0C`) and what each does. Likely candidates:
+      pickups, the round end (event 8 in network modes 5 and 6), the Endurance start-point re-deal (`0x45A1DE`,
+      `0x4327FC`) and the level change in mode 5. The confirmed list is the set of host-only duties a migration must
+      hand over.
 - [ ] 8. F3: find what the game does on losing focus in exclusive fullscreen (`WM_ACTIVATEAPP`, lost DirectDraw
       surfaces and their restore, any wait loop) and whether DirectPlay's receive keeps running meanwhile.
 - [ ] 9. Specify the two-PC state log: sampled every 100 ms and on every change of the kill and death counters, with a
