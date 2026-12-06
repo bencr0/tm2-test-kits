@@ -114,9 +114,9 @@ Each hook is a `wrap:` entry in `src/overrides.json`, so the original function s
 
 ### Per-frame checks (`feats_frame`, `feat_hooks.c:618-731`)
 
-Top speed is `abs(s16 +0x6E6) >= s32 +0x204`; "turbo emptied" is s16 `+0x7FA` falling from 999 to 0; match time is real seconds with gaps over 0.5 s skipped. Test hooks, all environment variables (`feat_hooks.c:622-709`, `743-758`):
+Top speed: `abs(s16 +0x6E6) >= s32 +0x204`. Turbo emptied: s16 `+0x7FA` from 999 to 0. Match time: real seconds, gaps over 0.5 s skipped. Test hooks (environment variables; `feat_hooks.c:622-709`, `743-758`):
 - `TM2PC_TEST_TELEPORT=x,y,z,yaw@frame`; `TM2PC_TEST_VIEW`;
-- `TM2PC_TEST_SCAN`: sweeps player 1 over a grid, 3 frames a spot, held alive at 300 HP;
+- `TM2PC_TEST_SCAN`: player 1 swept over a grid, 3 frames a spot, held at 300 HP;
 - `TM2PC_CAM_TRACE`: frame, view, camera xyz, look-at xyz, car xyz, yaw;
 - `TM2PC_LA_DEBUG`: LA quake records, and a section map from the game's own section lookup `800EFF34` on a 200-unit grid over ±16000;
 - `TM2PC_FEAT_DEBUG=2`: computer cars held at 1 HP; `TM2PC_TEST_BURN`: every car kept burning.
@@ -243,7 +243,7 @@ The block-relative column may carry over to the PC exe. Stats block: human `+0x1
 - **N12 / F1 (online). Low; knowledge.** Results count only when two machines agree; per-PC options (here the unlock flags) are kept out of the synchronised state.
 - **F4 (far view). Low; tooling.** The `TM2PC_CAM_TRACE` columns.
 - **What the PC mod lacks entirely.** Profiles and persistent unlocks (Sweet Tooth and Minion would need the PC's equivalent of `D_80180D04/05`), achievements, a stats screen, a kill feed, Deathmatch/Juggernaut/Gun Game/Hunted/King of the Hill/teams/sudden death, tournament saves. An external stats tracker in the test kit is cheap, a kill feed could reuse the mod's HUD text and name tags, and the game modes are XL.
-- **Adopting or contributing.** OpenTM2 already uses PC-version data (Santa); the TM2 PC mod's PC-layout findings could be offered back. Code reuse is limited to generic MIT parts, such as the crash-safe INI save and the SipHash check pattern for kit outputs.
+- **Adopting or contributing.** OpenTM2 already uses PC-version data (Santa); our PC-layout findings could be offered back. Code reuse is limited to generic MIT parts (crash-safe INI save, SipHash check pattern).
 
 ## Open questions
 

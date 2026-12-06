@@ -626,7 +626,7 @@ The demo flag is set by `0x45C328`: `[0x502FA4] = mode`, `[0x502F9C] = (mode == 
 | Item | PS1 (OpenTM2) | PC exe | PC evidence |
 |---|---|---|---|
 | AI record size | `0x854` (`src/vplus/cars.h:24`) | `0x880` | `add ebx, 0x880` (`0x45B3CB`); `i*17*128` (`0x45AFE3`-`0x45AFED`) |
-| AI records | `0x80188B5C` (`src/vplus/cars.h:38`) | `0xE2110C`, the mod's relocated array of 16 | `mov ebp, 0xe2110c` (`0x459161`); the kit already lists `0xE2110C` |
+| AI records | `0x80188B5C` (`src/vplus/cars.h:38`) | `0xE2110C`, where the mod moved the array (its INFIGHTING code handles up to 16 cars) | `mov ebp, 0xe2110c` (`0x459161`); the kit already lists `0xE2110C` |
 | Computer car count | `0x8018101C` (`src/vplus/fixes.c:1973`) | `0x50C2B0`, getter `0x45B078` | Loop bounds in `0x45B3A4`, `0x459151`; the kit already lists it |
 | Stats block | `rec+0x4FC` (`src/vplus/fixes.c:2879`) | `rec+0x4EC` | `add ebx, 0x4ec` (`0x45B3B5`); `lea esi, [ecx + 0x4ec]` (`0x43B2B5`) |
 | Weapons block | `rec+0x808` (`src/vplus/fixes.c:2885`) | `rec+0x834` | `lea edx, [ebx + 0x834]` (`0x41031B`) |
@@ -692,7 +692,7 @@ example. Three facts matter for N4:
 | `0x43324D` (`0x433000`) | Route speed `rec+0x478`: x2/3 at 75%, x6/5 at 140% (F3) | code clear |
 | `0x4250B9` (`0x422E08`) | An action that happens only on Medium and Hard (when word `rec+0x712` exceeds `stats+0xC4`) | lead |
 | `0x416DD8` (`0x4168E4`) | A value of 120 on Easy and 60 otherwise, doubled half the time; its use is not traced | lead |
-| `0x41A6F9` (collision code) | Code that runs only on Easy and only for Mr. Slam (`0xC0`) | lead |
+| `0x41A6F9` (`0x419604`, called twice from the AI loop `0x458470`; copies in `0x41BEF0` and `0x41DE68`, which have no direct callers) | Code that runs only on Easy and only for Mr. Slam (`0xC0`) | lead |
 | `0x4279A6` (`0x427838`) | New York straight-chase chance 1/16, 1/8, 1/4 (F12) | code clear |
 | `0x42325C`, `0x427C1F`, `0x427CEF` | Picks a range flag by difficulty, then throws the result away | dead compares |
 
