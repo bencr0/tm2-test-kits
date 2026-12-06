@@ -315,7 +315,7 @@ The mod's build test today sends keys with SendInput, reads process memory witho
   - the same baseline JSON and prefix check, with a guard for too few frames.
 
   On the PC side, the rosetta pilots found:
-  - `rand()` at `0x4899C2`, seeded from the clock at battle start (`rosetta/05-radar-views-hud.md:11`);
+  - `rand()` at `0x4899C2`, seeded from the clock at battle start (`rosetta/02-ai-and-difficulty.md:329`, `rosetta/05-radar-views-hud.md:11`);
   - human records of `0x898` bytes from `0x5030A8`, and AI records of `0x880` bytes at `0xE2110C` in the x97n kit;
   - the mood clock adds the frame's ticks (`rosetta/02-ai-and-difficulty.md:628-636,791`).
 
