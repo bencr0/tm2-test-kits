@@ -4,6 +4,10 @@
 and a recommendation. The four most important were also asked at the end of the evaluation session; their answers
 belong in the log at the bottom.
 
+The [checklists](CHECKLISTS.md#0-decisions-for-the-owner) keep the complete list of owner decisions (OD1-OD26), with
+what each one unblocks. It includes the decisions the handoffs raise later, such as the AI DIFFICULTY curve, the
+music route and which rendering items to pursue.
+
 ## A. Handling the uploaded files
 
 ### A1. Should copies of the archives be kept?
