@@ -85,11 +85,11 @@ PS1-to-PC rosetta work.
 1. **Logs.** `--prepare` is found first. `setup_output()` keeps a terminal's console. Otherwise it writes `OpenTM2.log`
    and keeps the run before as `OpenTM2-prev.log`; `--prepare` writes `OpenTM2-setup.log`. Under RecompLauncher
    (`RECOMPLAUNCHER` set), stdout stays the launcher's pipe for progress lines (`src/main.c:591-621`).
-2. **Diagnostics.** SDL warnings are copied into the log, 50 at most (`src/main.c:646-657`). An unhandled-exception
-   filter logs the code, the exe-relative fault offset, the read/write address and up to 24 exe-relative return
-   addresses scanned from the stack, for `llvm-addr2line` (`src/main.c:42-59`). A watchdog thread logs `FROZEN` with
-   the guest's `ra`, `a0-a3`, `sp` and the order-table walk after 10 s without a presented frame
-   (`src/main.c:623-644`). Presented frames bump the heartbeat (`src/runtime/gpu_psyz.c:466`).
+2. **Diagnostics.** SDL warnings go into the log, 50 at most (`src/main.c:646-657`). An exception filter logs the
+   code, the exe-relative fault offset, the bad address and up to 24 exe-relative return addresses from the stack, for
+   `llvm-addr2line` (`src/main.c:42-59`). After 10 s without a presented frame, a watchdog thread logs `FROZEN` with
+   the guest's `ra`, `a0-a3`, `sp` and the order-table walk (`src/main.c:623-644`; heartbeat:
+   `src/runtime/gpu_psyz.c:466`).
 3. **Arguments and folders.** The arguments are parsed, the folders `music/`, `profiles/` and `ui/` are set next to the
    exe, the version line is logged, and mods are scanned (`src/main.c:672-764`).
 4. **Settings.** `tm2pc.ini` is copied once to `OpenTM2.ini`, which is then loaded or created; the video settings are
