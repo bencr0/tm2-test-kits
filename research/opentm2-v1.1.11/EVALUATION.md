@@ -122,5 +122,5 @@ Pending: a summary of [STRATEGY.md](STRATEGY.md).
 ## What happens next
 
 - [CHECKLISTS.md](CHECKLISTS.md) holds the task checklists by workstream.
-- [handoffs/](handoffs/README.md) holds 13 work packages for future sessions, indexed in the [README](README.md#handoffs).
+- [handoffs/](handoffs/README.md) holds 15 work packages for future sessions, indexed in the [README](README.md#handoffs).
 - The decisions that need the owner are in [QUESTIONS.md](QUESTIONS.md).

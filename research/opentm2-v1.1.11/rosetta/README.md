@@ -7,7 +7,7 @@ one verified fact at a time.**
 Most game logic should carry over, because the PC version was ported from the same game code. Code and addresses do
 not carry over: the PC exe was compiled by a different compiler (Watcom, x86) for a different machine. The first pilot
 found the car stats laid out exactly as on the PlayStation; the others look for the AI, weapons, levels and routes, the radar
-and the camera views, the car slots and the draw order.
+and the camera views, the car slots, the draw order, the player and car limits, and the audio.
 
 ## Pilots
 
@@ -20,6 +20,8 @@ and the camera views, the car slots and the draw order.
 | 05 | [Radar, camera views and HUD text](05-radar-views-hud.md) | in progress (verified workflow) | The radar plot and its colours (N5), the camera view table and the far view (F4), whether AI updates depend on what is drawn, and the HUD and menu text drawing (D2) |
 | 06 | [Car slots and car files](06-car-slots-and-car-files.md) | in progress (verified workflow) | The `CARSDB` loader and `.DPC` pointer relocation, every car-indexed table and loop bound, and what a new car slot (D9, F6) would take compared with OpenTM2's base-car approach |
 | 07 | [Draw order, flicker and depth](07-draw-order-and-depth.md) | in progress (verified workflow) | The ordering table and slot arithmetic behind car flicker (D11), near-polygon cutting and the tunnel seam (D1), and whether the Direct3D path has per-vertex depth for a depth buffer |
+| 08 | [Players, cars and match rules](08-players-cars-and-match-rules.md) | in progress (verified workflow) | The car object pool and its limits, local and network player counts, how a match ends, and what 4-player split screen, 16 cars or new match types would take |
+| 09 | [Audio and music](09-audio-and-music.md) | in progress (verified workflow) | How the PC exe plays music (CD tracks through the Windows MCI interface) and sound effects (DirectSound), its sound tables, and which audio features could be added |
 
 Each pilot doc has the same shape:
 

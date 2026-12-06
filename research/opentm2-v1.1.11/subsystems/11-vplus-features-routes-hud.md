@@ -30,8 +30,7 @@ Everything in the slice ships. The main risks are the missing decomp source behi
 | File | Lines | Role |
 |---|---|---|
 | `src/vplus/secret_routes.c` | 146 | Wraps the secret-arena loaders, fixes their routes, adds New York's roof rules on Roof Tops |
-| `src/vplus/cyburbia_route.inc` | 310 | Generated Cyburbia route and its RAM writer |
-| `src/vplus/roof_tops_route.inc` | 158 | Generated Roof Tops route, speed edits and writer |
+| `src/vplus/cyburbia_route.inc`, `roof_tops_route.inc` | 310, 158 | Generated routes and their RAM writers |
 | `tools/routes/cyburbia.py` | 472 | Cyburbia generator: graph, sections, tables, walk simulator, C and JSON output |
 | `tools/routes/roof_tops.py` | 381 | Roof Tops generator over the retail `SROOF.*` files |
 | `tools/routes/roof_tops_grp.py` | 70 | GRP, PTS and RMP readers; `worldSectionAt` replica |
@@ -199,16 +198,13 @@ The camera stays above `worldGroundHeightAt` (800EF340) and in front of walls (`
 
 **Rewind.** Photo-mode rewind keeps 16 snapshots, 120 VBlanks apart (`killcam.c:214-216, 498-639`). The snapshot doubles as the "TM2S" network state (`killcam.c:274-343`).
 
-**Replay files** are named `replays/auto_YYYYMMDD_HHMMSS.tm2r`. Each starts with `OTM2RPL1`, followed by tagged chunks: a tag byte, a u32 length and the data (`src/vplus/replay.c:1-17, 191-210`).
+**Replay files** (`replays/auto_YYYYMMDD_HHMMSS.tm2r`) start with `OTM2RPL1`, then chunks of a tag byte, a u32 length and data (`src/vplus/replay.c:1-17, 191-210`):
 
-| Tag | Contents |
-|---|---|
-| H | Text header: the layout (`rc_layout_id` plus a state hash), every Vanilla Plus value, each mod (`:142-190`) |
-| B, M, T | Battle-start text; the raw `MatchSetup` and `GameType` (`:346-348`) |
-| A | The arena (`:259-264`) |
-| K | A frame number plus the network state, zero-run packed and deflated (`:220-275`) |
-| F | Deflated 150-frame blocks. Each frame is a u32 cars hash, a u64 input mask and one u32 per set bit (`:37`, `:110-140`). |
-| E | Frame count and result (`:376-395`) |
+- H: text header with the layout (`rc_layout_id` plus a state hash), every Vanilla Plus value and each mod (`:142-190`);
+- B, M, T: battle-start text, the raw `MatchSetup` and `GameType` (`:346-348`); A: the arena (`:259-264`);
+- K: a frame number plus the network state, zero-run packed and deflated (`:220-275`);
+- F: deflated 150-frame blocks; each frame is a u32 cars hash, a u64 input mask and one u32 per set bit (`:37`, `:110-140`);
+- E: frame count and result (`:376-395`).
 
 Frames are written once final, so rollback never changes them (`:7`, `:360-361`).
 
@@ -263,15 +259,11 @@ Each mirror can be Full, Small or Off.
 | Cyburbia route | 127 points, 35 sections | `src/vplus/cyburbia_route.inc` | shipped |
 | Roof Tops route and rules | 52 points, jumps, holds, New York rules | `src/vplus/roof_tops_route.inc`; `secret_routes.c:69-146` | shipped |
 | Route generators | Authoring and trip simulation | `tools/routes/*.py` | shipped; two helper scripts missing |
-| Final kill cam | 1-3 replays of the last kill | `src/vplus/killcam.c:647-845`; `src/vplus/vplus.c:82-83` | shipped |
-| Photo-mode rewind | About 30 s back | `killcam.c:498-639` | shipped |
-| Spectator camera | Kill cam shots while watching | `killcam.c:865-1052` | shipped |
+| Kill cam, rewind, spectator camera | 1-3 replays of the last kill; about 30 s rewind; kill cam shots while watching | `src/vplus/killcam.c:498-639, 647-845, 865-1052`; `src/vplus/vplus.c:82-83` | shipped |
 | Replays | Auto-record, watch, rename, delete, pause, speed | `src/vplus/replay.c:306-395, 606-783, 909-933` | partial: the plan's viewer step (rewind, cameras; `docs/REPLAYS.md:49`) is not in `replay.c` |
 | Split-screen mirrors | One per player | `src/vplus/mirrors.c:124-231` | shipped |
-| Markers, lock-on | Triangles, health, names, reticle | `src/vplus/hud_styles.c:983-1114` | shipped, off by default |
-| Adaptive HUD | Per-view relayout, 50-150% size | `src/vplus/hud_layout.c:78-280, 560-741` | shipped |
-| HUD styles | TM:Black, TM2012 | `hud_styles.c:428-534` | shipped |
-| Hunted diamond, hill box, podium | World-space marks | `hud_styles.c:645-933` | shipped |
+| Markers and world marks | Triangles, health, names, lock-on reticle, Hunted diamond, hill box, podium | `src/vplus/hud_styles.c:645-933, 983-1114` | shipped; markers off by default |
+| Adaptive HUD, HUD styles | Per-view relayout at 50-150%; TM:Black and TM2012 | `src/vplus/hud_layout.c:78-280, 560-741`; `hud_styles.c:428-534` | shipped |
 | King of the Hill spots | 62 spots | `src/vplus/hill_spots.c:9-97` | shipped |
 
 ## Game knowledge harvested
@@ -295,42 +287,13 @@ Note 10 covers the AI record and fire timers in depth, and note 15 the mod-arena
 
 Globals: `aiCarTargets` at 0x801879FC (-1 = nearest player), `aiCarTotal` at 0x8018101C, and the human count at 0x80181014.
 
-**Human record** (0x814 bytes; `fixes.c:7030-7031`; `secret_routes.c:98`; `hud_styles.c:428-534`):
-
-| Offset | Field |
-|---|---|
-| +0x14C | stats block |
-| +0x1F0 | hp (stats block +0xA4) |
-| +0x186 | max hp (stats block +0x3A) |
-| +0x6FC, +0x700 | position |
-| +0x9C+0x2C | route group |
-| +0x7D5 | selected weapon |
-| +0x7D6 | ammo, s16[10] |
-| +0x7F8 | energy, 0-1000 |
-| +0x7FA | turbo, 0-1000 |
-
-The PC stats block is at car +0x138 (rosetta pilot 01). The other PC offsets are unverified.
+**Human record** (0x814 bytes; `fixes.c:7030-7031`; `secret_routes.c:98`; `hud_styles.c:428-534`): stats block +0x14C, hp +0x1F0 and max hp +0x186 (the block's +0xA4 and +0x3A), position +0x6FC/+0x700, route group +0x9C+0x2C, selected weapon +0x7D5, ammo s16[10] +0x7D6, energy +0x7F8 and turbo +0x7FA (both 0-1000). The PC stats block is at car +0x138 (rosetta pilot 01); other PC offsets are unverified.
 
 **Difficulty.** `aiMovementUpdate`'s two fire timers are (8 − level)·60 + 180 and (8 − level)·60 + 120 frames. At levels 11-12 they reach 0 or below, so a lined-up car fired every frame on Roof Tops; the port clamps this (`src/mods/mod_arena.c:272-276`; `secret_routes.c:126-132`). `gameGetLevel` (80129AF8) feeds the "3 * level" and "(8 - level) * 60" formulas (`mod_arena.c:8-9`).
 
 **Level numbers** (sessionSettings 0x8016475C +0x18; `hill_spots.c:11-79`; `docs/SECRET_ROUTES.md:3`; `mod_arena.c:1`): 1 Los Angeles, 2 Moscow, 3 Paris, 4 Amazonia, 5 New York, 6 Antarctica, 7 Holland, 8 Hong Kong, 10 Suicide Swamp, 11 Cyburbia, 12 Roof Tops, 13 mod arenas.
 
-**Roof Tops** (`roof_tops.py:19-20, 24-55`). The 14 sections and their heights:
-
-| Section | Height |
-|---|---|
-| A west, A east, A south | 7760 |
-| platforms P and Q | 7440 |
-| B | 6960 |
-| C | 7200 |
-| pit | 7400 |
-| D | 8000 |
-| D's lower level | 7400 |
-| E | 7520 |
-| F and G | 7760 |
-| street | 0 |
-
-The ramps are RMP 0 B→Q, 1 C→D, 2 E→F and 3 F→D.
+**Roof Tops** (`roof_tops.py:19-20, 24-55`). The 14 sections are A west, A east and A south (7760), platforms P and Q (7440), B (6960), C (7200), the pit (7400), D (8000), D's lower level (7400), E (7520), F and G (7760) and the street (0). The ramps are RMP 0 B→Q, 1 C→D, 2 E→F and 3 F→D.
 
 **Cyburbia.** Retail has two sections: the plaza box (x 9888-23712, y 288-9312, surfaces 0-39) and everything else (surfaces 40-45) (`cyburbia.py:161, 222-223`).
 

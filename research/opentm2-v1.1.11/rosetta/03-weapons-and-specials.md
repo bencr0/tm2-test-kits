@@ -45,7 +45,7 @@ is `+0x138` and `+0x4EC`; the state block is `+0x9A` and `+0x68`.
 | F8 | Taser reach 80 and arc 40; Axel's shockwave radius 800 and height 200 (`GUIDE.txt:112-114`); taser "2 hits totaling 20" (`BALANCE_CHANGES.md:155`) | Outlaw 2 case `0x440820`, arc update `0x4469BC`; Axel case `0x441E1D` | `cmp eax,0x50`; arc timer `0x78` = 120 ticks = 3 × 40; arc hit 10; `cmp eax,0x320`, `cmp eax,0xC8`, damage 15 | high |
 | F9 | Energy-attack kinds 100 freeze, 101 mines, 102 napalm, 103 shield, 104 jump, 105 invisibility, 106 volley (`src/vplus/fixes.c:1355`, `:5000`, `:5165`); HUD messages "Enemies: 1".."Enemies: 12", then "Missiles Loaded" 13, "Homers Loaded" 14 (`src/vplus/fixes.c:3386-3387`) | Dispatch `0x443C75` in `0x44342C`, table `0x44340C`; message table `0x4E68AC` | `lea eax,[ecx-0x64]; cmp eax,7`; 107 = none (the init value); messages 51-58 name the seven energy attacks; 13 and 14 match | high |
 | F10 | The energy jump costs 120 (`BALANCE_CHANGES.md:166`) | Costs inside the energy cases; cap `0x43F48C` | Jump and mines 360 (= 3 × 120); freeze, napalm, shield and invisibility 1200; volley 2700; full energy 3000 | medium |
-| F11 | The ice freeze lasts 300 ticks (`GUIDE.txt:116`); a grab freezes the car with `+0xA9` for 60 ticks (`src/vplus/fixes.c:1565`) | Projectile hit `0x4127FD`-`0x412871`; countdown `0x415FAC` (human), `0x422F3A` (AI); grab `0x44BFB0` | Type 14 sets a 300-tick timer at stats `+0x1A`; the frozen flag is state `+0x0D` (human `+0xA7`; the PS1's `+0xA9` is also state `+0x0D`); the grab sets the flag and 60 ticks | high |
+| F11 | The ice freeze lasts 300 ticks (`GUIDE.txt:116`); a grab freezes the car with `+0xA9` for 60 ticks (`src/vplus/fixes.c:1565`) | Projectile hit `0x4127FD`-`0x412871`; countdown `0x415FAC` (human), `0x422F3A` (AI); a 60-tick freeze at `0x44BFB0` | Type 14 sets a 300-tick timer at stats `+0x1A`; the frozen flag is state `+0x0D` (human `+0xA7`; the PS1's `+0xA9` is also state `+0x0D`); a second freeze (probably Mr. Slam's claw) sets that flag with 60 ticks | high |
 | F12 | Machine guns: a 50% chance of full damage per connecting bullet (`BALANCE_CHANGES.md:108`, `docs/VANILLA_PLUS.md:61`); a player's bullet lives 12 frames, a computer car's 15, and the PC version's fly 25% farther (`docs/VANILLA_PLUS.md:62`, `BALANCE_CHANGES.md:88`) | Bullet spawn `0x412DC4` (40 × `0x38` at `0x4F0910`); move and hit `0x412FB8`; gun fire `0x443C9C` | `call rand; test al,1; je` before the damage call; life 15 for a player and 20 for a computer car (id 50 and up): 12 × 1.25 = 15 | high |
 | F13 | Shadow's special and the remote bomb do extra damage on slanted surfaces, otherwise 25 at most (`BALANCE_CHANGES.md:22`, `:113`, `:141`); one splash function serves remote bombs and Shadow, `(pos, owner, big)` (`src/profile/feat_hooks.c:199-202`); blast 25, radius 75 (`GUIDE.txt:118-119`) | Splash `0x449F10`; Shadow's call `0x44229B` (`BX`=0); remote bombs and mines in `0x448118` (`BX`=1) | Radius 75 or 100; damage = 25 − d/4, or 50 − d/4 when the target's state `+0x0A` is set; that flag means "a wheel rests on a polygon surface" | medium |
 | F14 | The LA quake's finale end time is kept in a signed byte, so a quake whose lanes finish after frame 107 skips its finale; event `+1` alive, `+6`/`+7` lanes done, `+10` time, finale 20 frames, events 1 and 2 (`docs/VANILLA_PLUS.md:36`, `src/vplus/fixes.c:669-697`) | Level 1 events update `0x4116B0` (records 1-2 of `0xC4` bytes at `0x4F0420`); the bug at `0x41190D`-`0x41194B` | Identical code: `movsx` of byte `+2`, `add al,0x14`, byte store, compare with the time at `+0xA`, clear `+1` | high |
@@ -628,10 +628,12 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
 - **Stats `+0x02`, `+0x0E`, `+0x2A`.** Not the recharge or the most specials; still unidentified.
 - **Leads for computer cars**, not verified: the special cooldown after firing is 60 for a player and `[0x4FFED8]` for
   a computer car (possibly OpenTM2's `weaponFireInterval = (80 - 4*level) >> diff`, `docs/ARENA_LOADING.md:82`); the
-  fire decision at `0x43E82D` compares `rand() / 328` (0 to 99) with block byte `+0x0A`, which matches OpenTM2's
-  "fire chance at weapons +0x0A" noted in this repository's subsystem notes.
-- **Purposes unknown:** block `+9` (the 30-point napalm), block `+8` (3-point bullets), the spawns `0x4142AC` and
-  `0x4143A0`, and a second function `0x4446B4` that makes the same special spawn calls as weaponFireSelected.
+  fire decision at `0x43E82D` reads AI record `+0x83E` (weapon block `+0x0A`) and compares it with `rand() / 328`
+  (0 to 99). OpenTM2 reads a computer car's fire chance at the same place, AI record `+0x808 + 0x0A` on the
+  PlayStation (`src/vplus/fixes.c:2885`).
+- **Purposes unknown:** block `+9` (the 30-point napalm; OpenTM2 has a `mega_napalm` template, `src/mods/mods.c:232`,
+  which may be it), block `+8` (3-point bullets), the spawns `0x4142AC` and `0x4143A0`, and a second function
+  `0x4446B4` that makes the same special spawn calls as weaponFireSelected.
 
 ## What this means for the roadmap
 

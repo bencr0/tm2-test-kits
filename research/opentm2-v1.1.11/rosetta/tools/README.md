@@ -14,6 +14,13 @@ not contain the exe.
 | `carstats.py EXE OUT.json` | Follows the car stats function's compare tree for each type code `0x00`-`0xF0` and collects every `mov [reg+offset], value`. Assumes the x97n layout: compare tree at `0x438502`, shared tail at `0x438547` |
 | `scanfuncs.py EXE` | Finds per-car stats setter functions by their prologue (`push edx; mov word ptr [eax+0x5c], imm`) |
 | `modjumps.py EXE LO HI` | Lists calls and jumps from a code range into the mod's added sections (`>= 0xE10000`) |
+| `weap_lindis.py EXE OUT [SECTION]` | Writes a linear disassembly of one code section (default: the first executable one) to a text listing, one `address mnemonic operands` line per instruction. The `weap_*` listing tools below read it. Used by the [weapons pilot](../03-weapons-and-specials.md) |
+| `weap_around.py LISTING BEFORE AFTER VA...` | Prints the listing lines around each address |
+| `weap_funcof.py LISTING VA... [--callers N]` | Names the function holding each address (the nearest direct `call` target at or below it) and lists the calls to it. Misses functions reached only through pointers, jump tables or hooks |
+| `weap_casepush.py LISTING STOP [NAME=]VA... [--max N]` | Walks `switch` cases from each start until `jmp STOP` or `ret`, and prints the pushes, calls and immediate `mov`s: the arguments of each call, such as a pushed damage value |
+| `weap_immscan.py LISTING LO HI NUM...` | Lists the instructions in an address window that use any of the given numbers, such as a radius or a time |
+| `weap_relocrefs.py EXE RANGE...` | Lists every absolute reference into the given address ranges (`LO-HI` hex), from the exe's relocation table: operands and pointer tables, with no false hits |
+| `weap_ptrtab.py EXE VA N` | Dumps `N` dwords from `VA` (a jump table or a message table) and shows the string each points to, if any |
 | `ai_relocrefs.py EXE LO [HI]` | Lists every place that stores an address in `[LO, HI)`, from the exe's base relocations (an exact index of the references to a global), with the instruction that holds it. Used by the [AI and difficulty pilot](../02-ai-and-difficulty.md) |
 | `ai_lindis.py EXE SECTION OUT.txt` or `ai_lindis.py EXE LO HI OUT.txt` | Writes a linear disassembly of a section or an address range to a text file (`VA mnemonic operands` per line), the input of the next two scripts |
 | `ai_fieldscan.py LIN.txt NAME=OFF...` | Finds reads and writes of struct fields in a linear disassembly, including Watcom's `mov r32, dword [base+F-2]; sar r32, 0x10` load of the 16-bit field at `F` |

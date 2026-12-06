@@ -88,6 +88,8 @@ Update the status here when it changes.
 | H11 | [If adopting: port the mod's unique features into OpenTM2](handoffs/H11-port-pc-mod-features-to-opentm2.md) | All feature areas | The owner's decision (QUESTIONS C1) | open (decision) |
 | H12 | [Collaboration with the OpenTM2 project](handoffs/H12-collaboration-and-upstream.md) | Strategy | The owner's decision (QUESTIONS D1) | open (decision) |
 | H13 | [Release kits without shipping a modified game exe](handoffs/H13-distribution-without-game-files.md) | Release process | The owner's decision (QUESTIONS D2) | open (decision) |
+| H14 | [New match types and more players in the PC exe](handoffs/H14-match-modes-and-local-multiplayer.md) | Feature gaps, F1, F3 | The players and match rules pilot (rosetta/08) | open |
+| H15 | [Audio: music without the CD, sound options and sound replacement](handoffs/H15-audio-and-music.md) | Feature gaps (audio) | The audio pilot (rosetta/09); the owner's own game files | open |
 
 ## How this evaluation was made
 

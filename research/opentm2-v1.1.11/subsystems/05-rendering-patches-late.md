@@ -1,38 +1,34 @@
 # Renderer patches, late: PSY-Z 17-33 and the SDL D3D12 patches (OpenTM2 v1.1.11 subsystem notes)
 
-> Scope: OpenTM2's later fixes to PSY-Z (its SDL3 renderer, window and SPU) and to SDL's Direct3D 12 backend: 48 SPU
-> voices and host voice banks, the depth buffer and its near-plane fix, texture-bank numbers, 208 HD slots and the packed
-> HD block, line and flipped-UV fixes, buffer and pipeline efficiency, Vulkan under Wine/Proton, present scaling, the
-> blended and dimmed overlay, Escape and debug keys. Files: `third_party/patches/psyz-17..33-*.patch`,
-> `sdl-01-d3d12-descriptor-heaps.patch`, `sdl-02-d3d12-uniform-buffers.patch`; context only: `src/runtime/gpu_psyz.c`,
-> `src/runtime/gpu.c`, `docs/RENDER_PLAN.md`.
-> - Every logic hunk was read in full. Patches 19, 20, 24, 30 and 32 are mostly compiled shader arrays (DXIL, SPIR-V,
->   MSL). Only their headers and diffstats were read, but the Metal (MSL) arrays are hex-encoded **text**. They were
->   decoded with a script that reads the patch as data, to check the shaders as built: the `psx_frag_msl.h` hunks of
->   psyz-32 (lines 2015-4113), the `psx_vert_msl.h` hunk of psyz-24 (lines 272-601) and the overlay shaders of psyz-30.
-> - The PSY-Z and SDL submodules are empty in this archive. Base code that the patches only touch as context (the blend
->   table, `SET_TC_ALL`, `MAX_VERTEX_COUNT`) is not visible. Statements about it are marked *inferred*.
+> Scope: OpenTM2's later fixes to PSY-Z (its SDL3 renderer, window and SPU) and to SDL's Direct3D 12 backend. Files:
+> `third_party/patches/psyz-17..33-*.patch`, `sdl-01-d3d12-descriptor-heaps.patch`,
+> `sdl-02-d3d12-uniform-buffers.patch`; context only: `src/runtime/gpu_psyz.c`, `src/runtime/gpu.c`,
+> `docs/RENDER_PLAN.md`.
+> - Every logic hunk was read in full. Of the shader arrays in patches 19, 20, 24, 30 and 32, only headers and diffstats
+>   were read, except the Metal (MSL) arrays: they are hex-encoded **text**, and were decoded with a script that reads
+>   the patch as data. Decoded: `psx_frag_msl.h` in psyz-32 (lines 2015-4113), `psx_vert_msl.h` in psyz-24 (lines
+>   272-601), and psyz-30's overlay shaders.
+> - The PSY-Z and SDL submodules are empty. Base code seen only as context (the blend table, `SET_TC_ALL`,
+>   `MAX_VERTEX_COUNT`) is not visible; statements about it are marked *inferred*.
 > - Patches 01-16 and the `gpu.c` side of depth are in note 04. "psyz-NN:L" means line L of that `.patch` file.
 
 ## Summary
 
 These 17 PSY-Z patches and 2 SDL patches finish the renderer that note 04 describes.
-- The biggest is a **depth buffer**: reversed 1/w, D32 float, chosen per polygon. It works inside the PS1's
+- The biggest is a **depth buffer** (reversed 1/w, D32 float, chosen per polygon) that works inside the PS1's
   painter-ordered GP0 stream instead of replacing it. Opaque polygons test and write, see-through ones only test, HUD
-  and sky skip it, ties go to the later command, and a per-slot bias keeps the order table's intent.
-- **psyz-24** fixes near-plane clipping of corners behind the eye.
-- **Audio:** 48 SPU voices (an extra register block) and host voice banks for mod sounds.
-- **Textures:** up to 128 texture-bank numbers on up to 39 GPU layers, and 208 HD texture slots with a
-  "colours only" mode, packed under Vulkan's 4 KiB uniform limit.
-- **Hardening:** a vertex ring, fewer pipeline binds, automatic Vulkan under Wine/Proton, and D3D12 fallbacks for
-  descriptor-heap and uniform-buffer exhaustion. These follow player reports from Intel and Proton systems.
-- **Present and overlay:** smooth scaling to any window size, and a blended overlay (black is the colour key) plus a
-  "dim by half" mode.
+  and sky skip it, ties go to the later command, and a per-slot bias keeps the order table's intent. psyz-24 fixes
+  near-plane clipping behind the eye.
+- **Audio:** 48 SPU voices and host voice banks for mod sounds.
+- **Textures:** 128 texture-bank numbers on up to 39 GPU layers; 208 HD slots with a "colours only" mode, packed under
+  Vulkan's 4 KiB uniform limit.
+- **Hardening**, after player reports from Intel and Proton systems: a vertex ring, fewer pipeline binds, automatic
+  Vulkan under Wine/Proton, D3D12 fallbacks for descriptor-heap and uniform-buffer exhaustion.
+- **Present and overlay:** smooth scaling to any window size, a black-keyed blended overlay and a "dim by half" mode.
 
-The work is mature and cautious: comments name the arena and the issue, there are fault-injection switches, and
-debug views are kept from players. None of it drops into the 1997 PC exe. Its value to the TM2 PC mod is a worked
-recipe for adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) and text and overlay
-techniques (N1).
+The work is mature and cautious: comments name the arena and the issue, fault-injection switches exist, and debug
+views are kept from players. None of it drops into the 1997 PC exe. Its value to the TM2 PC mod is a worked recipe for
+adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) and text and overlay techniques (N1).
 
 ## Files
 
@@ -200,7 +196,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
     heaps ran out mid-battle (issue 15). It falls back to D3D12 (psyz-27:54-76).
   - Re-binding the same pipeline is skipped; each D3D12 bind rewrote every descriptor (psyz-27:93-98).
   - OpenTM2 also offers `[video] renderer = direct3d12|vulkan` (`src/settings.c:91-92`, `:225-227`;
-    `gpu_psyz.c:152-158`).
+    `gpu_psyz.c:152-162`).
 - **sdl-01:** if the driver refuses a new descriptor heap, the bound heaps are reused from their start, logged once
   (sdl-01:9-33).
   - The overflow check counts all handles of a write, not only the first (sdl-01:44-47).
@@ -211,11 +207,9 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   - `TM2PC_TEST_UNIFORM_FAIL=N` simulates issue 43's Intel driver (sdl-02:9-20).
 
 ### Present and keys
-- **psyz-29:**
-  - A whole multiple stays nearest.
-  - A larger, uneven factor scales nearest by the largest whole multiple, then linear ("sharp bilinear").
-  - A smaller target is halved 2:1 linearly while it is over twice the size, then scaled linearly.
-  - There are up to 6 cached scratch textures. Movies and the VRAM view are excluded (psyz-29:7-111; issue 44).
+- **psyz-29:** a whole multiple stays nearest; a larger uneven factor goes nearest to the largest whole multiple, then
+  linear ("sharp bilinear"); a smaller target is halved 2:1 linearly while over twice the size, then linear. Up to 6
+  cached scratch textures; movies and the VRAM view excluded (psyz-29:7-111; issue 44).
 - **psyz-28:** with `Psyz_EscapeQuits(0)`, Escape only reaches the game. OpenTM2 then asks before quitting: rebindable
   key, controller button, 250 ms guard after name entry (`gpu_psyz.c:105-142`, `:178`).
 - **psyz-33:** F6's VRAM view needs `PSYZ_VRAM_KEY` (psyz-33:8-11).
@@ -292,12 +286,9 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
     With depth they are drawn under `portVisual` bit 6 (`docs/RENDER_PLAN.md:323-324`).
 
 ## Quality, maturity and risks
-- **Strengths:**
-  - Every hunk explains why, with the arena and the issue number.
-  - Fallbacks degrade to PS1 behaviour (no D32F means depth 0).
-  - Test switches exist: `TM2PC_FLIP_3D`, `TM2PC_TEST_UNIFORM_FAIL`, `PSYZ_VRAM_KEY`; in `gpu.c`, `TM2PC_DEPTH`,
-    `TM2PC_DEPTH_LOG` and `TM2PC_OLD_BIAS`.
-  - Performance lessons are recorded (psyz-25:21, psyz-26:7-10).
+- **Strengths:** every hunk explains why (arena, issue number); fallbacks degrade to PS1 behaviour (no D32F means
+  depth 0); test switches exist (`TM2PC_FLIP_3D`, `TM2PC_TEST_UNIFORM_FAIL`, `PSYZ_VRAM_KEY`; in `gpu.c`,
+  `TM2PC_DEPTH`, `TM2PC_DEPTH_LOG`, `TM2PC_OLD_BIAS`); performance lessons are recorded (psyz-25:21, psyz-26:7-10).
 - **Latent bank-layer overflow (*inferred*):** psyz-21 allows layers up to 39, but the vertex shader reads only 5 bank
   bits ((tex >> 9) & 31) and treats bit 14 as dither (decoded psyz-24:272-601). A 32nd or later distinct bank would
   sample the wrong layer, with dither on. This is reachable only with more than 31 distinct bank numbers in a session
@@ -333,15 +324,12 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   D3D of 1997 may lack reverse subtract. A plausible "darker, see-through" stand-in is multiplicative B x (1-F)
   (SRC ZERO, DEST INVSRCCOLOR) or B/2+F/2 with dark texels. First establish which abr the PS1 smoke uses; it is not
   recorded in OpenTM2 (open question). Knowledge plus technique.
-- **N7/N9/N10 glow, trails, car fire:**
-  - Additive modes (abr 1, abr 3) must never write depth if the mod adds depth.
-  - Bigger glow sprites should be tested half their size nearer (`gpu.c:201-213`), or they clip into walls.
-  - The equations give exact parity targets for the PC renderer. Knowledge.
-- **N1 TEXT:** for a letter edge, `dark_edge`'s near-black dilation is the reference. On the game's own font path, draw
-  the text 4 or 8 times offset by 1 px in near-black before the coloured pass.
-  - Dim by half: a full-screen black tile with abr 0 gives exactly B/2, which is psyz-31's effect with the game's own
-    primitives.
-  - CRT: OpenTM2 has nothing to reuse.
+- **N7/N9/N10 glow, trails, car fire (knowledge):** the equations are exact parity targets for the PC renderer. If
+  the mod adds depth, additive modes (abr 1, 3) must never write it, and bigger glow sprites should be tested half their
+  size nearer (`gpu.c:201-213`), or they clip into walls.
+- **N1 TEXT:** `dark_edge`'s near-black dilation is the reference letter edge; on the game's own font path, draw the
+  text 4 or 8 times offset by 1 px in near-black before the coloured pass. A full-screen black abr-0 tile gives exactly
+  B/2: psyz-31's dim with the game's own primitives. CRT: nothing to reuse.
 - **D2 and N6 colour:** PS1 modulation semantics (0x80 neutral, up to 2x) tell the PC 2D path what "honouring vertex
   colour" must mean. The same applies to tinting walls and road with lamp colours (knowledge).
 - **D1 seam:** a +-1-texel UV offset applied by orientation, and missing UV clamping (note 04's patch 12 `uvBounds`),
@@ -354,9 +342,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 - **D9/F6/N16 car slots:** TM2's VRAM cannot hold many car types or two copies of a type. OpenTM2 needed per-car
   texture banks. Expect the same budget question in the PC exe's texture memory when adding car slots (knowledge).
 - **Test kits (tooling):** fault injection and timed input by environment switch (`TM2PC_TEST_UNIFORM_FAIL`,
-  `TM2PC_TEST_ESCAPE_AT`, `TM2PC_TEST_QUIT_AT`; `gpu_psyz.c:123-137`) fits the PowerShell game tests.
-- **Adopt or contribute:** sdl-01 and sdl-02 are generic SDL fixes, worth upstreaming by OpenTM2. They do not bear on
-  the PC mod.
+  `TM2PC_TEST_ESCAPE_AT`, `TM2PC_TEST_QUIT_AT`; `gpu_psyz.c:123-133`) fits the PowerShell game tests.
+- sdl-01 and sdl-02 are generic SDL fixes (for OpenTM2 to upstream); no bearing on the PC mod.
 
 ## Open questions
 1. Which abr mode does PS1 TM2 use for smoke, fire, napalm and missile trails, and what did the 1997 PC exe map each to?
