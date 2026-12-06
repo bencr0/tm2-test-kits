@@ -131,20 +131,7 @@ Replays rows save at once (`:693-698`).
 
 In the 2-player sign-in, each half of the screen reads its own controller. Start on a second pad joins, and Square opens Controls (`:11028-11037`).
 
-**Hand-off** (`:12860-13050`). The settings go into the block at `0x8016475C` through the game's setters:
-
-| Setter | Sets |
-|---|---|
-| `80137930` | humans |
-| `80137948` | mode: 1 tournament, 2 co-op, 3 challenge, 4 two-player versus |
-| `80137814` | level |
-| `80137820` | lives: 3, 6 or 1 |
-| `80137918` | opponents |
-| `801378A4` | car |
-| `801377E4` | difficulty |
-| `801377FC` | Dark Tooth flag |
-
-It then returns car select `801307EC`, level select `8012FD30` or next level `801334C0`. Options opened from the title returns History `8013629C`, the credits `80136A3C` or the title (`:13463-13486`).
+**Hand-off** (`:12860-13050`). The settings go into the block at `0x8016475C` through the game's setters: humans `80137930`; mode `80137948` (1 tournament, 2 co-op, 3 challenge, 4 two-player versus); level `80137814`; lives `80137820` (3, 6 or 1); opponents `80137918`; car `801378A4`; difficulty `801377E4`; Dark Tooth flag `801377FC`. It then returns car select `801307EC`, level select `8012FD30` or next level `801334C0`. Options opened from the title returns History `8013629C`, the credits `80136A3C` or the title (`:13463-13486`).
 
 ### 7. In battle
 
@@ -172,15 +159,7 @@ The tournament password comes from `801292A4`, which writes it at `80191074`. It
 
 ### 8. Tests and tooling
 
-| Variable | What it does |
-|---|---|
-| `TM2PC_UI_SCRIPT` | Scripted presses, each held 3 VBlanks with 9 between, starting at VBlank 600 (`:9303-9385`) |
-| `TM2PC_P2_SCRIPT` | The same for player 2 (`:11356`) |
-| `TM2PC_NET_TEST_MENU_SEQ` | A network test sequence |
-| `TM2PC_TEST_OPPONENTS` | Fixed opponents (`:16997`) |
-| `TM2PC_TEST_STORY_MENU` | Online menu after story screen N (`:16159`) |
-| `TM2PC_DESC_CHECK` | Checks that descriptions fit (`:9617-9651`) |
-| `TM2PC_SEED` | A fixed seed (`:10644-10660`) |
+Environment variables: `TM2PC_UI_SCRIPT` presses buttons, each held 3 VBlanks with 9 between, from VBlank 600 (`:9303-9385`); `TM2PC_P2_SCRIPT` does the same for player 2 (`:11356`); `TM2PC_NET_TEST_MENU_SEQ` drives network tests; `TM2PC_TEST_OPPONENTS` fixes the opponents (`:16997`); `TM2PC_TEST_STORY_MENU` opens the online menu after story screen N (`:16159`); `TM2PC_DESC_CHECK` checks that descriptions fit (`:9617-9651`); `TM2PC_SEED` fixes the seed (`:10644-10660`).
 
 `ui_shot` (`:16701`, `--ui-shot`) renders any page to a BMP (`docs/OPTIONS.md:291-305`).
 
@@ -207,8 +186,7 @@ The tournament password comes from `801292A4`, which writes it at `80191074`. It
 | Stats page | Per-profile counters | `:1359-1429` | shipped |
 | Password entry | Six symbols, the game's check | `:1431-1449` | shipped (passwords on only) |
 | Menu sounds, music | Direct SPU voices, one loop | `:150-200, 10847-10945` | shipped |
-| Duplicate cars | Locked "Coming soon" | `:6095-6121` | plan-only |
-| Network Versus | "SOON" | `:5454` | plan-only |
+| Duplicate cars, Network Versus | Shown locked as coming soon | `:6095-6121, 5454` | plan-only |
 | UI scripts, page dumps | Env-driven, BMP output | `:9303-9385, 16701` | shipped |
 
 ### Options catalogue
