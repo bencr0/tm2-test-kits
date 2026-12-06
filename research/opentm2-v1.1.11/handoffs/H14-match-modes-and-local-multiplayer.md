@@ -37,8 +37,8 @@ one ready to build. Deliver three things:
   purpose is QUESTIONS [E2](../QUESTIONS.md#e2-what-is-the-respawn-hook-in-the-x97n-exe)), a text kill feed ("FRAGGED",
   "SCOOPED", "is on a KILLING SPREE"; `0xE1EF60`), per-player lives (`0xE20201 + i`) and a second view.
 - **The PC already has a respawning network mode.** In Endurance (network mode 7), a death does not end the round: the
-  host deals every player a new start point (`0x4327FC`; medium confidence, F7). Network kills and deaths are already
-  counted and sent (`0x50E0B4[8]`, `0x50E0D4[8]`; messages 3, 4 and 5; F15). That is a lead for an online kill-goal
+  host deals every player a new start point (`0x4327FC`; medium confidence, pilot 08 F7). Network kills and deaths are
+  already counted and sent (`0x50E0B4[8]`, `0x50E0D4[8]`; messages 3, 4 and 5; pilot 08 F15). That is a lead for an online kill-goal
   mode.
 - **OpenTM2 documents the rules in detail:** respawns at the start point farthest from other cars, kill credit,
   suicides, and the last hitter within 6 seconds (`docs/CUSTOM_BATTLE.md:170-266`; `src/vplus/fixes.c:1868-1878`,
@@ -128,15 +128,15 @@ one ready to build. Deliver three things:
 | 3 | King of the Hill: rules, radar mark, HUD text | Practical; a drawn hill is hard | M; L with a drawn hill | Hill spots: OpenTM2's 62 (`src/vplus/hill_spots.c`, credited), if PC coordinates match ([pilot 04](../rosetta/04-levels-and-routes.md)); a per-frame position test (player `+0x6E4`, computer car `+0x728`); a mark through the radar plotter `0x436A40`; computer cars aim for the hill through the route walk `0x4334C8` | Rank 1 scoring |
 | 4 | Juggernaut, Hunted | Practical to hard | M-L | A role per car; a damage scale in `0x4210E4`; targets `0xE200F4`; a per-car radar colour (the colour switch `0x436CB1`-`0x436F4A`); a marker over the car is the hard part | Rank 1 |
 | 5 | Teams | Medium | L | Computer cars pick only enemies (targets `0xE200F4`, `aiGetTargetCar` `0x45AFC8`); a friendly-fire filter in the damage path; the won test counts enemies; team paint is a colour-table change (OpenTM2's masks need the PC's colour order checked) | Rank 1 |
-| 6 | Online kill goal on Endurance (mode 7) | Unverified; practical to hard | M, after N12 | The network kill counts and messages exist (F15); the host re-deals start points (F7); add a goal and an end | N12, F1, F3 |
-| 7 | Survival (waves of computer cars) | Hard | L | Computer cars are made only at match set-up, so waves reuse dead records (F3); bosses need their own work | Ranks 1, 3 |
+| 6 | Online kill goal on Endurance (mode 7) | Unverified; practical to hard | M, after N12 | The network kill counts and messages exist (pilot 08 F15); the host re-deals start points (pilot 08 F7); add a goal and an end | N12; roadmap F1, F3 |
+| 7 | Survival (waves of computer cars) | Hard | L | Computer cars are made only at match set-up, so waves reuse dead records (pilot 08 F3); bosses need their own work | Ranks 1, 3 |
 | 8 | 16-car matches | Hard but bounded | L-XL | The eight groups of fixed limits in pilot 08's feasibility table | Phase 1 limits |
-| 9 | 3-4 player split screen | Hard | XL | 13 view-index guards, the per-view loop's limit `0xA0413C`, 2-entry per-view arrays, input for players 3 and 4 (F16) | |
-| 10 | More than 8 online players | Impractical for now | | 8-entry player arrays and DirectPlay's `dwMaxPlayers` 8 (F1, F14) | |
+| 9 | 3-4 player split screen | Hard | XL | 13 view-index guards, the per-view loop's limit `0xA0413C`, 2-entry per-view arrays, input for players 3 and 4 (pilot 08 F16) | |
+| 10 | More than 8 online players | Impractical for now | | 8-entry player arrays and DirectPlay's `dwMaxPlayers` 8 (pilot 08 F1, F14) | |
 
-- [ ] Add a short note on F1 and F3. More players online means more leavers and more stalls. F1 (host migration: keep
-      the match going when the host leaves) and F3 (DirectPlay's keepalive drops a PC whose game loop stalls, as in
-      fullscreen Alt-Tab) decide whether a 3-8 player online match survives. Their design is
+- [ ] Add a short note on roadmap F1 and F3. More players online means more leavers and more stalls. F1 (host
+      migration: keep the match going when the host leaves) and F3 (DirectPlay's keepalive drops a PC whose game loop
+      stalls, as in fullscreen Alt-Tab) decide whether a 3-8 player online match survives. Their design is
       [H07](H07-online-architecture.md)'s.
 
 ### Phase 4: the spec for the first mode
@@ -220,7 +220,7 @@ one ready to build. Deliver three things:
   `0x475E46` are already the mod's hooks. Chain onto the mod's code; never overwrite it.
 - **Time triples.** The PC counts 60 Hz ticks, three per PlayStation frame; OpenTM2's frame counts become 3 times as
   many ticks ([rosetta README](../rosetta/README.md)). The 420-tick delay is 7 seconds.
-- **One car per type.** A car type plays only once per match (F3; [pilot 06](../rosetta/06-car-slots-and-car-files.md)),
+- **One car per type.** A car type plays only once per match (pilot 08 F3; [pilot 06](../rosetta/06-car-slots-and-car-files.md)),
   so a forced Juggernaut car or duplicate cars are hard.
 - **Deaths outside the damage function.** Falls and leavers set HP directly ([ROADMAP_MAPPING B9](../ROADMAP_MAPPING.md)),
   so kill credit must handle "no killer"; the killer byte may be stale from an earlier life.
