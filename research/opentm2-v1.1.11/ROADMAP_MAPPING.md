@@ -6,9 +6,9 @@
 > and are not yet checked in game.
 
 **Verdict: OpenTM2 bears on 26 of the 38 roadmap items (rated Med or High below), almost always as documentation of
-the game's code, not as code to copy.** OpenTM2 runs the PlayStation game, but the 1997 PC exe turned out to be the same game underneath.
-Nine desk checks of the mod's own exe (the "rosetta pilots") found OpenTM2's PlayStation facts again in the PC exe,
-field by field.
+the game's code, not as code to copy.** OpenTM2 runs the PlayStation game, but the 1997 PC exe turned out to be the
+same game underneath. Nine desk checks of the mod's own exe (the "rosetta pilots") found OpenTM2's PlayStation facts
+again in the PC exe, field by field.
 
 - **The biggest change: 13 items rate High, and most of them now start from a located patch point instead of a
   search.** The clearest cases are N4 (OPPONENT AI fix), N5 (radar colours), N13 and F2 (difficulty), N16 (enemy
@@ -150,9 +150,9 @@ average 1.8 fix rounds.
 
 - **OpenTM2:**
   - A letter edge. `dark_edge` paints a ring of near-black (14, 14, 16) around lit text, so words read over anything
-    (`src/ui/options.c:17636-17638`; the colour at `:17663`). `text.c` outlines at max(1, size/14) pixels (`src/ui/text.c:279`). N1 wants
-    the opposite colours, a light ring around dark text: the same dilation with the colours swapped
-    ([05](subsystems/05-rendering-patches-late.md), [08](subsystems/08-ui-options.md)).
+    (`src/ui/options.c:17636-17638`; the colour at `:17663`). `text.c` outlines at max(1, size/14) pixels
+    (`src/ui/text.c:279`). N1 wants the opposite colours, a light ring around dark text: the same dilation with the
+    colours swapped ([05](subsystems/05-rendering-patches-late.md), [08](subsystems/08-ui-options.md)).
   - Text on results and shell screens. `gamefont.c` draws the battle font from the game's glyph tables and tints it
     texel x colour / 128, with 128 neutral (`src/ui/gamefont.c:127`; [09](subsystems/09-ui-modes-local-play.md)).
   - LIGHT CRT: nothing. OpenTM2 has no CRT filter.
@@ -208,15 +208,16 @@ average 1.8 fix rounds.
   ([08](subsystems/08-ui-options.md)).
 - **In the PC exe ([rosetta/02](rosetta/02-ai-and-difficulty.md) F13-F15):** the cause is found, in three parts.
   1. Every OPPONENT AI row except INFIGHTING acts only when the mod's mode byte `[0xE127C4]` is 3 and the settings
-     mode `[0x624EA8]` is 1 (the predicate at `0xE1769A`). In a Challenge Match (mode 3) the rows do nothing.
+     mode `[0x624EA8]` is 1 (the predicate at `0xE1769A`). In a Challenge Match (settings mode 3) the rows do nothing.
   2. FREEZE ALL is the only row that skips the whole AI update (the call at `0x4591B2`).
   3. NO ATTACKING and NO DRIVING block only the calls the mod rerouted. The fire timers set the fire byte
      themselves, and direct calls to the driving routine `0x418CF0` remain.
 - **A catch in that mode:** in exactly that configuration (mode byte 3, settings mode 1), the mod's opponent-cap tail
   `0xE12E5A` writes 0 to the computer-car count `[0x624EAA]` ([rosetta/06](rosetta/06-car-slots-and-car-files.md)
-  F13, [rosetta/08](rosetta/08-players-cars-and-match-rules.md) F12), and the mod's mode 3 starts at lab level 9
-  (`0xE12A8C`-`0xE12A95`). Apart from a path that writes the count itself (a one-opponent set-up at `0x4761BB`,
-  after the mod's `0xE13E32`), the rows may never meet a computer car. So the predicate's sense may be the main bug.
+  F13, [rosetta/08](rosetta/08-players-cars-and-match-rules.md) F12), and choosing mode byte 3 also sets the level to
+  lab level 9 (`0xE12A8C`-`0xE12A95`). Apart from a path that writes the count itself (a one-opponent set-up at
+  `0x4761BB`, after the mod's `0xE13E32`), the rows may never meet a computer car. So the predicate's sense may be the
+  main bug.
 - **Reuse:** knowledge. The pilot has done the mapping.
 - **Next steps:**
   - [ ] Before building, read the computer-car count `[0x50C2B0]` with the mod's mode at 3 in a tournament (settings
@@ -517,7 +518,8 @@ average 1.8 fix rounds.
     surfaces. The 7 is never read (the GRP's own count byte is), so only 58 and 8 bind a lab route.
   - Unlike OpenTM2's mod arena, the mod does not wrap the level getter `0x474508`, so every per-level rule sees 9 or
     13-20, not Holland's 7. For the AI this matters: on levels 13-20 both fire timers fall below 0, so a lined-up car
-    fires every frame, and the fire chance rises by 3 per level (17 + 3L = 56-77 before difficulty, capped at 100).
+    fires every frame, and the fire chance rises by 3 per level (17 + 3L = 56-77 for the default cars before
+    difficulty, capped at 100).
     OpenTM2 makes its mod arena answer 7 for exactly this reason (`src/mods/mod_arena.c:8-10`, `:280-285`).
   - The loaders always copy the full file size, so short files must be padded.
   - A reader, `terrain_dump.py`, is ready but untested on real files.
@@ -698,8 +700,8 @@ average 1.8 fix rounds.
   - Not yet driven by the record: the winner movie (a 14-entry table), the HUD name (by type), the password (cars
     0-11 only) and the line-up and car-select cards (F15-F20).
   - Two cars on the same base never meet in one match on the local selection paths: carIsSelectable's same-car test
-    `0xE117C0` rejects the second, since the model id is remapped to the base type. Network car picks were not
-    checked.
+    `0xE117C0` compares base types and rejects the second (with model ids remapped to the base type, both would share
+    one type's tables). Network car picks were not checked.
   - A true 16th type touches every list in the pilot's roadmap section.
 - **Reuse:** technique to port. The base-car method is already in use.
 - **Next steps:**
@@ -756,7 +758,8 @@ average 1.8 fix rounds.
     tie rule for near-equal depths.
   - [ ] Keep the mod's walk hook (`0x4B6780`) and insert hook (`0x49167C`) working, and trace its slot code
     `0x12A8822` first.
-  - [ ] Give other packet codes a rule, such as keeping their insertion order.
+  - [ ] Give other packet codes, and meshes with a fixed depth key (rosetta/07 F8), a rule, such as keeping their
+    insertion order.
 - **Effort:** Option B is S-M with no new data, against the "200 bytes of code + 128 KB of data" estimate.
 - **Confidence:** high for the cause; medium for Option B's result.
 
@@ -789,20 +792,26 @@ average 1.8 fix rounds.
 ### F2. AI DIFFICULTY 1-10
 
 - **OpenTM2:** only Easy, Medium and Hard, plus a "CPU logic" choice (`src/settings.c:292`,
-  `src/profile/battle.h:25`). Its technique: make the level read differently only inside the computer cars' movement
-  update, which changes the fire cadence without rewriting AI code (`src/mods/mod_arena.c:272-285`,
-  `src/vplus/secret_routes.c:126-132`; [10](subsystems/10-vplus-fixes-balance-ai.md),
-  [11](subsystems/11-vplus-features-routes-hud.md)).
+  `src/profile/battle.h:25`). It also fixes a retail bug: inside the computer cars' movement update, levels past 8
+  read as 7, because the two fire timers reach 0 or below there and computer cars fired every frame on Roof Tops
+  (`src/mods/mod_arena.c:272-285`, `src/vplus/secret_routes.c:126-132`; [10](subsystems/10-vplus-fixes-balance-ai.md),
+  [11](subsystems/11-vplus-features-routes-hud.md)). That clamp is a bug fix, not a difficulty lever.
 - **In the PC exe ([rosetta/02](rosetta/02-ai-and-difficulty.md), "What this means for the roadmap"):** a lever table
   with Easy, Medium and Hard values: the performance percent, the braking estimate, the fire interval, the fire chance,
   the fire timers and New York's chase chance. On top come the personality fields per car (rosetta/01). Three cautions:
   - The route-speed code tests exactly 75, 120 and 140; a new percent needs that code changed too.
   - The mood roll is inline at `0x42332D`, with no function entry to hook.
-  - Levels past 8 break the fire timers on the PC too, so a scale that raises the level needs OpenTM2's "levels past
-    8 read as 7" clamp.
-- **Reuse:** knowledge, plus a technique to port (the level clamp).
+  - The PC has the same fire timers: `(8 - L)*60 + 180` at `0x423A11`, `+ 120` at `0x423CCC`, and a copy of the
+    `+ 120` timer at `0x428156`. They reach 0 at level 10 (`+ 120`) and 11 (`+ 180`), so on arenas numbered 10 or
+    more computer cars fire every frame or nearly so: the secret arenas 10-12, and the mod's lab levels 13-20 (N17).
+    OpenTM2's fix ports as a technique: make the level getter `0x474508` answer 7 for levels past 8 while
+    `0x422E08` runs, or patch the three timer sites. A difficulty scale should not raise the level: that clamp would
+    undo it, and the level also picks the arena and feeds the fire interval and the fire chance. Scale the timer
+    constants (8, 180, 120) instead, with a floor above 0.
+- **Reuse:** knowledge, plus a technique to port (the level clamp, as a bug fix).
 - **Next steps:**
-  - [ ] Write the 1-10 specification on the lever table ([H02](handoffs/H02-ai-difficulty-system.md)).
+  - [ ] Write the 1-10 specification on the lever table (planned handoff H02; see the
+    [handoff list](README.md#handoffs)).
   - [ ] Implement it in stages: percent and fire chance first, then the personality scaling.
   - [ ] Measure each step with N14's bot and rate the settings with OpenSkill.
 - **Effort:** M. The levers are located, so the work is design, a few builds and measurement.
@@ -828,14 +837,18 @@ average 1.8 fix rounds.
 ### F4. Camera view 4 (far view) may freeze online
 
 - **OpenTM2:** the shape of the camera update (`decomp/patches/0001-port-hooks.patch:40-61`), which helped the pilot
-  find the PC's. Its other freeze ideas (drawing changes the simulation, silent render limits) were tested by the
-  pilots and mostly ruled out for the PC (below).
+  find the PC's. Its other freeze ideas (drawing changes the simulation, silent render limits) were checked by the
+  pilots and look unlikely on the PC (below).
 - **In the PC exe:**
-  - In a network game the camera code skips view 4's update: `0x43CDF8: call 0x4632B0; test al, al; jne 0x43DA61`. So
-    the far view most likely stops following the car. By its layout this is stock code
-    ([rosetta/05](rosetta/05-radar-views-hud.md) F13, F14).
-  - The AI update does not read the camera (rosetta/05 F16). None of the PS1's render limits exists on the PC
-    ([rosetta/07](rosetta/07-draw-order-and-depth.md)).
+  - In a network game the camera code skips view 4's update: `0x43CDF8: call 0x4632B0; test al, al; jne 0x43DA61`,
+    where `0x4632B0` is the DirectPlay session test. So the far view most likely stops following the car. By its
+    layout this is stock code ([rosetta/05](rosetta/05-radar-views-hud.md) F13, F14). The project's own earlier
+    research had already pointed at `0x43CDF8`; the pilots add the session test and the stock layout.
+  - The AI update does not read the camera (rosetta/05 F16). The PS1 caps OpenTM2 lists (280 mesh entries, a
+    `0x17CF0`-byte packet buffer, far 4800) were not found in the PC exe, which makes those freeze ideas unlikely
+    ([rosetta/07](rosetta/07-draw-order-and-depth.md)). They are not fully ruled out: the emitter callers' list sizes
+    were not traced, the stock packet buffers (about `0x30CF0` bytes, inferred) had no end check, and a loop in a
+    slot list remains a possible hang.
 - **Reuse:** knowledge.
 - **Next steps:**
   - [ ] On two PCs, in view 4, log car 0's camera position (`0x5030BC`-`0x5030C4`) and its position
@@ -843,7 +856,7 @@ average 1.8 fix rounds.
   - [ ] Fix: remove the 6-byte `jne` at `0x43CDFF`, or map view 4 to view 1 (the same far offset) in the mod's view
     cycle tables (`0xE102C0`, `0xE102D0`) during network games.
   - [ ] Test any change on two PCs; the 1997 developers' reason for the test is unknown.
-- **Effort:** S plus one two-PC check, instead of open-ended diagnosis.
+- **Effort:** S plus one two-PC check. The suspect was already known, so OpenTM2 saves little here.
 - **Confidence:** medium. The code is clear; that it is "the freeze" is a hypothesis.
 
 ### F5. TM1, Jet Moto and Warhawk content
@@ -1002,25 +1015,34 @@ average 1.8 fix rounds.
 
 - **OpenTM2:** its game still steps 20 times a second, and in-between frames are drawn from blended poses
   (`src/vplus/interp.c:1-8`). After a stall over 0.25 s the frame clock restarts instead of catching up
-  (`src/main.c:442-443`). Hor+ widescreen patches the camera-view table's rows (`src/vplus/wide.c:1-12`). Scaling
+  (`src/main.c:442-443`). Hor+ widescreen squeezes the cameras' x axis by k, opens the side cull planes and shows the
+  frame stretched by k; it does this by patching the camera-view table's rows (`src/vplus/wide.c:1-12`). Scaling
   rules for the picture (integer nearest, sharp bilinear) are in `psyz-29-smooth-present-scale.patch`
   ([04](subsystems/04-rendering-core.md), [05](subsystems/05-rendering-patches-late.md)).
 - **In the PC exe:**
-  - Timers count 60 Hz ticks. The tick getter floors 60/fps to at least 1 tick per frame, and a few counters run per
-    frame ([rosetta/03](rosetta/03-weapons-and-specials.md) F1). Above 60 fps, a world update on every drawn frame
-    would run the game fast.
-  - The PS1 camera-view table is not in the PC exe ([rosetta/05](rosetta/05-radar-views-hud.md) F15). Hor+ there
-    means changing the projection's x scale (`0x9F7818`) and widening the clipper's side planes
-    ([rosetta/07](rosetta/07-draw-order-and-depth.md) F11, F12). Either squeeze x and stretch the 640x480 picture,
-    as OpenTM2 does, or keep the scale on a wider render target.
+  - Timers count 60 Hz ticks. The frame function sets the ticks to 60 / fps (integer division, with fps held to 12 ..
+    `[0xA0365C]`, 60 in x97n), at least 1, and the getter `0x4931D4` returns them; a few counters run per frame
+    ([rosetta/03](rosetta/03-weapons-and-specials.md) F1). So a world update on every drawn frame above 60 fps would
+    run the game fast. The mod's own frame-rate code already manages this: its GAME SPEED options include NORMAL 120
+    and 240 FPS, and it writes the tick word `[0x4E8300]` and the fps `[0x4E8304]` itself (for example at
+    `0x12C7D55`-`0x12C7D5F`).
+  - The PS1 camera-view table is not in the PC exe ([rosetta/05](rosetta/05-radar-views-hud.md) F15), so OpenTM2's
+    table patch does not port. Its method maps onto a hook the mod already has: both exits of the vertex transform
+    (`0x48C6B3`, `0x48C73F`) go to `0xE10D00`, which multiplies view-space x by k = `[0x9F780C]` x 4/3 /
+    `[0x9F7808]` when k is below 1, before the clipper's side planes ([rosetta/07](rosetta/07-draw-order-and-depth.md)
+    F7). A squeeze there narrows both the projection and the side-plane test. With k taken from the DESKTOP mode's
+    aspect, it should give Hor+ on a stretched 640x480 frame with no separate change to `0x9F7818` or the clipper
+    (to confirm).
 - **Reuse:** knowledge.
 - **Next steps:**
-  - [ ] At 60, 120 and 240 fps, read the tick word `[0x4E8300]` and the fps `[0x4E8304]` and time a known event. The
-    game speed must not change.
+  - [ ] Regression-test the mod's pacing: at 60, 120 and 240 fps, read the tick word `[0x4E8300]` and the fps
+    `[0x4E8304]` and time a known event. The game speed must not change.
   - [ ] Compare the frame-rate code with OpenTM2's rules: snap above 400 units (cameras 512), restart the clock after
     a stall.
-  - [ ] For true widescreen in the DESKTOP modes, follow [FEATURE_GAPS.md](FEATURE_GAPS.md) rank 17.
-- **Effort:** S for the checks; Hor+ stays L.
+  - [ ] For Hor+ in the DESKTOP modes, start from the hook `0xE10D00`: read what `[0x9F7808]` and `[0x9F780C]` hold
+    in each mode, then check the other emitters and the 2D and billboard paths. See
+    [FEATURE_GAPS.md](FEATURE_GAPS.md) rank 18.
+- **Effort:** S for the checks. Hor+ was rated L; it may be less, because the squeeze hook exists (to confirm).
 - **Confidence:** medium.
 
 ### B7. Shadows (x97k, x97l fixes)
@@ -1085,7 +1107,8 @@ average 1.8 fix rounds.
 - **Reuse:** tooling.
 - **Next steps:**
   - [ ] CHECK.bat prints the exe hash; release pages carry SHA-256 sums.
-  - [ ] Validate the original `TM2.EXE` before patching ([H13](handoffs/H13-distribution-without-game-files.md)).
+  - [ ] Validate the original `TM2.EXE` before patching (planned handoff H13; see the
+    [handoff list](README.md#handoffs)).
 - **Effort:** S.
 - **Confidence:** high.
 
@@ -1096,8 +1119,9 @@ The roadmap has no audio item, but the pilots found the whole audio path
 DirectSound from one sound bank (at most 70 waves). The mod already plays a WAV file through the game's DirectSound
 object (WALL SOUND). OpenTM2's rules for replacing CD tracks with files carry over as a design: a start past the first
 second is a resume; report positions inside the game's own track; stop the old song at once
-(`src/runtime/cd_audio.c:197-232`, `:321-334`). Music from files is rank 1 in
-[FEATURE_GAPS.md](FEATURE_GAPS.md#4-priorities-value-x-effort); see [H15](handoffs/H15-audio-and-music.md).
+(`src/runtime/cd_audio.c:197-232`, `:321-334`). Music from files is rank 5 in
+[FEATURE_GAPS.md](FEATURE_GAPS.md#4-priorities-value-x-effort); see planned handoff H15 in the
+[handoff list](README.md#handoffs).
 
 ## What does not carry over
 
@@ -1106,12 +1130,12 @@ The pilots checked these OpenTM2 facts and techniques in the PC exe and found th
 | OpenTM2 fact or technique | What the PC exe has instead | Affects | Source |
 |---|---|---|---|
 | Near polygons cut at screen-space midpoints (70, or 20 in split screen) | 3D float clipping; polygons with a largest depth of 1.0 or less dropped | D1 | [rosetta/07](rosetta/07-draw-order-and-depth.md) F11 |
-| Render limits: 280 mesh entries, a `0x17CF0`-byte packet buffer, far 4800, GTE saturation | None found; far plane 300, 500 or 65536 by the detail option | F4 | rosetta/07 F16, F17 |
-| Hor+ through the camera-view table's rows (`src/vplus/wide.c`) | The table's words are absent | B6 | [rosetta/05](rosetta/05-radar-views-hud.md) F15 |
+| Render limits: 280 mesh entries, a `0x17CF0`-byte packet buffer, far 4800, GTE saturation | None found (the emitter callers' list sizes were not traced); far plane 300, 500 or 65536 by the detail option | F4 | rosetta/07 F16, F17 |
+| Hor+ through the camera-view table's rows (`src/vplus/wide.c`) | The table's words are absent; the method maps onto the mod's x-squeeze hook `0xE10D00` | B6 | [rosetta/05](rosetta/05-radar-views-hud.md) F15, rosetta/07 F7 |
 | A "can't be seen" AI throttle | No throttle: every live computer car updates each frame | F4, N14 | [rosetta/02](rosetta/02-ai-and-difficulty.md) F13 |
 | Text tinted through the font template (`fontSetColor`) | An empty function | D2, N1 | rosetta/05 F18 |
 | Finer slots by lowering a mesh's shift | The shift also scales the PC's near and far planes; scale the key instead | D11 | rosetta/07 |
-| Fire interval base 80 | Base 300, same shape | N13, F2 | rosetta/02 F4 |
+| Fire interval base 80 | Base 300, same shape (medium confidence: the PS1's base still needs the decomp to settle) | N13, F2 | rosetta/02 F4 |
 | Acceleration at stats `+0xAC` | `+0xA8` | N16 | [rosetta/01](rosetta/01-car-stats.md) |
 | Record sizes `0x814` and `0x854`, settings block layout | `0x898` and `0x880`; difficulty at settings `+0x28` | N12, N14 | rosetta/02 F1, F14 |
 | A core sound bank plus one per arena | One bank, `GRY\UA2C.GRY` (a merge is inferred) | audio | [rosetta/09](rosetta/09-audio-and-music.md) F10 |
@@ -1119,8 +1143,8 @@ The pilots checked these OpenTM2 facts and techniques in the PC exe and found th
 | Rollback, resync, host migration on its own UDP netcode | DirectPlay; adopting OpenTM2 is the realistic path for these | F1, F3, N12 | [12](subsystems/12-netcode.md), [STRATEGY.md](STRATEGY.md) |
 
 The pilots also found PC-only facts that OpenTM2 does not document: the difficulty's performance percent (75, 120,
-140), the gun muzzle offsets in the stats block, the stock network skip of view 4, and 60 Hz timers (three ticks per
-PS1 frame).
+140), the gun muzzle offsets in the stats block, the network skip of view 4 (stock by its layout), and 60 Hz timers
+(three ticks per PS1 frame).
 
 ## Sources
 
