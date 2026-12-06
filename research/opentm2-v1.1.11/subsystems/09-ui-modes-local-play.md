@@ -5,7 +5,7 @@
 
 ## Summary
 
-This slice is OpenTM2's "play the game differently" layer. No new mode is a new game code path: every Challenge Match, Survival run and custom or Versus tournament stage runs inside the game's challenge mode (session mode 3), reshaped by about 30 wrapped PS1 functions (`wrap:` entries in `src/overrides.json`) covering round end, enemy counts, AI targets, weapons, pickups, energy attacks, HUD messages, radar and the car load. The UI primitives (`draw.c`, `text.c`, `gamefont.c`) are small C on SDL3 and stb_truetype; `gamefont.c` re-implements the game's `fontPrint`, documenting the battle font format and tint rule. `four.c` shows what 3-4 player split screen costs: extra human records, view-mode rows, frame records, order tables, HUD and radar copies, pad tables and sound instances. Photo mode and the podium share one technique: copy the guest machine, re-render the frozen world from a custom camera, restore. Shipped features are mature (dated playtests, scripted scenarios), but 16 cars, texture banks, posed podium cars and per-human input need the decomp "hybrid" build, whose docs are missing here. For the TM2 PC mod the value is knowledge (PS1 anchors for a PS1-to-PC map, per-arena limits), portable techniques (outlined text, font tint, CLUT recolour, re-render camera, input timing) and a blueprint for modes the PC game lacks; code reuse is small.
+This slice is OpenTM2's "play the game differently" layer. No new mode is a new game code path: every Challenge Match, Survival run and custom or Versus tournament stage runs inside the game's challenge mode (session mode 3; a two-player Challenge Match with no computer cars uses the game's head-to-head mode 4), reshaped by about 30 wrapped PS1 functions (`wrap:` entries in `src/overrides.json`) covering round end, enemy counts, AI targets, weapons, pickups, energy attacks, HUD messages, radar and the car load. The UI primitives (`draw.c`, `text.c`, `gamefont.c`) are small C on SDL3 and stb_truetype; `gamefont.c` re-implements the game's `fontPrint`, documenting the battle font format and tint rule. `four.c` shows what 3-4 player split screen costs: extra human records, view-mode rows, frame records, order tables, HUD and radar copies, pad tables and sound instances. Photo mode and the podium share one technique: copy the guest machine, re-render the frozen world from a custom camera, restore. Shipped features are mature (dated playtests, scripted scenarios), but 16 cars, texture banks, posed podium cars and per-human input need the decomp "hybrid" build, whose docs are missing here. For the TM2 PC mod the value is knowledge (PS1 anchors for a PS1-to-PC map, per-arena limits), portable techniques (outlined text, font tint, CLUT recolour, re-render camera, input timing) and a blueprint for modes the PC game lacks; code reuse is small.
 
 ## Files
 
@@ -32,9 +32,9 @@ This slice is OpenTM2's "play the game differently" layer. No new mode is a new 
 
 - Pages are composed on the CPU into an RGB888 `Image` at window size and shown with `Psyz_VideoSetDisplayRGB24` (`src/ui/draw.h:1-2`, `src/ui/options.c:10606`); the game is stopped meanwhile (`src/ui/ui.h:9-13`).
 - Primitives (`src/ui/draw.c`): bilinear `draw_image` (51-80); `draw_image_keyed`, a premultiplied blend skipping key-colour texels (82-115); `draw_rotated` for dealt cards (188-223); `draw_fill`, `draw_darken_x`, `draw_blurred` (16x12 average then upscale) and `image_save_bmp` (117-186). Per-pixel float on one thread: slow at high resolution (the line-up had to cache landed cards, `docs/CUSTOM_BATTLE.md:474-477`).
-- `text.c` glyph sources: `fonts/flexure.atlas` (magic `TM2GLYF1`, 13-int glyph records, kerning triplets, 8-bit signed-distance pixels; `src/ui/text.c:26-71`), Flexure being the game's menu face, licensed by T26 for this port only; Averia Serif Libre (OFL) via stb_truetype as fallback (`text.c:73-102`).
+- `text.c` glyph sources: `fonts/flexure.atlas` (magic `TM2GLYF1`, 13-int glyph records, kerning triplets, 8-bit signed-distance pixels; `src/ui/text.c:26-71`), Flexure being the game's menu face, licensed by T26 for this port and its derivatives only; Averia Serif Libre (OFL) via stb_truetype as fallback (`text.c:73-102`).
 - `text_draw` (`text.c:273-354`): rasterise coverage, stamp it for weight, sharpen signed-distance edges with `(t-0.5)*2.2+0.5` (`text.c:323-327`), dilate by `r = max(1, size/14)` with a separable max filter (`text.c:225-242, 279`), then per pixel: drop shadow offset `r+1` down-right at 150/255 black, black outline, coloured fill with a top-to-bottom gradient over the letter body (0.72 of ascent) (`text.c:328-352`). ':', i/j and '=' are rebuilt from Flexure parts to match the game's marks (`text.c:250-271`).
-- `gamefont.c` follows the game's `fontPrint` (PS1 `0x80113724`) and `fontMapUsefulCharacter` (`0x80113500`) (`src/ui/gamefont.c:3-9, 58-79`): '.' becomes ';', '!' '\', ',' '^', apostrophe '`', '*' '{'; codes '0'..'|' are glyphs 0..76, others glyph 47 (blank); glyph bottom at cursor y + y offset; advance = width + font spacing. The grey sheet is tinted `texel * colour / 128` (`gamefont.c:127`). Data from `tools/art/ui_assets.py`: UAFONT1.TIM (CPFONT.TIM below), 4x upscaled, magenta transparent; glyph tables in the PS1 exe at `0x8016297C` (fonts 0, 1, 5), `0x80162B4C` (6), `0x80162D58` (shell font 2), 6 bytes a glyph: u, v, w, h, s16 y offset (`ui_assets.py:264-270`).
+- `gamefont.c` follows the game's `fontPrint` (PS1 `0x80113724`) and `fontMapUsefulCharacter` (`0x80113500`) (`src/ui/gamefont.c:3-9, 58-79`): '.' becomes ';', '!' '\', ',' '^', apostrophe '`', '*' '{'; codes '0'..'|' are glyphs 0..76, others glyph 47 (blank); glyph bottom at cursor y + y offset; advance = width + font spacing. The grey sheet is tinted `texel * colour / 128` (`gamefont.c:127`). Data from `tools/art/ui_assets.py`: UAFONT1.TIM (CPFONT.TIM below), 4x upscaled, magenta transparent; glyph tables in the PS1 exe at `0x8016297C` (fonts 0, 1, 5), `0x80162B4C` (6), `0x80162D58` (shell font 2), 6 bytes a glyph: u, v, w, h, s16 y offset (`ui_assets.py:264-271`).
 
 ### 2. Options beside an online match: menu_fiber.c
 
@@ -60,25 +60,25 @@ Online nobody pauses, so the Options loop runs on a Windows fiber (`CreateFiberE
 
 ### 5. Every human's input: humans.c (hybrid build only)
 
-- With the decomp symbols `portHumanPad`, `portHumanSteer`, `portHumanThrottle`, `portHumanBindings`, `portHumanLocal` (`src/vplus/humans.c:43-58`), each step writes every human's input word, steering 0..4096 and throttle 0..4096 with flags (`0x8000` trade, `0x4000` jump safety, `0x2000` armed) (`humans.c:324-419`). Every machine uses the bare Standard table; each player's bindings are translated on their own machine (`humans.c:152-213`), which ended online desyncs.
+- With the decomp symbols `portHumanPad`, `portHumanSteer`, `portHumanThrottle`, `portHumanBindings`, `portHumanLocal` (`src/vplus/humans.c:43-58`), each step writes every human's input word, steering 0..4096 and throttle 0..4096 with flags (`0x8000` trade, `0x4000` jump safety, `0x2000` armed) (`humans.c:324-419`). Every machine uses the bare Standard table; each player's bindings are translated on their own machine (`humans.c:152-213`), which ended the online desyncs from mismatched button tables.
 - Energy-code fix (`humans.c:270-321`): the game reads the D-pad once a step (50 ms) and counts a direction only after a step with no direction ("armed", carReadMoveCodes, record `+0xF0`), so taps between steps were lost; humans.c watches every VBlank and sends "armed" in the input.
 - Online, `OPT_RADAR_AI` puts computer cars on every radar (retail: player 1's only) (`humans.c:19, 61-73`).
 
 ### 6. The modes on top of the game
 
 - Data model (`src/profile/battle.h:27-116`): `GameType` (mode, respawn, drivers, teams, friendly fire, weapons, `ammo[7]`, `refill[7]`, roulette, energy attacks, pickups, specials, `ai_targets`, hazards, fall-off, per-mode options) and `MatchSetup` (arena 0..11, up to 15 opponents, difficulty 0..2, lives, kills, time, points, teams); 24 user types in `[game_type1..24]` (`docs/CUSTOM_BATTLE.md:375`); `CustomTour` and a 16-entry `BattlePlaylist` (`battle.h:156-201`).
-- Flow: the game's level select `0x8012FD30` and opponent select `0x80131EEC` are wrapped to jump to the globe `0x801334E8` (`src/ui/options.c:16970-16998`). Challenge mode plays rounds until Quit, so the port ends the match and counts kills itself (`CUSTOM_BATTLE.md:166-168`). Custom tournament stages are Challenge Matches because the game's tournament ties the arena to the level number and hangs Minion, Dark Tooth, next-level text, the Easy stop and the ending on it (`docs/CUSTOM_TOURNAMENT.md:35-38`). The card deal `0x8012A910` (9 cards, layouts `0x80164618`) is replaced past 9 cars (`options.c:19664-19700`).
+- Flow: the game's opponent select `0x80131EEC` is wrapped to take the match page's opponents and go on to the globe `0x801334E8`; its level select `0x8012FD30`, reached by backing out of car select, returns to the match's page (`src/ui/options.c:16969-16980, 16982-17041, 17196`). Challenge mode plays rounds until Quit, so the port ends the match and counts kills itself (`CUSTOM_BATTLE.md:166-168`). Custom tournament stages are Challenge Matches because the game's tournament ties the arena to the level number and hangs Minion, Dark Tooth, next-level text, the Easy stop and the ending on it (`docs/CUSTOM_TOURNAMENT.md:35-38`). The card deal `0x8012A910` (9 cards, layouts `0x80164618`) is replaced in every Challenge Match and in a tournament past 9 opponents (`options.c:19663-19700`).
 - Rule hooks (all `wrap:` in `src/overrides.json`):
 
 | PS1 address | Function | What the modes do with it | Source |
 |---|---|---|---|
-| 0x8011E214 | roundIsWon | hold the game's win while the port decides (2+ players, boss waves) | overrides.json:127, fixes.c:8146-8151 |
+| 0x8011E214 | roundIsWon | hold the game's win while the port decides (2+ players in challenge mode) | overrides.json:127, fixes.c:7378-7381, 8142-8151 |
 | 0x8011C248 / 0x8011E16C | aiCarsRemaining / "Enemies: N" | teams count other teams only; add respawns, Survival waves, bosses | overrides.json:50-51, fixes.c:3349-3375 |
 | 0x8011BBD4 | aiCarDamageUpdate(i) | computer-car lives and respawn timing | overrides.json:49, fixes.c:3331-3347 |
 | 0x8011C8E4 | humanCarNearest(pos, exclude) | teams: nearest player of another team | overrides.json:101, fixes.c:2001-2037 |
 | 0x80103CA0 | aiWeaponFireDecide | Gun Game: computer cars fire their level's weapon | overrides.json:43, CUSTOM_BATTLE.md:596-598 |
 | 0x800F7D54 | aiFollowRouteTarget | King of the Hill: the hill as route aim point | overrides.json:63, CUSTOM_BATTLE.md:233-240 |
-| 0x8010388C / 0x800FDCAC | weaponTick / weaponBlockInit | infinite, refill, roulette, spawn weapons | overrides.json:42, 44 |
+| 0x8010388C / 0x800FDCAC | weaponTick / weaponBlockInit | start weapons and special recharge per game type (weaponBlockInit); a player held by a tornado or claw can still fire (weaponTick); infinite weapons are set at round start and refill/roulette run each battle frame, outside these wraps | overrides.json:42, 44, fixes.c:1438-1440, 1577-1592, 1679-1715, 1764-1811 |
 | 0x8010AE04 / 0x8010AED0 | pickupReset / pickupRespawnTick | pickup kinds, period, health and turbo off | overrides.json:38-39 |
 | 0x801046FC | weaponFireEnergyAttack | energy attacks on/off | overrides.json:41 |
 | 0x800DECA8 | carReadMoveCodes | code input, trade code | overrides.json:58 |
@@ -86,7 +86,7 @@ Online nobody pauses, so the Options loop runs on a Windows fiber (`CreateFiberE
 | 0x80121A2C | bitmapParseContainer | team paint as each car's textures load | overrides.json:60, fixes.c:7082-7088 |
 | 0x8012E908 / 0x8012F5F8 / 0x801307EC / 0x8012BE5C | 1P menu / 2P menu / car select / session runner | new menu items, live car select, results | overrides.json:96-98, 114 |
 
-  Respawns use humanCarPlaceAtStart `0x800FD6C4` and aiPlaceOnRouteNode `0x800F6518` (`CUSTOM_BATTLE.md:102-103`). Kill credit: the game writes a car's killer byte only when an attacker destroys it and never clears it, so the port clears it at each death and credits the last hitter within 6 s (`CUSTOM_BATTLE.md:183-195`).
+  Respawns use humanCarPlaceAtStart `0x800FD6C4` for players (the start point farthest from the others) and aiCarStart `0x800FFEFC` for computer cars; the falling-off rescue uses humanCarPlaceAtStart and aiPlaceOnRouteNode `0x800F6518` (`CUSTOM_BATTLE.md:102-103`; `fixes.c:1835, 2471-2498, 3444`). Kill credit: the game writes a car's killer byte only when an attacker destroys it and never clears it, so the port clears it at each death and credits the last hitter within 6 s (`CUSTOM_BATTLE.md:183-195`).
 
 ### 7. Podium and team paint
 
@@ -109,9 +109,9 @@ Online nobody pauses, so the Options loop runs on a Windows fiber (`CreateFiberE
 | LCS, Deathmatch, Juggernaut, Gun Game, Hunted, King of the Hill | the six rule sets | CUSTOM_BATTLE.md:33-39, 170-266 | shipped (moving hill: unknown) |
 | Teams 2-4 | friendly fire, team paint, team AI | CUSTOM_BATTLE.md:299-321, 483-488 | shipped |
 | Kill streaks, kill feed, scoreboard, results | Unreal Tournament-style streaks | CUSTOM_BATTLE.md:143-168, 351-369 | shipped |
-| Lobby | local and online, teams, cars | CUSTOM_BATTLE.md:270-295 | partial (draft) |
-| Survival | 10 rounds, Dark Tooth final boss on any arena | CUSTOM_BATTLE.md:330-335, 379-404 | shipped |
-| Custom Tournament | 6-8 stages, bosses, roster, lives | CUSTOM_TOURNAMENT.md:7-54 | shipped |
+| Lobby | local and online, teams, cars | CUSTOM_BATTLE.md:270-295, NETWORK_MENUS.md:5-7, 77-78 | shipped (the doc's draft-1 "not yet" list is stale) |
+| Survival | 10 rounds, Dark Tooth final boss on any arena | CUSTOM_BATTLE.md:330-335, 379-404 | shipped (Dark Tooth boss: hybrid only; the plain build keeps Minion) |
+| Custom Tournament | 6 or 8 stages, bosses, roster, lives | CUSTOM_TOURNAMENT.md:7-54 | shipped |
 | Versus Tournament + podium | online stages, boss rounds, podium | CUSTOM_TOURNAMENT.md:18-29, podium.c | shipped |
 | Network menus | browser, host, lobby, playlist vote, host migration | NETWORK_MENUS.md:3-80 | partial (master server to come; doc partly stale) |
 | 16 cars, duplicates, texture banks | more cars and types per arena | CUSTOM_BATTLE.md:504-585 | shipped (hybrid only) |
@@ -123,18 +123,18 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 
 **Data and records**
 
-- Session settings `0x8016475C`: `+0` mode (2 co-op tournament, 3 challenge, 4 two-player Deathmatch; 0-1 undocumented), `+4` humans, `+5` opponents, `+8/+9` players 1-2 cars, `+24` level (`four.c:21, 64-68, 106, 117, 134`; `podium.c:90`). settingsGetOpponentCar `0x8013783C` (`four.c:171`).
-- humanCars `0x80187B10`, `0x814` a record (retail holds 2): `+0x90` type, `+0x14C` stats, `+0x1F0` HP, `+0x6FC` x/y/z, `+0x710` heading 0..4095, `+0xD9..+0xDB` view hotkeys, `+0xF0` move-code armed (`cars.h:23`; `four.c:660-716, 845`; `photo.c:415-417`; `humans.c:276-277`).
-- aiCars `0x80188B5C`, 9 x `0x854`: `+0x30` type, `+0x6C` destroyed, `+0x4FC` stats, `+0x5A0` HP, `+0x73C` position (`cars.h:24, 38`; `four.c:838-851`). aiCarObjects `0x80188B38`, humanCarObjects `0x80180FEC`, object `+8` visible (`podium.c:218-221, 378-384`).
-- Stats block: `+0x42` ride height, `+0x46` roof, `+0x48` wheel track, `+0x4E/+0x50` front/rear axle (`podium.c:206-212`).
+- Session settings `0x8016475C`: `+0` mode (1 tournament, 2 co-op tournament, 3 challenge, 4 two players against each other with no computer cars, the game's Deathmatch; 0 undocumented), `+4` humans, `+5` opponents, `+8/+9` players 1-2 cars, `+24` level (`four.c:21, 64-68, 106, 117, 134`; `podium.c:90`; `options.c:11776, 12974, 12994, 15907`). settingsGetOpponentCar `0x8013783C` (`four.c:171`).
+- humanCars `0x80187B10`, `0x814` a record (retail holds 2): `+0x90` type, `+0x14C` stats, `+0x1F0` HP, `+0x6FC` x/y/z, `+0x710` heading 0..4095, `+0xD9..+0xDB` view hotkeys, `+0xF0` move-code armed (`rebase_table.h:16`; `cars.h:23`; `four.c:660-716, 845`; `podium.c:204`; `photo.c:415-417`; `humans.c:276-277`).
+- aiCars `0x80188B5C`, 9 x `0x854`: `+0x30` type, `+0x6C` destroyed, `+0x4FC` stats, `+0x5A0` HP, `+0x73C` position (`cars.h:24, 38`; `four.c:838-851`; `fixes.c:3335`; `podium.c:204`). aiCarObjects `0x80188B38`, humanCarObjects `0x80180FEC`, object `+8` visible (`podium.c:218-221, 378-384`; `rebase_table.h:17`).
+- Stats block: `+0x42` ride height, `+0x46` roof, `+0x48` wheel track, `+0x4E/+0x50` front/rear axle (`podium.c:206-212, 414-417`).
 - humanCarTotal `0x80181014`, aiCarTotal `0x8018101C`, gameMode `0x80180FC4` (`humans.c:22`; `four.c:839`).
-- Views: view-mode table `0x8017EC44`, `0x60` a row (row 1 full, 2 top half, 5 left half); frame records in `0x80` pairs at `0x8018118C` (view 1), `0x8018128C` (view 2), `0x8018138C/0x8018140C` (mirror): `+0` order table, `+0x10` DRAWENV, `+0x6C` DISPENV (`four.c:369-397`; `photo.c:105-133`).
-- HUD: hudPlayerRecords `0x801828F0` (1900 bytes each), hudRadars `0x801837C8` (`0x370` = `0x70` + 12 blips x `0x40`), hudMessageTextSprites `0x80181E34` (`four.c:760-761`; `CUSTOM_BATTLE.md:500-501`).
+- Views: view-mode table `0x8017EC44`, `0x60` a row (row 1 full, 2 top half, 5 left half); frame records in `0x80` pairs at `0x8018118C` (view 1), `0x8018128C` (view 2), `0x8018138C/0x8018140C` (mirror): `+0` order table, `+0x10` DRAWENV, `+0x6C` DISPENV (`rebase_table.h:36`; `four.c:369-397`; `photo.c:105-133`).
+- HUD: hudPlayerRecords `0x801828F0` (1900 bytes each), hudRadars `0x801837C8` (`0x370` = `0x70` + 12 blips x `0x40`), hudMessageTextSprites `0x80181E34` (`rebase_table.h:32-33`; `four.c:760-761`; `CUSTOM_BATTLE.md:500-501`).
 - Pickups: one timer (pickupRespawnTick `0x8010AED0`), a random spot back every 200 frames; kinds 417 full health, 418 a third, 430 turbo (`CUSTOM_BATTLE.md:93-96`). vramTexSlots `0x80181034`, 20-byte slots (`fixes.c:7153-7155`).
 
 **Behaviours and constants**
 
-- Limits: 11 cars (2 human + 9 computer records); start points LA 10, Moscow 10, Paris 11, Amazonia 11, New York 10, Antarctica 15, Holland 15, Hong Kong 14; car models packed after the arena in a 737,300-byte area with no bounds check (`CUSTOM_BATTLE.md:82-92`). VRAM car types: Paris 8 to Moscow and Holland 14 (`CUSTOM_BATTLE.md:418-421`); Dark Tooth's 31 images take about 7 cars' room (`CUSTOM_BATTLE.md:394-397`).
+- Limits: 11 cars (2 human + 9 computer records); start points LA 10, Moscow 10, Paris 11, Amazonia 11, New York 10, Antarctica 15, Holland 15, Hong Kong 14; car models packed after the arena in a 737,300-byte area with no bounds check (`CUSTOM_BATTLE.md:82-92`). VRAM car types: Paris 8 to Moscow and Holland 14 (`CUSTOM_BATTLE.md:418-421`); Dark Tooth's 31 images take about 7 cars' room (`CUSTOM_BATTLE.md:121-123, 394-397`).
 - Timing: 20 steps a second in one-player, 15 in co-op (`port_config.c:54-56`); the D-pad is read once a step with the "armed" rule (`humans.c:270-277`); death delay 420 VBlanks (`CUSTOM_BATTLE.md:444-446`).
 - Radar: a car within 400 height units is plotted every frame, else on 1 frame in 5; blips are LINE_F2 packets whose code is set once (`four.c:826-834`; `CUSTOM_BATTLE.md:220-222`).
 - Energy attacks 100-106: freeze, mines, napalm, shield, jump, invisibility, Minion's volley; any car can fire them (`CUSTOM_BATTLE.md:97-98`).
@@ -142,7 +142,7 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 - streaksDraw `0x800D8230` also runs weaponDropsUpdate and weaponFlameUpdate, once per view (`four.c:485-488`).
 - Retail weaponTick reportedly refills a computer car's ammo to 1 every tick (`CUSTOM_BATTLE.md:597-598`; medium confidence).
 - Retail tournament: level number = arena; Minion after Amazonia, Dark Tooth last (`CUSTOM_TOURNAMENT.md:31, 36-38`).
-- Car identities: type = index << 4 (`0x10` Sweet Tooth .. `0xF0` Dark Tooth; `podium.c:285-289`); car-select order starts at Roadkill (`podium.c:290-296`); disc codes HH, OT, WH, MG, PV, TH, SP, RK, IR, AX, FL, HS, ST, MN, BB (`tools/art/team_masks.py:34-36`). Specials masks `0x6BBA`/`0x2B22` by bit (type >> 4); most special damage on one car: Thumper 47, Mr. Grimm and Roadkill 40, Minion 37, Shadow 25 (`battle.h:86-93`).
+- Car identities: type = index << 4 (`0x10` Sweet Tooth .. `0xF0` Dark Tooth; `podium.c:285-289`); car-select order starts at Roadkill (`podium.c:290-296`); disc codes HH, OT, WH, MG, PV, TH, SP, RK, IR, AX, FL, HS, ST, MN (`tools/art/team_masks.py:34-36`) and BB for Dark Tooth (`team_paint.h:100`). Specials masks `0x6BBA`/`0x2B22` by bit (type >> 4); most special damage on one car: Thumper 47, Mr. Grimm and Roadkill 40, Minion 37, Shadow 25 (`battle.h:86-93`).
 - Pad numbers 1-14 (Select .. Circle); actions `0x16`/`0x17` steer right/left, `0x18` accelerate, `0x19` brake, `0x1A`/`0x1B` Forward/Reverse, also carReadMoveCodes' D-pad codes (`humans.c:158-170, 214-252`).
 - Assets: `SCREEN\SHOWOPS<level>.TIM` line-up backgrounds, `<car>PLATE.TIM` cards 128x64 dealt every 11 frames (`CUSTOM_BATTLE.md:99-101`); PC `SHELLDB1\CARSEL.TPC` portraits 64x128, `LEVELSEL.TPC` 512x256 (`tools/art/ui_assets.py:18-46`); a `.TPC` is a TIM pack with red and blue swapped (`tools/disc/tim.py:1-13`).
 - Hazards and destructibles per arena: ice, lava, fire patches, trains; bridges, the dish, the Eiffel Tower, barns (`CUSTOM_BATTLE.md:69-75`).
@@ -168,8 +168,8 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 - **D9 / F6 / D10** (knowledge): new car slots took OpenTM2 decomp-scale work (car groups, texture banks, per-car specials and sounds), so replacing stock cars stays cheapest; disc codes, plate and car-select assets and the TPC colour order help D10. Hypothesis to test: the PS1 737,300-byte load area is the PC mod's enlarged model data block.
 - **D11** (knowledge): "near-ties inside an order-table slot go to the later polygon" (`podium.c:507-512`) and the 3-unit shadow lift are hints for an exact-sort fix.
 - **N7-N10 / N6** (knowledge, technique): draw-order anchors (streaksDraw for streaks, arcs and flames; fxSpritesDraw; debrisDraw), the split-screen double update; HSV-on-CLUT recolour for lamp or fire palettes.
-- **N12 / F1** (design reference): host migration (longest-present machine becomes host, "HOST DROPPED" then "NEW HOST: NAME"), lobby, vote-kick and password rules (`NETWORK_MENUS.md:3-22, 49-58`); OpenTM2's UDP input netcode (`src/net/`, a rollback engine in `src/net/rollback.c`) does not port to DirectPlay.
-- **Modes the PC mod lacks** (adopt OpenTM2 or port a subset): a minimal x86 Deathmatch needs PC equivalents of the session block, roundIsWon, enemy counters, car-destroyed and killer byte, humanCarPlaceAtStart / aiPlaceOnRouteNode and hudMessagePost (L); teams add humanCarNearest, a friendly-fire check and CLUT recolour (L); Survival adds AI parking (L-XL); split screen is XL.
+- **F1** (design reference): host migration (longest-present machine becomes host, "HOST DROPPED" then "NEW HOST: NAME"), lobby, vote-kick and password rules (`NETWORK_MENUS.md:3-22, 49-58`); OpenTM2's UDP input netcode (`src/net/`, a rollback engine in `src/net/rollback.c`) does not port to DirectPlay.
+- **Modes the PC mod lacks** (adopt OpenTM2 or port a subset): a minimal x86 Deathmatch needs PC equivalents of the session block, roundIsWon, enemy counters, car-destroyed and killer byte, humanCarPlaceAtStart / aiCarStart and hudMessagePost (L); teams add humanCarNearest, a friendly-fire check and CLUT recolour (L); Survival adds AI parking (L-XL); split screen is XL.
 
 ## Open questions
 
@@ -178,7 +178,7 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 3. Do the PC car textures (`*.TPC`) keep the PS1 body CLUT order, so `team_paint.h` masks apply unchanged?
 4. Is the PC game step also 50 ms with the same "armed" energy-code rule for keyboard input?
 5. Where are the PC `fontPrint` and its glyph tables?
-6. What are session modes 0 and 1, and what exactly is the tournament's "Easy stop"?
+6. What is session mode 0, and what exactly is the tournament's "Easy stop"?
 7. Does photo mode really omit weapon streaks (no streaksDraw call)?
 8. Retail split orientation: `four.c:357-358` hints that some arenas split side by side; which?
 9. Strategy: adopt or contribute to OpenTM2 for new modes, keeping the PC mod for PC-only features?
@@ -193,7 +193,7 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 - [ ] N5: locate the PC radar plot routine and record; confirm the 400-unit and 1-in-5 rules; prototype per-type dot colours.
 - [ ] N1 / D2: locate the PC battle-font draw path; test a texel x colour / 128 modulate; prototype an outline-plus-shadow pass for dark HUD text.
 - [ ] Team colours offline: decode one PC car `.TPC` CLUT and compare with the PS1 `TMS\<code>.TMS` image 0; if the order matches, apply the masks and `team_recolor` to make team-coloured files with no exe change.
-- [ ] Deathmatch spike: find the PC humanCarPlaceAtStart, aiPlaceOnRouteNode and roundIsWon equivalents; test a forced respawn from the test harness.
+- [ ] Deathmatch spike: find the PC humanCarPlaceAtStart, aiCarStart and roundIsWon equivalents; test a forced respawn from the test harness.
 - [ ] Photo-mode spike: find the PC camera object (position, rotation) and render call; test re-rendering with the world step frozen.
 - [ ] N15 / N18: sample floor heights per arena on a grid (OpenTM2's worldGroundHeightAt or the PC equivalent); tabulate start points and the hill spots in `src/vplus/hill_spots.c`.
-- [ ] Ask the user whether to adopt OpenTM2 for new modes, contribute PC findings upstream, or port a small subset.
+- [ ] Ask the owner whether to adopt OpenTM2 for new modes, contribute PC findings upstream, or port a small subset.

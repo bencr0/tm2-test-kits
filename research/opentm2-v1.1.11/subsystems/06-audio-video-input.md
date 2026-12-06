@@ -153,8 +153,8 @@ There is also `order:FOLDER`, plus `at_end = next|repeat` and `include_original 
   block against the decoder's own history and keeps the least squared error. Flags: 4 loop start, 1 end, 3 end plus
   repeat (`:71-120`).
 - **Playback.** `mod_sounds.c` keeps 16 banks of 512 KB, reusing the least recently used; each holds a mod's engine
-  and special, or its scream, once and looped (`src/vplus/mod_sounds.c:23-99`). At each key-on (`src/runtime/hw.c:102-124`) it picks the sound
-  from one of three sources:
+  and special, or its scream, once and looped (`src/vplus/mod_sounds.c:23-99`). At each key-on
+  (`src/runtime/hw.c:102-124`) it picks the sound from one of three sources:
   - the decomp's `portVoiceCar`/`portVoiceKind`/`portCarGroups` (`:149-159`);
   - a forced sound (car select);
   - a scream: sample `0x508C` (male) or `0x5574` (female) keyed within a VBlank of the scream (`:131-140`).
