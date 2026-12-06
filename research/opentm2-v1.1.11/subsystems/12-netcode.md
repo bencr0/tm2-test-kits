@@ -131,7 +131,7 @@ if (next < 0) next = s->node;
 - **Cut-off rule.** A new host that has heard nobody since the old host went quiet decides that it was the one cut off, and leaves (`src/net/session.c:897-921`).
 - **Timeouts.** 5 s of silence means gone; 2 s had dropped a PC that stalled. The limit is 20 s while loading, awaiting a state or watching a kill cam (`src/net/session.h:18-24`, `src/net/session.c:884-893`).
 - **Forgiveness.** After its own stall of over 1 s, a machine forgives the others' silence (`src/net/game_tm2.c:1411`, `src/net/session.c:1321-1325`). While not stepping, it keeps sending with an away reason (`src/net/game_tm2.c:1955`).
-- **Leavers.** A leaver who held a CPU/OPEN spot has the car taken over by a computer driver (`portHumanHandOver`), returned if the player rejoins; not in Survival or a co-op tournament, nor for a car that is down, and other leavers' cars leave the match (`src/net/game_tm2.c:1201-1253`, `src/ui/options.c:3743-3746`, `src/vplus/fixes.c:7800-7808`, `docs/ONLINE_PLAN.md:230-245`).
+- **Leavers.** A leaver who held a CPU/OPEN spot has the car taken over by a computer driver (`portHumanHandOver`), returned if the player rejoins; not in Survival or a co-op tournament, nor for a car that is down, and other leavers' cars leave the match (`src/net/game_tm2.c:1201-1253`, `src/ui/options.c:3743-3746`, `src/vplus/fixes.c:7800-7809`, `docs/ONLINE_PLAN.md:230-245`).
 - **Caveat.** The playlist and bans stay with the old host (`docs/ONLINE_PLAN.md:225-226`).
 
 ### Lobby, NAT traversal, friends, Discord, voice
@@ -143,7 +143,7 @@ if (next < 0) next = s->node;
 - **Moderation.** A kick no longer keeps anyone out; a ban blocks the address, machine and online ids for 3 hours (`src/net/lobby.c:692-706,1371-1387`). Vote kick and back-to-lobby votes need a majority within 30 s (`src/net/session.c:954-973`, `src/net/lobby.c:326-418`).
 - **UPnP.** SSDP out of every adapter (a VPN adapter had been picked), a UDP mapping renewed every 50 minutes, a CGNAT warning and a `--upnp-check` diagnostic (`src/net/upnp.c:1-11,107-299`).
 - **Friends.** A 5-byte id is shown as a Crockford base-32 code "XXXX-XXXX"; presence is polled every 4 s (`src/net/friends.c:101-115,160-212`).
-- **Discord.** [opcode, length, JSON] frames on `\\.\pipe\discord-ipc-N`, with SET_ACTIVITY and ACTIVITY_JOIN (`src/net/discord.c:1-12,61,134-155`).
+- **Discord.** [opcode, length, JSON] frames on `\\.\pipe\discord-ipc-N`, with SET_ACTIVITY and ACTIVITY_JOIN (`src/net/discord.c:1-12,61,222-223,262,291`); `discord.c:134-155` registers the game's launch command for Ask to Join.
 - **Voice.** Opus at 48 kHz mono, 20 ms frames and 16 kbit/s, with FEC tuned for 5% loss and a jitter buffer. Push-to-talk or open mic, and auto level to -20 dBFS (`src/net/voice.h:10-13`, `src/net/voice.c:30-31`, `src/net/voice_io.c:15-60`).
 
 ### Test tools
@@ -159,17 +159,17 @@ if (next < 0) next = s->node;
 
 | Feature | What | Where | Maturity |
 |---|---|---|---|
-| Star listen-server | Host relays inputs; 16 machines, 1-4 local players each | `src/net/session.h:6-26` | shipped |
+| Star listen-server | Host relays inputs; 16 machines, 1-4 local players each | `src/net/session.h:6-26`, `src/net/game_tm2.c:38` | shipped |
 | Reliable UDP channel | Ordered, acked, congestion window, pacing | `src/net/session.c:16-28` | shipped |
 | Input-delay rollback | Delay 1, window 8, last-input prediction | `src/net/rollback.c:156-256` | shipped (needs decomp pieces) |
 | Lockstep fallback | Window 0, delay 2 | `src/net/game_tm2.c:907-911` | shipped |
-| Time sync | Ahead: wait; behind: 2-3 steps a frame | `src/net/session.c:981` | shipped |
+| Time sync | Ahead: wait; 2+ steps behind: one extra unseen step per loop iteration (rollback only) | `src/net/session.c:979-984`, `src/net/game_tm2.c:192-217,1539` | shipped |
 | Desync detection and resync | Hash every 8th step; host's state sent | `src/net/session.c:1094-1155` | shipped |
 | Delta state transfer | Block hashes; differing blocks only | `src/net/game_tm2.c:477-630` | shipped |
-| Drop-in, rejoin | Join a running match; come back as the same player | `src/net/game_tm2.c:1797-1896` | shipped (drop-in: Challenge/Versus) |
+| Mid-match join, rejoin | Watch a running match and play from the next one (Versus Tournament: the next stage); come back as the same player | `src/net/game_tm2.c:1797-1896`, `src/ui/options.c:3736-3740,12121-12124` | shipped (the older drop-in in a CPU car's place has no callers) |
 | Host fill, High Ping Assist | Host decides late steps; early own inputs above 190 ms | `src/net/session.c:807-858`, `src/net/game_tm2.c:912-972` | shipped |
 | Host migration and handover | Successor rule, gather window, cut-off rule | `src/net/session.c:634-674` | shipped |
-| Leaver's car to CPU | `portHumanHandOver` / `portHumanReturn` | `src/net/game_tm2.c:1201-1253` | shipped |
+| Leaver's car to CPU | `portHumanHandOver` / `portHumanReturn`, for a leaver from a CPU/OPEN spot | `src/net/game_tm2.c:1201-1253` | shipped |
 | Build/password check | Exe hash in HELLO; refusal codes | `src/net/lobby.c:681-761` | shipped |
 | Chat, votes, kick, ban | Social controls | `src/net/session.c:1191-1249` | shipped (skimmed) |
 | LAN discovery | Broadcast | `src/net/lobby.c:951-1039` | shipped |

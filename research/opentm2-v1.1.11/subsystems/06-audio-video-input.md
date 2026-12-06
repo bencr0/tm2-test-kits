@@ -321,7 +321,7 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
   | `+0x7D6` | ten ammo counts (s16) |
   | `+0x9C` | wreck flag |
   | `+0x7CF` | gun side (toggles each shot) |
-  | `+0xB2`, `+0xB9` | held by the Slam claw; caught in a tornado |
+  | `+0xB9`, `+0xB2` | held by the Slam claw; caught in a tornado (`src/vplus/fixes.c:1631`) |
   | `+0x6FC` | x, y, z position |
 
 - Damage: a machine-gun bullet is 1-2 health and a power missile 25 (`src/vplus/rumble.c:135`). The HUD health bar
