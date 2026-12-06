@@ -150,11 +150,9 @@ is neutral and 0xFF nearly doubles. The vertex shader doubles the colour for tex
 
 **Overlay (psyz-30).** It is drawn after the game blit. It has its own pipeline: SRC_ALPHA / ONE_MINUS_SRC_ALPHA, a
 linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-139, :295-310).
-- `Psyz_VideoSetOverlayBlend` keeps up to 16 rectangles. Each pixel's alpha becomes 255, or 0 where the RGB is pure
-  black (psyz-30:76, :169-188), drawn per rectangle (psyz-30:216-242).
-- **psyz-31's dim** sets black to alpha 128, so the frame times 127/255 shows through: the frame at about half
-  brightness (psyz-31:48-66).
-- **Screenshots:** `CaptureOverlay` applies the same rules (psyz-30:144-164, psyz-31:31-37).
+- `Psyz_VideoSetOverlayBlend` keeps up to 16 rectangles; each pixel's alpha becomes 255, or 0 where the RGB is pure
+  black (psyz-30:76, :169-188, :216-242). **psyz-31's dim** sets black to alpha 128 instead: the frame at about half
+  brightness (psyz-31:48-66). Screenshots apply the same rules (psyz-30:144-164, psyz-31:31-37).
 - **Callers:** the online menu over a running match (`src/ui/options.c:18310`) and the winner screen without a box
   (`:18531`). Words straight on the game get `dark_edge`, a dilation of lit pixels painted (14,14,16): near-black,
   because pure black is the colour key (`options.c:17636-17670`, `:18525`).
@@ -296,9 +294,9 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   psyz-20:258-272).
 - **Overlay:** pure black cannot be drawn in blended rectangles (`options.c:17636-17637`). Linear filtering with
   straight alpha can leave dark fringes (*inferred*); for words this helps legibility.
-- **Patch fragility:** the stack depends on order, and the shader blobs must be regenerated with external tools (only
-  `glslangValidator` is visible; psyz-30:267-272). There is no sign yet that the patches went upstream.
-- **Gaps:** no CRT or scanline look anywhere in the source. The GL backend lacks most features.
+- **Fragility and gaps:** the stack depends on order; shader blobs need external tools to regenerate (only
+  `glslangValidator` is visible; psyz-30:267-272); no sign of upstreaming; no CRT or scanline look anywhere in the
+  source; the GL backend lacks most features.
 
 ## Relevance to the TM2 PC mod
 - **D11 car flicker (technique-port; knowledge):**
@@ -329,11 +327,11 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   B/2: psyz-31's dim with the game's own primitives. CRT: nothing to reuse.
 - **D2 and N6 colour:** PS1 modulation semantics (0x80 neutral, up to 2x) tell the PC 2D path what "honouring vertex
   colour" must mean. The same applies to tinting walls and road with lamp colours (knowledge).
-- **D1 seam:** a +-1-texel UV offset applied by orientation, and missing UV clamping (note 04's patch 12 `uvBounds`),
-  are two causes to test for the tunnel-road line (knowledge, low confidence).
-- **F4 and F3 freezes (hypothesis):** OpenTM2 hit driver resource exhaustion specifically at the farthest draw distance
-  and in long battles (psyz-26:7-10, psyz-27:54-55, sdl-01, sdl-02). For the far-camera freeze online, measure draw
-  calls and state changes against frame time before suspecting DirectPlay (knowledge, low confidence).
+- **D1 seam (knowledge, low confidence):** an orientation-dependent +-1-texel UV offset, and missing UV clamping (note
+  04's patch 12 `uvBounds`), are two causes to test for the tunnel-road line.
+- **F4 and F3 freezes (hypothesis):** OpenTM2 hit driver resource exhaustion at the farthest draw distance and in long
+  battles (psyz-26:7-10, psyz-27:54-55, sdl-01, sdl-02). Measure draw calls and state changes against frame time at
+  the far camera before suspecting DirectPlay.
 - **D3 and the built DESKTOP modes:** psyz-29's rules fit the mod's widescreen and letterbox scaling: integer nearest,
   sharp bilinear, and 2:1 pre-halving (technique, S-M).
 - **D9/F6/N16 car slots:** TM2's VRAM cannot hold many car types or two copies of a type. OpenTM2 needed per-car

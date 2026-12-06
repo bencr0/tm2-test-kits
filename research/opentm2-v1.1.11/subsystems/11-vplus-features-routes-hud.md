@@ -203,32 +203,13 @@ The camera stays above `worldGroundHeightAt` (800EF340) and in front of walls (`
 
 Frames are written once final, so rollback never changes them (`:7`, `:360-361`).
 
-**Playback** (`:734-783`):
-
-1. Apply the file's settings, refusing if a mod is missing.
-2. Load the arena.
-3. Swap in the keyframe at frame 1.
-
-While a replay plays:
-
-- R2 and L2 set the speed from 50% to 400% (`:658-661`);
-- hash mismatches are only counted (`:675-676`);
-- the build must have the same layout string (`:142-166`).
-
-The INI section `[replays]` holds `record` (default on) and `keep` (10-200, default 20) (`:40-42, 63-77`).
+**Playback** applies the file's settings (refusing if a mod is missing), loads the arena and swaps in the keyframe at frame 1 (`:734-783`). R2 and L2 set 50-400% speed (`:658-661`), hash mismatches are only counted (`:675-676`), and the build must have the same layout string (`:142-166`). The INI section `[replays]` holds `record` (default on) and `keep` (10-200, default 20) (`:40-42, 63-77`).
 
 **Timing.** The game steps 20 times a second (`src/vplus/interp.c:3-4`). Other comments imply other rates, so seconds derived from frame counts are approximate.
 
 ### 6. Mirrors, markers, HUD and hill spots
 
-**Mirrors** (`src/vplus/mirrors.c:1-14, 46-72, 87-92, 124-203`). The retail mirror is view mode 4: view 0's camera turned 180°, at 101×30. Per player, the port:
-
-1. copies view-mode row 4 to row 13;
-2. turns the camera (yaw +0x800, pitch −56);
-3. makes `viewGetMode` (801562B8) answer 4;
-4. calls the game's draw functions (`viewProc` 80155E80, `renderScene` 80152284 and others).
-
-Each mirror can be Full, Small or Off.
+**Mirrors** (`src/vplus/mirrors.c:1-14, 46-72, 87-92, 124-203`). The retail mirror is view mode 4: view 0's camera turned 180°, at 101×30. Per player, the port copies view-mode row 4 to row 13, turns the camera (yaw +0x800, pitch −56), makes `viewGetMode` (801562B8) answer 4 and calls the game's draw functions (`viewProc` 80155E80, `renderScene` 80152284 and others). Each mirror can be Full, Small or Off.
 
 **Markers.**
 
@@ -341,12 +322,12 @@ Risks:
 
 ## Open questions
 
-1. Are the PC `TERRAIN` files byte-identical to the PS1's: GRP 6036, RMP 6300, PTS a multiple of 24?
-2. Does the PC game allow computer cars on levels 10-12, and does it have the same section-6 defect?
+1. Are the PC `TERRAIN` files byte-identical to the PS1's (GRP 6036, RMP 6300, PTS a multiple of 24)?
+2. Does the PC game allow computer cars on levels 10-12, and share the section-6 defect?
 3. What do GRP bytes 0x000-0x00B, the follow ranges, the link table and the ground class do?
-4. What does `aiPickLinkNode` do when f001 is 2 or more? Is f001 one of the personality fields rosetta pilot 01 located?
-5. What unit is the speed table in, and how does it relate to lane fractions and top speed?
-6. Does the PC exe share the fire-timer formula and the level-5/6 roof checks? Do the 60/120/240 fps builds change those frame timers?
+4. What does `aiPickLinkNode` do when f001 is 2 or more? Is f001 among the personality fields rosetta pilot 01 located?
+5. What unit is the speed table, relative to lane fractions and top speed?
+6. Does the PC exe share the fire-timer formula and level-5/6 roof checks, and do the 60/120/240 fps builds change those timers?
 7. Is the PC game deterministic for given inputs?
 8. Is the step rate 20 a second (`interp.c`) or about 30 (`replay.c:37`)?
 9. May OpenTM2's route data be reused, given that the Cyburbia draft came from a fan mod? MIT covers only OpenTM2's own work.
