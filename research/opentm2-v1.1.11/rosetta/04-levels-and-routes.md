@@ -1024,8 +1024,9 @@ The mod hooks the switch (one of its four hooks in `arenaSetup`, F2): `0x457A23`
       `docs/ARENA_LOADING.md:81-84`).
   - **A level-getter wrapper** like OpenTM2's would answer 7 to every caller of `0x474508` (89 sites in the original
     code, 4 in the mod's): the health spot, the computer-car exits, the fall heights, the level events and the AI
-    formulas would follow Holland. File names, level names and the loader would keep the lab number, because they read
-    the level byte `0x624EC7` directly or take it from settings `+0x1F` (F2, F4). Two catches (inference):
+    formulas would follow Holland. File names, level names and the loader would keep the lab number: none of them calls
+    the getter. They read the level byte `0x624EC7` directly, take it from settings `+0x1F`, or get it from their
+    callers (F2, F4). Two catches (inference):
     `worldWarpsSetup` takes the level from `arenaSetup`'s own argument (`0x4577C2`-`0x4577D1`), so the teleporters
     would still need a patch of their own; and Holland's level event (`0x472B74`, the ground bytes of sections 1 and
     3) would then run on lab levels too.
