@@ -332,8 +332,8 @@ The mod's build test today sends keys with SendInput, reads process memory witho
 - **N4 (technique).** "Freeze" is proven when the hash of the AI records stays constant across frames while the hash of the human records changes. OpenTM2's freeze writes (`fixes.c:2887-2918`) and its `aiCarShouldUpdate` gate are leads.
 - **N12/F1/F3/F4 (technique).**
   - Two copies on one PC, with their logs compared from the battle start (`net_lockstep.py`), is the model for a two-instance DirectPlay test. Whether DirectPlay allows two copies on one PC is unknown.
-  - A freeze watchdog that logs the registers, and scripted window changes (`TM2PC_TEST_RESIZE`, `gpu_psyz.c:430-437`), would help reproduce the Alt-Tab and far-view freezes.
-  - The lag, loss and cut injection (`src/net/game_tm2.c:1086-1088,1287`) has a PC analogue in a local proxy.
+  - A freeze watchdog that logs the registers, and scripted window changes (`TM2PC_TEST_RESIZE`, `src/runtime/gpu_psyz.c:433-437`), would help reproduce the Alt-Tab and far-view freezes.
+  - The lag, loss and cut injection (`src/net/game_tm2.c:1086-1088,1285-1287`) has a PC analogue in a local proxy.
 - **N1/D2/D6/N5/N6/D11 (technique).** Once the game state is deterministic, screenshots at fixed frames become pixel-exact visual regression checks. Two shortcuts help:
   - a "win every N" cheat that reaches the results screens fast;
   - a "draw one screen and exit" mode (`--ui-shot`, `main.c:814-823`) for front-end text.
