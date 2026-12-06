@@ -4,8 +4,8 @@
 offsets, uses the same weapon ids, energy-attack kinds and projectile type codes, and fires the same damage per shot
 wherever OpenTM2 gives a number: fire missile 7, homing 10, Minion's freeze missile 7, Shadow's blast 25, and the
 PlayStation's "most damage on one car" for all 8 specials checked (Roadkill's boomerang does 10 on the way out and 40
-on the way back). The per-car special recharge and maximum also match. Timers that count down by the frame's tick
-count run in 60 Hz ticks, three per PlayStation frame, so their PC values are 3 times OpenTM2's number (Sweet Tooth's
+on the way back). The per-car special recharge and maximum also match. Timers that move by the frame's tick count
+run in 60 Hz ticks, three per PlayStation frame, so their PC values are 3 times OpenTM2's number (Sweet Tooth's
 recharge of 360 frames is 1080 ticks, Thumper's 1600 are 4800). Counters that step once per frame keep OpenTM2's
 numbers: projectile life (50, 200), bullet life, the gun cooldown and the LA quake's time. The special numbers are not
 a data table: like the car stats, each one is an immediate operand in the code, so the patch points are known. The
@@ -38,7 +38,7 @@ is `+0x138` and `+0x4EC`; the state block is `+0x9A` and `+0x68`.
 
 | id | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
 |---|---|---|---|---|
-| F1 | The game logic steps at 20 frames per second; the frame limiter counts 60 Hz fields against a frame-rate cap (`docs/RUNTIME.md:78`) | Tick function `0x4931D4` returns word `[0x4E8300]`, set at `0x49314D`-`0x4931A4` | Ticks per frame = 60 / fps, fps held to 12 .. the cap `[0xA0365C]` (at most 60), at least 1 tick. Timers that subtract the tick count (recharge, energy, taser arc, freeze, ricochet life) are 3 × OpenTM2's frame count; counters that step once per frame (projectile life, bullet life, gun cooldown, LA quake time) keep OpenTM2's numbers | high |
+| F1 | The game logic steps at 20 frames per second; the frame limiter counts 60 Hz fields against a frame-rate cap (`docs/RUNTIME.md:78`) | Tick function `0x4931D4` returns word `[0x4E8300]`, set at `0x49314D`-`0x4931A4` | Ticks per frame = 60 / fps, fps held to 12 .. the cap `[0xA0365C]` (at most 60), at least 1 tick. Timers that move by the tick count (recharge, energy, taser arc, freeze, ricochet life) are 3 × OpenTM2's frame count; counters that step once per frame (projectile life, bullet life, gun cooldown, LA quake time) keep OpenTM2's numbers | high |
 | F2 | Weapon block: `+0` infinite, `+5` rear fire, `+0x0B` most specials, `+0x0C` energy kind, `+0x0D` selected (8 = none), `+0x0E` ammo by weapon id (0 = specials), `+0x22` held, `+0x24` capacity, `+0x2C` frames per special (`src/vplus/fixes.c:1559`, `:1673`, `:1679-1681`, `:1718-1720`, `:5000-5001`); the block is at human `+0x7C8`, computer car `+0x808` (`decomp/patches/0001-port-hooks.patch:73-74`) | Block init `0x43807C` (`EAX` car, `EDX` block, `BL` human); callers `0x43787B` (human, `+0x848`) and `0x43AF7C` (AI, `+0x834`) | Same offsets. PC start values: 2 specials, 2 fire missiles, 1 napalm, held 5, energy kind 107. OpenTM2 states only the start's fire missiles and napalm (`src/vplus/fixes.c:1689`); 107 is not an OpenTM2 energy kind, and the PC does nothing for it (F9) | high |
 | F3 | Special recharge 360 (Sweet Tooth) to 1600 (Thumper) frames, most 3 to 5 (`GUIDE.txt:106-107`); Twister 18 s, Hammerhead 60 s, Outlaw 2 55 s, Mr. Grimm 70 s, Thumper 80 s, Minion 18 s (`BALANCE_CHANGES.md:126,148,154,159,170,176`) | Per-car compare tree `0x438119`-`0x43831B` inside `0x43807C`: `+0x2C` recharge in ticks, `+0x0B` most, `+0x24` = 24 (10 in the default case) | 8 values exact at 3 × frames (= 60 × seconds); most 3 to 5 | high |
 | F4 | `weaponTick` refills a computer car's ammo to 1 every tick (`docs/CUSTOM_BATTLE.md:597`) | `0x43F3F8`-`0x43F493` in weaponTick `0x43E6E0` | Refill for computer cars or the infinite flag: every frame, ammo[0..9] (the specials too) = 1, ammo[8] = 0 and energy = 3000; recharge counter `+0x2E` += ticks; energy `+0x30` += ticks, at most 3000 | high |
@@ -57,7 +57,7 @@ is `+0x138` and `+0x4EC`; the state block is `+0x9A` and `+0x68`.
 | F17 | PC only: the TM2 PC mod's hooks in this code | A selection: `0x412832`, `0x41284B`, `0x412A8A`, `0x413E90`, `0x415990`, `0x415FEA`, `0x422F65`, `0x43785C`, `0x43F4A3`, `0x44229B`, `0x442303`, `0x442849`, `0x443C7B`, `0x443424`, `0x44A041`, `0x44A1C3`, `0x44AE8F`, `0x44B130`, `0x41325E`-`0x413270`, `0x46C855`-`0x46C8BC`; the other sites are listed under F17 | Read from the patched instructions and the mod's code | high |
 | F18 | PC only: pilot 01's unknown stats fields `+0x44` and `+0xD4`-`+0xD8` | Gun fire `0x443E1E`-`0x443E68`; pickup launch height in `0x444004` | Machine-gun muzzle offset x, y, z = stats `+0xD4`, `+0xD6`, `+0xD8` (x mirrored each shot); launch height = car z + stats `+0x44` + 8, with `+0x44` set per car (0 Axel to 66 Minion) | medium |
 
-### F1. The tick: PC countdown timers count 60 Hz ticks
+### F1. The tick: 60 Hz ticks for the timers, frames for some counters
 
 `0x4931D4` is called from 308 places (307 in the original code, 1 in the mod's). It returns the number of 60 Hz ticks
 that one frame stands for. The frame function computes it from the measured frame rate:
@@ -78,8 +78,8 @@ OpenTM2 says the PlayStation game steps at 20 frames per second. It describes th
 same terms as this code: 60 Hz fields, "a cap of 20 frames per second (`gp+20`) and a base of 60"
 (`docs/RUNTIME.md:78`). A PlayStation frame is therefore 3 PC ticks.
 
-That ratio holds only for timers that subtract the tick count each frame. Their PC values are 3 times OpenTM2's frame
-numbers:
+That ratio holds only for timers that add or subtract the tick count each frame. Their PC values are 3 times OpenTM2's
+frame numbers:
 
 - the special recharge (F3; `0x43F42D`) and the energy with its costs (F4, F10; `0x43F482`);
 - the taser's arc (F8; `0x447AAC`), the freeze (F11; `0x415FB1`) and the ricochet bomb's life (F15; `0x44B446`).
