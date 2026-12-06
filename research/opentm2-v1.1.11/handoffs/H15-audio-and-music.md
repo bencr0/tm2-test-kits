@@ -127,7 +127,7 @@ Terms used below:
 | ORIGINAL setting | Pass every call to the real `winmm.dll` | Hooks off |
 | Testing | Can be tested outside the game, by replaying the logged MCI commands | In game only |
 | Distribution | One more file in the kit: the mod's own code, so it fits H13's patch-based kits | Nothing extra |
-| Risks | DLL search order (a DLL next to the exe is found first unless Windows lists the name as a KnownDLL: check on the target Windows versions); every import must be forwarded, and `timeGetTime` without delay, because frame timing uses it; security tools sometimes flag proxy DLLs; other wrapper DLLs in the same folder (dgVoodoo2, ReShade) | Code-cave size; thread safety with the game loop; streaming without gaps |
+| Risks | DLL search order (a DLL next to the exe is found first unless Windows lists the name as a KnownDLL: check on the target Windows versions); every import must be forwarded, and `timeGetTime` without delay, because the game's clock can fall back to it ([pilot 08](../rosetta/08-players-cars-and-match-rules.md) F9); security tools sometimes flag proxy DLLs; other wrapper DLLs in the same folder (dgVoodoo2, ReShade) | Code-cave size; thread safety with the game loop; streaming without gaps |
 | Prior work | Open-source `winmm` wrappers that play Ogg files for old CD-audio games exist; check their licences before reusing any code | The mod's own WALL SOUND code |
 
 - [ ] Write the track map (track to arena or screen, from pilot 09 F3) and the music folder's file names, with

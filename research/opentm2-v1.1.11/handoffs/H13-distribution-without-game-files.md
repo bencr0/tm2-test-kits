@@ -208,9 +208,9 @@ TM2_<build>_test_kit\
 - **One patch fits one base.** The owner's PC and the second test PC must have the same original exe (version and
   hash). Otherwise make one patch per known base.
 - **Never commit or upload the base exe or a patched exe.** The generator runs locally.
-- **A patch still holds a few original bytes.** The mod's code caves keep copies of the instructions its hooks
-  displaced ([rosetta README](../rosetta/README.md), method step 4). That is small and unavoidable; say so in the audit.
-  A VCDIFF delta likewise stores only the added bytes.
+- **A patch may still hold a few original bytes.** The mod's code caves keep copies of the instructions its hooks
+  displaced ([rosetta README](../rosetta/README.md), method step 4). A byte-run patch stores them as data; a VCDIFF
+  delta can usually copy them from the player's own base instead. Either way it is small; say so in the audit.
 - **MD5 alone is weak against deliberate tampering.** Add SHA-256; keep MD5 for the kit's habit.
 - **Do not copy OpenTM2's unchecked download** (`src/runtime/update.c:157-165`).
 - **A running exe is locked by Windows.** Refuse while the game runs (the kit's scripts already track `$PN`).

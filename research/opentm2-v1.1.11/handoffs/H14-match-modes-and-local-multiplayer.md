@@ -22,11 +22,12 @@ one ready to build. Deliver three things:
   Standing, Deathmatch (respawns; first to the kill goal wins), Juggernaut, Gun Game, Hunted and King of the Hill, plus
   teams and Survival (`src/profile/battle.h:10`; `docs/CUSTOM_BATTLE.md:33-39`; `src/profile/battle.c:161-176`). It
   also has 3-4 player split screen and up to 16 cars (`README.md:19-21`; `src/vplus/four.c`).
-- **What the original game already has.** Its two-player Deathmatch is settings mode 4: two players, no computer cars,
-  each death ends a round and is tallied ([pilot 08](../rosetta/08-players-cars-and-match-rules.md) F7, F9, F11). The
-  stock PC game has one local player, so mode 4 survives only in its code. The mod's two-player mode reaches it in
-  practice: its option `0x129C000` set to 1 removes the computer cars, and 2 makes the match co-op mode 2 (pilot 08
-  F16). **What OpenTM2 adds** is a respawning, most-kills-wins Deathmatch and the other match types.
+- **What the original game already has.** Its two-player Deathmatch is settings mode 4: two players and no computer
+  cars; a death ends the round, the round restarts, and the code keeps a tally
+  ([pilot 08](../rosetta/08-players-cars-and-match-rules.md) F7, F9, F11). The stock PC game has one local player, so
+  mode 4 survives only in its code. The mod's two-player mode comes close: its option `0x129C000` set to 1 removes the
+  computer cars, and 2 makes the match co-op mode 2 (pilot 08 F16); whether option 1 runs mode 4's rules is not traced.
+  **What OpenTM2 adds** is a respawning, most-kills-wins Deathmatch and the other match types.
 - **The PC exe keeps OpenTM2's round rules at known places** ([pilot 08](../rosetta/08-players-cars-and-match-rules.md)):
   a player's death queues event 1 after 420 ticks (F7); the last computer car's death queues event 3 (F8); the match
   loop returns the event and a switch on the mode handles it (F9); kills are credited from the victim's stats `+7`
@@ -38,8 +39,8 @@ one ready to build. Deliver three things:
   "SCOOPED", "is on a KILLING SPREE"; `0xE1EF60`), per-player lives (`0xE20201 + i`) and a second view.
 - **The PC already has a respawning network mode.** In Endurance (network mode 7), a death does not end the round: the
   host deals every player a new start point (`0x4327FC`; medium confidence, pilot 08 F7). Network kills and deaths are
-  already counted and sent (`0x50E0B4[8]`, `0x50E0D4[8]`; messages 3, 4 and 5; pilot 08 F15). That is a lead for an online kill-goal
-  mode.
+  already counted and sent (`0x50E0B4[8]`, `0x50E0D4[8]`; messages 3, 4 and 5; pilot 08 F15). That is a lead for an
+  online kill-goal mode.
 - **OpenTM2 documents the rules in detail:** respawns at the start point farthest from other cars, kill credit,
   suicides, and the last hitter within 6 seconds (`docs/CUSTOM_BATTLE.md:170-266`; `src/vplus/fixes.c:1868-1878`,
   `:2414-2511`). That saves design time, even though its code does not port.
@@ -99,6 +100,9 @@ one ready to build. Deliver three things:
       (`docs/CUSTOM_BATTLE.md:183-190`; pilot 08 F6).
 - [ ] **The mod's respawn hook.** Read `0xE16DC0`-`0xE16E46` and the use of `0x129CA41` in full; write down what it does
       in each mode, together with the owner's answer to E2.
+- [ ] **The mod's two-player modes.** Check whether option `0x129C000` = 1 (no computer cars) runs settings mode 4, with
+      its death events 4 and 3 and its tally (pilot 08 F7, F9), or mode 3 without computer cars. A mode-4 path would
+      give a two-player Deathmatch for free.
 - [ ] **Endurance.** Trace mode 7 from end to end: the re-deal (`0x45A1DE`, `0x4327FC`), how the local player's car
       comes back, what ends the match, and the WINS / LOSSES / KILLS page (`0x476A52`).
 - [ ] **16-car limits outside the car module.** List every `cmp reg, 0xF` and every 15-entry array indexed by a car slot
