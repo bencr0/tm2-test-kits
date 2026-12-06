@@ -106,21 +106,21 @@ nearer slot (drawn later) is a quarter unit nearer per slot (`gpu.c:388-392`). T
 keep their order-table order; real overlaps (a slot is 8-256 w units) are unaffected. `push` restores the order
 table's deliberate offsets (lava under paths, shadows, decals; `gpu.c:340-362`, detail in note 04).
 
-**Seams.** psyz-16 moves corners 0.3 px outward. With depth, each moved corner takes the 1/w of the polygon's screen
-plane at its new place, so decals do not sink (psyz-20:206-230).
+**Seams.** A corner moved 0.3 px outward (psyz-16) takes the 1/w of the polygon's screen plane at its new place, so
+decals do not sink (psyz-20:206-230).
 
 **See-through texels.** Texels with 0x0000, or HD alpha below 0.02, are now `discard`ed, not drawn at alpha 0. Nothing
 is written, depth included (psyz-20:345, :355).
 
 **Pipelines and passes.** There are `pipe_tri[blend]`, with no depth target, and `pipe_tri_depth[blend][0..2]`, with
 the depth target attached and none, test plus write, or test only (psyz-20:72-73, :105-118).
-- A batch with any depth polygon opens its render pass with the depth texture. The texture is VRAM-sized at the
-  internal resolution (1024x512 x scale) and lazily re-created (psyz-20:252-293).
+- A batch with any depth polygon opens its render pass with the depth texture, VRAM-sized at internal resolution
+  (1024x512 x scale), re-created lazily (psyz-20:252-293).
 - The draw loop splits runs where subtract mode or depth mode changes (psyz-20:298-334). psyz-27 then folds depth 3+
   into 0 and skips re-binding the same pipeline (psyz-27:93-140).
 
-**Overflow fix.** Depth exposed an old overrun: a gouraud quad's `writePacket` writes one vertex past its own, so
-`Draw_PushPrim` now reserves 5 vertices (psyz-20:240-243).
+**Overrun fix.** A gouraud quad's `writePacket` writes one vertex past its own; `Draw_PushPrim` now reserves 5
+(psyz-20:240-243).
 
 **How the two orders coexist.** The GPU still draws in OT order (slot 4095 down to 0) inside one pass. Depth only
 changes the outcome where it is enabled:
@@ -194,29 +194,27 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   - Re-binding the same pipeline is skipped; each D3D12 bind rewrote every descriptor (psyz-27:93-98).
   - OpenTM2 also offers `[video] renderer = direct3d12|vulkan` (`src/settings.c:91-92`, `:225-227`;
     `gpu_psyz.c:152-162`).
-- **sdl-01:** if the driver refuses a new descriptor heap, the bound heaps are reused from their start, logged once
-  (sdl-01:9-33).
-  - The overflow check counts all handles of a write, not only the first (sdl-01:44-47).
-  - A bind reserves room for all its tables before writing any, and flags them all for rewrite on a heap switch
-    (sdl-01:58-77).
-- **sdl-02:** a refused uniform buffer reuses the current one from offset 0 (sdl-02:57-81).
-  - Draws whose uniform buffers are missing are skipped (`BindGraphicsResources` returns bool; sdl-02:90-170).
-  - `TM2PC_TEST_UNIFORM_FAIL=N` simulates issue 43's Intel driver (sdl-02:9-20).
+- **sdl-01:** a refused descriptor heap means the bound heaps are reused from their start, logged once (sdl-01:9-33);
+  the overflow check counts all handles of a write, not only the first (:44-47); a bind reserves room for all its
+  tables before writing any, flagging all for rewrite on a heap switch (:58-77).
+- **sdl-02:** a refused uniform buffer means the current one is reused from offset 0 (sdl-02:57-81); draws missing
+  uniform buffers are skipped (`BindGraphicsResources` returns bool; :90-170); `TM2PC_TEST_UNIFORM_FAIL=N` simulates
+  issue 43's Intel driver (:9-20).
 
 ### Present and keys
 - **psyz-29:** a whole multiple stays nearest; a larger uneven factor goes nearest to the largest whole multiple, then
   linear ("sharp bilinear"); a smaller target is halved 2:1 linearly while over twice the size, then linear. Up to 6
   cached scratch textures; movies and the VRAM view excluded (psyz-29:7-111; issue 44).
-- **psyz-28:** with `Psyz_EscapeQuits(0)`, Escape only reaches the game. OpenTM2 then asks before quitting: rebindable
-  key, controller button, 250 ms guard after name entry (`gpu_psyz.c:105-142`, `:178`).
-- **psyz-33:** F6's VRAM view needs `PSYZ_VRAM_KEY` (psyz-33:8-11).
+- **psyz-28 and 33:** with `Psyz_EscapeQuits(0)` Escape only reaches the game, which asks before quitting (rebindable
+  key, controller button, 250 ms guard after name entry; `gpu_psyz.c:105-142`, `:178`). F6's VRAM view needs
+  `PSYZ_VRAM_KEY` (psyz-33:8-11).
 
 ### SPU: 48 voices and host banks
-- **Extra voices (psyz-17):** voices 24-47 keep registers in a private copy of the SPU's first 0x200 bytes: voice
-  registers from 0x000, key on 0x188/0x18A, key off 0x18C/0x18E, reverb 0x198/0x19A, ENDX 0x19C/0x19E. Volumes and
-  reverb settings stay the main SPU's (psyz-17:9-17, :50-56, :99-127).
-  - They mix into the same output and reverb input, with psyz-01's end+mute release rule (psyz-17:130-181).
-  - OpenTM2 maps the block to 0x1F802C00-0x1F802DFF, the PS1's unused expansion region 2 (`src/runtime/hw.c:280-284`).
+- **Extra voices (psyz-17):** voices 24-47 keep registers in a private copy of the SPU's first 0x200 bytes (voice
+  registers from 0x000, key on 0x188/0x18A, key off 0x18C/0x18E, reverb 0x198/0x19A, ENDX 0x19C/0x19E); volumes and
+  reverb settings stay the main SPU's (psyz-17:9-17, :50-56, :99-127). They mix into the same output and reverb input,
+  with psyz-01's end+mute rule (:130-181). OpenTM2 maps the block to 0x1F802C00-0x1F802DFF, the PS1's unused expansion
+  region 2 (`src/runtime/hw.c:280-284`).
 - **Host banks (psyz-22):** `Psyz_SpuSetVoiceBank(voice, ram, start, pitch_scale)` makes the next key-on decode a
   512 KiB host ADPCM bank. The start is 16-aligned; the pitch is scaled by n/4096, capped at 0x3FFF; NULL returns the
   voice to SPU RAM (psyz-22:9-31, :44-102).
@@ -238,11 +236,9 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 | Flip-UV rule | Texel shift only on flat 2D | psyz-25:17-26 | shipped |
 | Vertex ring | Fewer SDL buffer cycles | psyz-26:7-11 | shipped |
 | Wine/Proton Vulkan, bind skip | Auto-driver, fewer descriptor writes | psyz-27:54-98 | shipped |
-| Escape switch | Game owns Escape (quit question) | psyz-28:6-10 | shipped |
+| Escape switch; VRAM key | Game owns Escape; F6 view for developers only | psyz-28:6-10; psyz-33:8-11 | shipped |
 | Smooth present | Nearest, sharp bilinear or 2:1 halving | psyz-29:7-13 | shipped |
-| Blended overlay | Black-keyed, linear, 16 rectangles | psyz-30:9-20 | shipped |
-| Overlay dim | Black halves the frame | psyz-31:8-18 | shipped |
-| VRAM key | F6 view only for developers | psyz-33:8-11 | shipped |
+| Blended overlay, dim | Black-keyed, linear, 16 rectangles; or black halves the frame | psyz-30:9-20; psyz-31:8-18 | shipped |
 | D3D12 fallbacks | Survive heap and uniform refusals | sdl-01, sdl-02 | shipped (mitigation) |
 
 ## Game knowledge harvested
@@ -290,8 +286,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   (16 cars plus 4 car-select banks normally stay below).
 - **D3D12 fallbacks:** sdl-01 and sdl-02 restart descriptors and uniforms "from their start", so earlier draws in that
   command buffer may show the newer data (sdl-01:19-20, sdl-02:57-58). This means glitches instead of crashes.
-- **Memory:** the depth texture is VRAM-sized at internal scale: 32 MiB at 4x and 128 MiB at 8x, D32 (*inferred* from
-  psyz-20:258-272).
+- **Memory:** the D32 depth texture is 32 MiB at 4x scale, 128 MiB at 8x (*inferred* from psyz-20:258-272).
 - **Overlay:** pure black cannot be drawn in blended rectangles (`options.c:17636-17637`). Linear filtering with
   straight alpha can leave dark fringes (*inferred*); for words this helps legibility.
 - **Fragility and gaps:** the stack depends on order; shader blobs need external tools to regenerate (only
@@ -347,8 +342,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 3. Does the PC exe create a Direct3D z-buffer, or fill TLVERTEX `sz`/`rhw`, so that depth (or a car-only depth) is
    possible?
 4. Does the PC 2D path bypass vertex colour in the way PS1's "raw texture" bit does (D2)?
-5. Will a session ever hand out more than 31 bank layers (Gun Game spares)? This is an OpenTM2-internal risk.
-6. Will OpenTM2 upstream these patches to PSY-Z or SDL?
+5. OpenTM2-internal: can a session exceed 31 bank layers (Gun Game spares)? Will the patches go upstream?
 
 ## Task checklist for a future session
 - [ ] Rosetta: find the PC exe's model emitter and OT. Confirm the slot rule (deepest SZ >> shift) and the OT size

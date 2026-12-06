@@ -179,7 +179,8 @@ being `8015FCA0` and the `_patch_gte` payload `8013FF1C..80140410`; 7,587 `jal` 
 cross-function branches, no branch in a delay slot; 50 jump tables, 631 entries, all found by constant tracking; 2
 run-time tables (model renderers `8014EA60`, `801526CC`, each dispatching on a 1-byte primitive type to 10 targets);
 163 `jalr` sites; 111 address-taken functions (77 game); 33 BIOS wrappers; 74 functions reach hardware (73 SDK plus
-`8015D7F8`, SPU, presumed SDK) through 102 address variables; GTE in 28 functions (12 game; MVMVA in 21); COP0 only in
+`8015D7F8`, SPU, presumed SDK), 73 of them through 102 address variables; GTE in 28 functions (12 game; MVMVA 21 times,
+in 6 functions); COP0 only in
 `InitGeom`; breaks: 292 divide-by-zero, 247 overflow, 1 after `main`. Functions per library: game 1,351 (488,744
 bytes), libsnd 103, libgpu 74, libcd 62, libspu 61, libgte 36, libetc 24, libapi 22, libpress 19, libc 17, libgs 3,
 sdk 2, startup 1 (81 assignments inferred). Only 462 of the 1,775 IDA names are real names (1,291 `sub_`, 22

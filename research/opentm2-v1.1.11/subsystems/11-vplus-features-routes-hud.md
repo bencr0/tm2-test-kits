@@ -4,15 +4,7 @@
 
 ## Summary
 
-This slice holds OpenTM2's presentation features and the computer-car routes of the three secret arenas. The presentation features are:
-
-- a final kill cam and a 30-second photo-mode rewind;
-- automatic replays;
-- a rear-view mirror per split-screen player;
-- markers and a lock-on reticle over cars;
-- an adaptive HUD and two extra HUD styles.
-
-The kill cam, rewind and replays rely on the recompiled game playing out the same from the same RAM and inputs (`src/vplus/killcam.c:3-31`).
+This slice holds OpenTM2's presentation features and the computer-car routes of the three secret arenas. The presentation features are a final kill cam, a 30-second photo-mode rewind, automatic replays, a rear-view mirror per split-screen player, markers and a lock-on reticle over cars, an adaptive HUD and two extra HUD styles. The kill cam, rewind and replays rely on the recompiled game playing out the same from the same RAM and inputs (`src/vplus/killcam.c:3-31`).
 
 The most valuable part for the TM2 PC mod is the route work. It documents the computer-car level data byte for byte:
 
@@ -50,11 +42,7 @@ Outside the slice, only the cited lines were read: `src/mods/mod_arena.c`, `src/
 
 ### 1. The level AI data format
 
-**Loading.** Three loaders each load the PTS, the GRP and the RMP into fixed tables (`src/vplus/secret_routes.c:1-4`): `arenaLoadSuicideSwamp` (80119F4C), `arenaLoadCyburbia` (80119F94) and `arenaLoadRoofTops` (80119FDC). The tables (`src/mods/mod_arena.c:28-45`) are:
-
-- route points at `aiRouteNodes` 0x801B1DE8 (140 × 24 bytes);
-- the GRP at 0x801A9848 (6036 bytes);
-- the surfaces at 0x801B0418 (225 × 28 bytes).
+**Loading.** `arenaLoadSuicideSwamp` (80119F4C), `arenaLoadCyburbia` (80119F94) and `arenaLoadRoofTops` (80119FDC) each load the PTS, GRP and RMP (`src/vplus/secret_routes.c:1-4`) into fixed tables: route points at `aiRouteNodes` 0x801B1DE8 (140 × 24 bytes), the GRP at 0x801A9848 (6036 bytes), surfaces at 0x801B0418 (225 × 28 bytes) (`src/mods/mod_arena.c:28-45`).
 
 **Coordinates.** x and y lie on the ground and z points up (`tools/routes/roof_tops.py:12`; `src/vplus/world_marks.h:34`), in integer world units. Cyburbia's street grid is 2400 apart (`tools/routes/cyburbia.py:57-59`). Roof Tops' roofs stand at z 6960-8000 over a street at 0 (`tools/routes/roof_tops.py:24-55`).
 
@@ -93,10 +81,7 @@ The count is at `aiRouteNodeCount` 0x80180AD8. Start points must be points 0-14 
 | +0x174A, +0x176D | u8[35] | first, last surface (RMP index) |
 | +0x1790 | u8 | section count, read by `worldSectionAt` |
 
-Observed values of the undecoded fields (`tools/routes/roof_tops.py:6-7`; `src/vplus/cyburbia_route.inc:292, 304`):
-
-- the link table is 0 in Cyburbia, SROOF and New York;
-- the follow ranges are 0x57 in OpenTM2's Cyburbia and 0 in SROOF and New York.
+Observed values: the link table is 0 in Cyburbia, SROOF and New York; the follow ranges are 0x57 in OpenTM2's Cyburbia and 0 in SROOF and New York (`tools/routes/roof_tops.py:6-7`; `src/vplus/cyburbia_route.inc:292, 304`).
 
 **RMP surface, 28 bytes** (`<BBhhhhh4hii`; `tools/routes/roof_tops_grp.py:65-70`): type u8 (0 = planar ramp), f1 u8 and sc s16 (both not decoded), then w, l, sin, cos and corner heights h0-h3 (s16), then origin x, y (s32). The generator models height as a bilinear blend of the corners (`tools/routes/roof_tops.py:132-138`), which is not a verified game routine.
 
@@ -123,10 +108,7 @@ The replicas cover only a personality value f001 below 2 (`tools/routes/cyburbia
 
 Other rules:
 
-- **Speed table** (`aiRouteSpeedLimit`, `tools/routes/roof_tops.py:110-125`).
-  - It applies while my section differs from my next point's.
-  - The car throttles, with turbo, below the value and brakes above 1.25 times it; 0 means no forced speed.
-  - Retail SROOF has 60 everywhere and 110/120 on jumps. New York has 0 on flat crossings and 30-50 on drops.
+- **Speed table** (`aiRouteSpeedLimit`, `tools/routes/roof_tops.py:110-125`): while my section differs from my next point's, the car throttles (with turbo) below the value and brakes above 1.25 times it; 0 means no forced speed. Retail SROOF has 60 everywhere and 110/120 on jumps; New York has 0 on flat crossings and 30-50 on drops.
 - **Point 0.** Dark Tooth's Hong Kong warp test fires at point 0 when the car's section is 4 or higher and warps are on (`tools/routes/cyburbia.py:236-237`; `GUIDE.txt:109`).
 - **New York (level 5)** (`src/vplus/secret_routes.c:69-71`):
   - `aiShouldChaseDirect` (800EBB74) allows a straight chase only for a melee special at the target;
@@ -139,12 +121,8 @@ Other rules:
 1. **Graph.** Each point carries a road class: 2 straight or crossing, 1 corner or bridge end, 0 fork branch or wiggle. A link's lane is the lower class of its two ends (`:22`, `:252`).
    - A fan mod's 173-point route was the draft, "used only for where the roads are". Points were thinned, forks reduced to one junction, and points moved off walls (`:6-13`).
    - In-game logs justified cuts, such as a plaza chute that throws cars into a walled pocket (`:119-123`).
-2. **Sections.**
-   - Section 0 is retail's plaza box.
-   - 24 street rectangles are merged cells of a 13 × 7 grid. Each is "greedy-convex": the walk between any two of its points stays inside (`:146-157`, `:210-221`). The merge list came from an unshipped `opt_sections.py`.
-   - 10 ring pieces reach out to ±40000.
-   - Non-plaza sections reuse retail's section-1 ground, surfaces 40-45 (`:159-168`, `:222-223`).
-3. **Tables** (`:314-344`). For each section pair (S, T), the generator scores every exit point e of S and every next section F. The score is the mean greedy walk inside S to e, plus the worst case over e's successors f in F of |ef| plus the shortest path from f into T. It takes the worst case because the game may pick any of those successors. The cheapest (e, F) fills the tables, and the diagonal holds -1 and S. The loop check only reports, despite its docstring (`:346-359`).
+2. **Sections.** Section 0 is retail's plaza box. 24 street rectangles are merged cells of a 13 × 7 grid, each "greedy-convex": the walk between any two of its points stays inside (`:146-157`, `:210-221`); the merge list came from an unshipped `opt_sections.py`. 10 ring pieces reach out to ±40000. Non-plaza sections reuse retail's section-1 ground, surfaces 40-45 (`:159-168`, `:222-223`).
+3. **Tables** (`:314-344`). For each section pair (S, T), every exit point e of S and next section F is scored: the mean greedy walk inside S to e, plus the worst case over e's successors f in F of |ef| plus the shortest path from f into T (the game may pick any of them). The cheapest (e, F) fills the tables; the diagonal holds -1 and S. The loop check only reports, despite its docstring (`:346-359`).
 4. **Output.** Starts get ids 0-14 and the rest sort by (section, y, x). The writer emits the C `.inc`; `--json` adds a `route.json` (`:242-254`, `:361-377`).
 
 **Roof Tops** (`tools/routes/roof_tops.py`; it needs the extracted disc `TERRAIN` folder in `TM2_TERRAIN`):
@@ -169,10 +147,7 @@ Roof Tops was not simulated: that needs the retail hasDrop flags.
 
 Retail's routes are unfinished. Every point's section byte is 6, so a car's section never matched its route (`src/vplus/secret_routes.c:5-6`).
 
-- **Suicide Swamp** keeps its 8 points (`:7-9`, `:45-53`).
-  - It gets section bytes 0,0,0,0,0,1,1,1.
-  - Its two sections are joined through the corridor: node 4 for 0 → 1, node 5 for 1 → 0.
-  - Inside a section, cars chase straight.
+- **Suicide Swamp** keeps its 8 points with section bytes 0,0,0,0,0,1,1,1, its two sections joined through the corridor (node 4 for 0 → 1, node 5 for 1 → 0); inside a section, cars chase straight (`:7-9`, `:45-53`).
 - **Cyburbia** and **Roof Tops** get the new routes (`:55-67`).
 - **On Roof Tops** (`:72-139`):
   - the level (sessionSettings 0x8016475C +0x18) reads as 5 during `aiShouldChaseDirect` and `aiNearSectionEdge`;
@@ -183,13 +158,7 @@ Retail's routes are unfinished. Every point's section byte is 6, so a car's sect
 
 **Recording.** Each frame logs each human's pad, steering, easy buttons and throttle, plus an FNV-1a hash of the human records (camera bytes masked) and the AI records (`src/vplus/killcam.c:100-102, 152-160`; `src/vplus/cars.h:28-37`). Every 15 frames the machine is snapshotted, 10 kept: the 16 MB guest RAM, scratchpad, CPU, clocks, interrupts, events, timers and registered host blocks (`killcam.c:43-58, 233-250, 814-821`).
 
-**Kill cam.** It runs when the round ends within 120 frames of a kill (`killcam.c:219-221, 421-440, 482-484, 647-845`):
-
-1. Restore the newest snapshot taken at least 42 frames before the kill.
-2. Replay frames −42 to +39, up to three times, from five shot types: orbit, aerial, chase, the shot's path and low.
-3. Check the hash each frame.
-
-The camera stays above `worldGroundHeightAt` (800EF340) and in front of walls (`killcam.c:854-860, 1055-1158`).
+**Kill cam.** When the round ends within 120 frames of a kill, it restores the newest snapshot at least 42 frames before the kill and replays frames −42 to +39 up to three times, from five shot types (orbit, aerial, chase, the shot's path, low), checking the hash each frame (`killcam.c:219-221, 421-440, 482-484, 647-845`). The camera stays above `worldGroundHeightAt` (800EF340) and in front of walls (`killcam.c:854-860, 1055-1158`).
 
 **Rewind.** Photo-mode rewind keeps 16 snapshots, 120 VBlanks apart (`killcam.c:214-216, 498-639`). The snapshot doubles as the "TM2S" network state (`killcam.c:274-343`).
 
@@ -211,17 +180,9 @@ Frames are written once final, so rollback never changes them (`:7`, `:360-361`)
 
 **Mirrors** (`src/vplus/mirrors.c:1-14, 46-72, 87-92, 124-203`). The retail mirror is view mode 4: view 0's camera turned 180°, at 101×30. Per player, the port copies view-mode row 4 to row 13, turns the camera (yaw +0x800, pitch −56), makes `viewGetMode` (801562B8) answer 4 and calls the game's draw functions (`viewProc` 80155E80, `renderScene` 80152284 and others). Each mirror can be Full, Small or Off.
 
-**Markers.**
+**Markers.** Projection uses `viewEyePositions`, the 4.12 `viewMatrices` and the 0x60-byte `viewModeTable` row: hx +0x08, hy +0x0C, w +0x18, h +0x1C (`src/vplus/world_marks.c:1-56`). Lock-on uses the game's `weaponFindTargetAhead` (80109F94), a cone of range 8000 (`world_marks.c:58-83`). Triangles, health bars and names scale with distance, are culled at 9000/17000/33000, ignore occlusion and are blended between steps (`src/vplus/hud_styles.c:952-1114`).
 
-- Projection uses `viewEyePositions`, the 4.12 `viewMatrices` and the 0x60-byte `viewModeTable` row: hx +0x08, hy +0x0C, w +0x18, h +0x1C (`src/vplus/world_marks.c:1-56`).
-- Lock-on uses the game's `weaponFindTargetAhead` (80109F94): a cone with range 8000 (`world_marks.c:58-83`).
-- Triangles, health bars and names scale with distance and are culled at 9000/17000/33000. They ignore occlusion and are blended between steps (`src/vplus/hud_styles.c:952-1114`).
-
-**Adaptive HUD** (`src/vplus/hud_layout.c:47-180, 504-520, 617-624, 696-741`):
-
-- The wrapped `DrawOTag` (80141A30) copies each HUD GP0 primitive and groups it by screen corner.
-- Each group is moved and scaled. The size runs 50-150%; the radar is clamped to 0.5-1, the others to √k clamped 0.7-1.
-- Sprites become textured quads. Letters round from the bottom so a line keeps one height.
+**Adaptive HUD** (`src/vplus/hud_layout.c:47-180, 504-520, 617-624, 696-741`). The wrapped `DrawOTag` (80141A30) copies each HUD GP0 primitive, groups it by screen corner, and moves and scales each group: size 50-150%, the radar clamped to 0.5-1, the others √k clamped to 0.7-1. Sprites become textured quads, and letters round from the bottom so a line keeps one height.
 
 **HUD styles.** TM:Black and TM2012 drop the game's health, energy, weapon and turbo parts and redraw them from the car record (`hud_styles.c:50-57, 428-534`).
 
@@ -273,25 +234,15 @@ Globals: `aiCarTargets` at 0x801879FC (-1 = nearest player), `aiCarTotal` at 0x8
 
 **Cyburbia.** Retail has two sections: the plaza box (x 9888-23712, y 288-9312, surfaces 0-39) and everything else (surfaces 40-45) (`cyburbia.py:161, 222-223`).
 
-**HUD.**
+**HUD.** Health colours are green at 41% and up, yellow at 13% and up, orange above 0 and red at 0 (`hud_styles.c:223-230`). The HUD green is `fontSetColor` (80114284) with (36,150,36), where 128 means the font's own colour (`hud_styles.c:208, 622`). The HUD record is 1900 bytes per player (`hud_layout.c:560-575`).
 
-- Health colours: green at 41% and up, yellow at 13% and up, orange above 0, red at 0 (`hud_styles.c:223-230`).
-- The HUD green is `fontSetColor` (80114284) with (36,150,36); 128 means the font's own colour (`hud_styles.c:208, 622`).
-- The HUD record is 1900 bytes per player (`hud_layout.c:560-575`).
+**Effects.** 150 effect sprites of 48 bytes (400 in big builds); when all are in use, new explosions are skipped (`killcam.c:692-696`; `interp.c:86`).
 
-**Effects.** There are 150 effect sprites of 48 bytes (400 in big builds). When all are in use, new explosions are skipped (`killcam.c:692-696`; `interp.c:86`).
-
-**Views and sound.**
-
-- View globals: `viewSplitScreenMode` 0x801809E4, `viewFov` 0x80180DE4, `rtRearViewActive` 0x801809DC, `hudSplitDivider` 0x80183EE8 (`mirrors.c:24-34`; `hud_layout.c:36-39`).
-- `taskMgrStopAll` is at 801605B4. Loop sounds: turbo 0, gun 9, burn/lava 32 (`killcam.c:442-476`).
+**Views and sound.** `viewSplitScreenMode` 0x801809E4, `viewFov` 0x80180DE4, `rtRearViewActive` 0x801809DC, `hudSplitDivider` 0x80183EE8 (`mirrors.c:24-34`; `hud_layout.c:36-39`); `taskMgrStopAll` 801605B4; loop sounds turbo 0, gun 9, burn/lava 32 (`killcam.c:442-476`).
 
 ## Quality, maturity and risks
 
-The route work is engineering grade. A simulator mirrors the game's walk, our re-run matched it, and in-game metrics back it (`docs/SECRET_ROUTES.md:50-52, 91-98`):
-
-- Cyburbia had 13 stalls against retail New York's 17, and a mean speed of 575 against 379.
-- Roof Tops had 3 falls in 16 cars against New York's 4.
+The route work is engineering grade: a simulator mirrors the game's walk, our re-run matched it, and in-game metrics back it. Cyburbia had 13 stalls against retail New York's 17 and a mean speed of 575 against 379; Roof Tops had 3 falls in 16 cars against New York's 4 (`docs/SECRET_ROUTES.md:50-52, 91-98`).
 
 Risks:
 
@@ -335,12 +286,12 @@ Risks:
 ## Task checklist for a future session
 
 - [ ] 1. Re-implement the GRP, PTS and RMP readers and `section_at` in our repo, crediting OpenTM2 (MIT). Commit no game data.
-- [ ] 2. On the owner's PC, list the sizes of every `TERRAIN\*.PTS/.GRP/.RMP`. Check for 6036, 6300 and multiples of 24, and record the results in rosetta pilot 04.
-- [ ] 3. Dump each PC level's sections and route graph to a local JSON. Commit only summary tables to H04.
+- [ ] 2. On the owner's PC, list the sizes of every `TERRAIN\*.PTS/.GRP/.RMP` (expect 6036, 6300, multiples of 24) and record them in rosetta pilot 04.
+- [ ] 3. Dump each PC level's sections and route graph to local JSON; commit only summary tables to H04.
 - [ ] 4. Check the PC CYB, SROOF and SWAMP files for the section-6 defect and Roof Tops' lost points.
 - [ ] 5. Port the walk simulator with both tie-break variants. Validate it on PC New York: do all trips arrive?
 - [ ] 6. Plot every level (sections, points, links coloured by lane, starts) as N18 study sheets.
-- [ ] 7. N17 prototype: a flat arena on Holland's ground with 2 sections and about 20 points. Generate it, simulate it, then test it in game. This needs a PC level-swap method (H04).
+- [ ] 7. N17 prototype: a flat arena on Holland's ground with 2 sections and about 20 points; generate, simulate, then test in game (needs a PC level-swap method, H04).
 - [ ] 8. In the PC exe, find `aiMovementUpdate`, `aiFollowRouteTarget` and `aiPickLinkNode` from the route-point loader, using the 24-byte stride and the +0x354/+0x81D offsets (H03).
 - [ ] 9. Find the PC fire-timer arithmetic and the level-5/6 checks (H02, rosetta pilot 02).
 - [ ] 10. Map the PC car-struct fields from "Game knowledge harvested". Add an AI trace and a per-frame car hash to the test kit (N14, H08, H10).
