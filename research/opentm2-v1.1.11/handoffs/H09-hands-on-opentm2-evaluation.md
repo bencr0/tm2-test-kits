@@ -15,8 +15,10 @@ Roadmap links: the strategy gates ([QUESTIONS](../QUESTIONS.md) B1, B2, C1, D3);
 - try a two-PC online match;
 - try a character mod and an arena mod.
 
-The verdict answers the strategy's first gate: is OpenTM2 good enough to play online instead of DirectPlay ("C-online"),
-and which of its features would the owner want in the PC mod? See [STRATEGY.md](../STRATEGY.md), "Gate 1".
+The verdict is the output of the strategy's Gate 1 (feel, looks, online, and what the mod's features would add) and the
+evidence for Gate 2: is OpenTM2 good enough to play online instead of DirectPlay ("C-online", QUESTIONS D3)? It also
+says which of OpenTM2's features the owner would want in the PC mod. See [STRATEGY.md](../STRATEGY.md), "Gate 1" and
+"Gate 2".
 
 **Safety first:** OpenTM2 lives in its own new folder and is never pointed at the TM2 PC mod's game folders.
 
@@ -121,7 +123,7 @@ that hide behind walls, and the DEBUG pages ([FEATURE_GAPS](../FEATURE_GAPS.md) 
 - [ ] 11. Pick 3-4 fixed spots used before in the mod's own comparisons (for example the Paris tower deck, a Los
       Angeles tunnel mouth, the car-select car, a Hong Kong street). In OpenTM2, take screenshots there with: resolution
       auto and the highest step; widescreen on and off; hidden surfaces "depth" and "ps1"; textures "sharpest" and
-      "playstation"; frame rate original, 60 and uncapped; window, borderless and exclusive.
+      "playstation"; frame rate original, 60 and uncapped; window, borderless and fullscreen (`exclusive` in the ini).
 - [ ] 12. Take the same shots in the PC mod with its usual stack: its DESKTOP window modes, GAME SPEED 60, 120 and 240,
       the usual dgVoodoo2 profile and ReShade look.
 - [ ] 13. Compare and note: sharpness, widescreen field of view, car flicker on the car-select car and in a match, the

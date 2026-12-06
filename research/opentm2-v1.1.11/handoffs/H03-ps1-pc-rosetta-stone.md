@@ -25,8 +25,9 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
   ([rosetta/README](../rosetta/README.md)).
 - **OpenTM2 and the decomp document the PlayStation game address by address.** OpenTM2 names 155 game functions it
   wraps or replaces (`src/overrides.json`), sizes all 1,775 functions (`docs/recomp_inventory.json`;
-  `docs/RECOMP_INVENTORY.md:20-64`), maps the car records field by field (`src/vplus/cars.h:1-38`) and lists the
-  per-player arrays (`tools/recomp/rebase_arrays.tsv:1-37`). The decomp adds named C for every function
+  `docs/RECOMP_INVENTORY.md:20-64`), gives the car records' sizes and base addresses (`src/vplus/cars.h:1-38`; their
+  fields are spread through `src/vplus/fixes.c`) and lists the per-player arrays
+  (`tools/recomp/rebase_arrays.tsv:1-37`). The decomp adds named C for every function
   ([H01](H01-decomp-and-psyz-survey.md)).
 - **The PC exe is that game, recompiled.** Nine pilots found the PlayStation layouts, constants and rules in the PC exe
   ([rosetta/README.md](../rosetta/README.md), "What carries over, and what does not"). Addresses never carry over and
@@ -76,8 +77,10 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
 ## Prerequisites and setup
 
 - **The x97n exe.** Download `TM2_x97n_test_kit.zip` from this repository's `x97n-test` release into an empty scratch
-  folder outside the repository (`gh release download x97n-test -p TM2_x97n_test_kit.zip -D <folder>`, or the REST API
-  `repos/{owner}/{repo}/releases/tags/x97n-test`). Check that `TM2_V148x97n_windowed.exe` has MD5
+  folder outside the repository (`gh release download x97n-test -p TM2_x97n_test_kit.zip -D <folder>`; in a cloud
+  session that is refused, so use the REST API as [H02](H02-ai-difficulty-system.md) describes: the asset id from
+  `repos/{owner}/{repo}/releases/tags/x97n-test`, then the asset with `Accept: application/octet-stream`). Check that
+  `TM2_V148x97n_windowed.exe` has MD5
   `c4128b3ae5cd3172788f9174036a1f13` (PE timestamp 1997-10-31 19:57:44 UTC). Never commit it.
 - **A stock exe, from the owner.** Phase B needs an unpatched `TM2.EXE` from the owner's own installation or disc. Do
   not look for one anywhere else. Either work on the owner's PC (an attached computer, with the owner's go-ahead), or
@@ -151,7 +154,7 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
   | 1 | AI aiming, the pack director, AI-on-AI damage, the control block | N13, F2, N4, N16 | `src/vplus/fixes.c:3468-3470,4656-4697`; `src/profile/feat_hooks.c:282` | H02's locate plan; the target-table readers `0x45AFD5`, `0x45B00F`, `0x45C66B`; car damage `0x4210E4` |
   | 2 | Effect sprites (fire, smoke, explosions, screen flash) | N6-N10 | 150 x 48 bytes at `0x80185144`; drawer `0x80110BE4` (`src/vplus/interp.c:81-95`; `decomp/patches/0001-port-hooks.patch:392-436`) | A `0x30` stride with a bound of 150 (`0x96`); `sar 3` and a 512 clamp; textured quads in the dispatcher `0x4B67D0`; neighbours of the bullet pool `0x4F0910` |
   | 3 | The game object pool | N14, name tags | 128 x `0x128` at `0x8019A950` (`src/vplus/interp.c:19,55-57,176-190`) | The slot objects `0x503048` and per-slot pointers `0x503088`; the scene walk `0x4A0E20` |
-  | 4 | Pickups and their respawn | N14, N17 | 50 x 16 bytes at `0x80183F7C`; `pickupRespawnTick` `0x8010AED0` (`src/vplus/fixes.c:1352-1360,4812-4824`) | The object callback `0x44F20C` and its id switch `0x44F86D` (ids 401-430 are `0x191`-`0x1AE`); a period of 200 or 600 |
+  | 4 | Pickups and their respawn | N14, N17 | 50 x 16 bytes at `0x80183F7C`; `pickupRespawnTick` `0x8010AED0` (`src/vplus/fixes.c:1352-1360,4812-4824,4940`) | The object callback `0x44F20C` and its id switch `0x44F86D` (ids 401-430 are `0x191`-`0x1AE`); a period of 200 or 600 |
   | 5 | Field of view and projection | B6 (Hor+ widescreen) | `docs/RENDER_PLAN.md:27-31,176-182` | The projection `0x48C890` and its scale `[0x9F7818]`; the clipper `0x48F59C`; the viewport set-up `0x4B5E50` |
   | 6 | Level events and destructibles | N14, N15, N18 | `src/vplus/fixes.c:2806-2813`; `src/profile/feat_hooks.c:597-601,671-703` | The level-event switch `0x46C87E`; LA's events `0x4116B0`; pilot 04 F15's leads |
   | 7 | HUD layout and fonts; where front-end letters get their colour | D2, N1 | `src/assets/uibuild.c:448-453`; `src/ui/gamefont.c:3-9`; `src/vplus/rumble.c:162-168` | The 15 callers of `0x452D28`; colour bytes `0x502818`; palette `0x5025F8`; the match loop's emit calls `0x41321C`, `0x45052C`, `0x489D20` |

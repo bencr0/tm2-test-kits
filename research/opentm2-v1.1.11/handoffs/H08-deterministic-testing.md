@@ -84,7 +84,9 @@ driver, while state hashes do not.
 ## Prerequisites and setup
 
 - **Desk work** runs anywhere with a copy of the newest mod exe, Python 3, `pefile`, `capstone` and the scripts in
-  [`rosetta/tools/`](../rosetta/tools/README.md). Re-find the mod's own addresses in a newer build first.
+  [`rosetta/tools/`](../rosetta/tools/README.md). Re-find the mod's own addresses in a newer build first. The x97n exe
+  and the kit's scripts (its `scripts` folder) are in this repository's `x97n-test` release,
+  `TM2_x97n_test_kit.zip`; [H03](H03-ps1-pc-rosetta-stone.md) has the download steps.
 - **Game runs** happen only on the owner's Windows PC, on a test copy, inside the kit's lock and registry-restore
   wrapper, never while the owner plays.
 - **The test mode is an exe change.** Session A builds it through the normal chain (spec, build twice, two reviews,
@@ -155,8 +157,10 @@ driver, while state hashes do not.
       the state hash stays the primary check.
 - [ ] 20. Try the fast mode: no pacing wait, a present every Nth frame. Measure the speed-up and check that its state
       logs equal the paced run's.
-- [ ] 21. Check whether two copies of the game can run on one PC (registry settings, any single-instance check,
-      DirectDraw in the window build). If they can, add parallel runs and a one-PC rehearsal for
+- [ ] 21. Two copies of the window build already run on one PC: x96d-x96g passed one-PC two-window online tests
+      ([ROADMAP_MAPPING](../ROADMAP_MAPPING.md) D4). The kit drives one process (`Proc` in `lib.ps1` takes the first
+      one with the test exe's name), so check what parallel runs need (process selection, the test lock, the shared
+      registry keys) and add them if that is safe. The same tools serve the one-PC rehearsal of
       [H07](H07-online-architecture.md).
 
 **Phase 6: migrate and measure**

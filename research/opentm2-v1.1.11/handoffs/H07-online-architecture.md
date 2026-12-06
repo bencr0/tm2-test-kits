@@ -36,13 +36,13 @@ machines.** Its code cannot go into the 1997 exe, but its design and its lessons
 
 | Part | OpenTM2 v1.1.11 (source) |
 |---|---|
-| Topology | A star: the host relays every machine's inputs; up to 16 machines and 16 players on one UDP socket with its own reliable channel (`src/net/session.h:6-25`) |
+| Topology | A star: the host relays every machine's inputs; up to 16 machines and 16 players on one UDP socket with its own reliable channel (`src/net/session.h:1-25`) |
 | Netcode | Rollback with 1 step (50 ms) of input delay and up to 8 steps (400 ms) of guessing; lockstep only in builds without the decompilation's rollback pieces (`src/net/game_tm2.c:1-10`, `:905-911`; `src/net/rollback.c:156-256`) |
 | Desync check and repair | A state hash every 8th step; the host sends its whole state (about 3.6 MB packed) or the differing blocks (about 300 KB) to a machine that differs (`src/net/session.h:17`, `src/net/session.c:1094-1155`, `src/net/game_tm2.c:353-630`) |
 | Host migration | One successor rule on every machine, a 400 ms gather window, and a "cut-off" rule for a machine that was itself disconnected (`src/net/session.c:634-674`, `:897-921`; `src/net/session.h:25`) |
 | Stalls | The loop never blocks: online menus run beside the match (`src/ui/menu_fiber.c:1-5`); a machine keeps sending while it waits and forgives others' silence after its own stall (`src/net/game_tm2.c:1411`, `:1519-1579`; `src/net/session.c:1321-1325`); 5 s of silence means gone, 20 s while waiting for the host's state (`src/net/session.h:18-21`) |
 | Build check | A hash of the whole exe; a machine with another hash is refused (`src/net/lobby.c:93-114`, `:721-723`) |
-| Server list and NAT | Hosts register every 4 s, entries expire after 15 s; hole punching through the master; a relay after 3 s without an answer; UPnP (`tools/master/master.c:160-200`; `src/net/lobby.c:857-921`, `:1073-1081`; `src/net/upnp.c:1-11`) |
+| Server list and NAT | Hosts register every 4 s, entries expire after 15 s; hole punching through the master; a relay after 3 s without an answer; UPnP (`src/net/master.h:60-61`; `tools/master/master.c:160-200`; `src/net/lobby.c:857-921`, `:1073-1081`; `src/net/upnp.c:1-11`) |
 | Test tools | A lag, jitter, loss and spike simulator (`src/net/game_tm2.c:1072-1133`); a log line every 600 steps with hashes, stalls and pings (`:1677-1690`); a deliberate one-machine change as a negative control (`src/net/rb_state.c:131-138`); two copies compared from the battle start (`tools/test/net_lockstep.py`); 11 simulated-network scenarios (`tools/net_sim/net_sim.c:198-208`) |
 | Determinism hazards | The game's simulation depends on what each machine draws: animations draw random numbers as they are drawn, radar blips draw them, the retail AI skips cars the local camera cannot see, mines and flames tick once per drawn view (`docs/HYBRID.md:220-223`; `docs/HARDENING.md:44-52`) |
 
@@ -56,8 +56,9 @@ machines.** Its code cannot go into the 1997 exe, but its design and its lessons
   gets health -1 and is wrecked (pilot 08 F15).
 - **The host change is handled.** On `DPSYS_HOST` the new host sets its host flag (dword `0x50F9A8 + 0x0C`) through
   `0x4AAA60`, sends a type-0x11 message, calls `SetPlayerData` at `0x464262` and resets 20 network entries. The mod
-  hooks this path, `DPSYS_SESSIONLOST` and the leaver path for its HOST LEFT page (pilot 08 F15). Whether a stock
-  match survives a host change is untested.
+  hooks this path, `DPSYS_SESSIONLOST` and the leaver path for its HOST LEFT page (pilot 08 F15). An earlier two-PC
+  run, where the joiner played on alone after the host left, fits this; whether a match keeps its state intact after
+  the host quits is untested ([ROADMAP_MAPPING](../ROADMAP_MAPPING.md) F1).
 - **No shared random seed.** `rand()` (`0x4899C2`) is reseeded from each PC's own clock at every battle start
   (`0x457574`, `0x457780`, `0x457C99`), and no seed exchange was found ([pilot 05](../rosetta/05-radar-views-hud.md)
   F1). So the stock netcode most likely shares states and events, not only inputs: it is not lockstep.
@@ -68,9 +69,9 @@ machines.** Its code cannot go into the 1997 exe, but its design and its lessons
   and the PC has no "can't be seen" AI throttle ([pilot 02](../rosetta/02-ai-and-difficulty.md) F13). The battle's
   scene walk does cull by camera depth and steps random animations; a catch-up loop makes the number of random draws
   per frame probably equal on every PC, but their order depends on what is visible (pilot 05 F17, medium confidence).
-- **A local freeze path found while preparing this handoff** (static). The battle loop runs the world update when the
-  menu flag `[0x510DC4]` is 0, or in a network game whatever the flag (`0x46C8ED`-`0x46C8FF`). The mod's wrapper
-  `0xE12E30` adds `cmp [0x510DC4], 0; jne ret`, and the mod's tick hook `0xE13200` returns 0 ticks while the flag is
+- **A local freeze path** (static: pilot 05 F2 and its open lead "The world update and `[0x510DC4]` online", with
+  pilot 08 F9's tick hook). The battle loop runs the world update when the menu flag `[0x510DC4]` is 0, or in a
+  network game whatever the flag (`0x46C8ED`-`0x46C8FF`). The mod's wrapper `0xE12E30` adds `cmp [0x510DC4], 0; jne ret`, and the mod's tick hook `0xE13200` returns 0 ticks while the flag is
   set, which stops the match clock `0x58A944`. So in a network game, anything that sets `[0x510DC4]` stops that PC's
   world and clock while the other PC runs on. Check what the ONLINE MENU, the old Esc menu and an Alt-Tab do to this
   flag. Note too that the mod's own two-player pass sets the flag to 1 while it redraws view 1
@@ -102,8 +103,10 @@ relay for DirectPlay would need a network shim (XL, [note 13](../subsystems/13-m
 
 ## Prerequisites and setup
 
-- **Desk work** runs anywhere with a copy of the newest mod exe, Python 3, `pefile`, `capstone` and the scripts in
-  [`rosetta/tools/`](../rosetta/tools/README.md) (`match_dpcalls.py`, `ai_relocrefs.py`, `dis.py`, `xref.py`). Run them
+- **Desk work** runs anywhere with a copy of the newest mod exe (the x97n kit is this repository's `x97n-test`
+  release, `TM2_x97n_test_kit.zip`; download steps in [H03](H03-ps1-pc-rosetta-stone.md)), Python 3, `pefile`,
+  `capstone` and the scripts in [`rosetta/tools/`](../rosetta/tools/README.md) (`match_dpcalls.py`,
+  `ai_relocrefs.py`, `dis.py`, `xref.py`). Run them
   with `python -I` from a folder that does not hold the exe. Re-find the mod's own addresses in a newer build first.
 - **Two-PC sessions** need both PCs on the same build (checked by exe hash and the kit's game-file check), the VPN, the
   test lock on the owner's PC while it runs, and the friend's agreement and time. At the last count both PCs' main
@@ -224,8 +227,10 @@ relay for DirectPlay would need a network shim (XL, [note 13](../subsystems/13-m
   patched in many places. Recheck them on a stock 1997 exe before claiming the 1997 developers wrote them.
 - **Do not "fix" the menu-flag gate blindly.** The mod uses `[0x510DC4]` on purpose (its two-player pass sets it while
   redrawing). Understand each user of the flag first.
-- **DirectPlay's keepalive** drops a silent player. A debugger break, a long stall or a paused VM looks like a quit to
-  the other PC.
+- **DirectPlay's keepalive** drops a player whose connection goes silent. A debugger break or a paused VM also stops
+  DirectPlay's own threads, so it looks like a quit to the other PC. Whether a stalled game loop alone (a long stall,
+  a fullscreen Alt-Tab) gets a player dropped is open: DirectPlay sends its keepalive from its own thread, not from
+  the game loop ([pilot 08](../rosetta/08-players-cars-and-match-rules.md), roadmap item F3). Item 17 tests it.
 - **Two windows on one PC are not two PCs.** The loopback has no lag or loss; a rehearsal pass proves the tools, not the
   netcode.
 - **The friend's time is limited.** Prepare each session's steps and builds in advance; keep sessions short; respect

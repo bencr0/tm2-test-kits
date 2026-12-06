@@ -31,7 +31,7 @@ Facts only. No decomp code or data is copied into this repository beyond short q
 - **OpenTM2 rests on the decomp, but the archives hold none of it.** The three submodules are empty
   ([ARCHIVE_INVENTORY](../ARCHIVE_INVENTORY.md), "What is missing"; `.gitmodules:1-9`). OpenTM2's release build
   compiles the decomp's C plus a small overlay ([subsystem note 03](../subsystems/03-hybrid-decomp.md)). In OpenTM2's
-  first pilot build (2026-10-09), 1947 of its 1948 functions compiled to the retail bytes (`docs/HYBRID.md:52-55`).
+  pilot build of 2026-10-09, 1947 of its 1948 functions compiled to the retail bytes (`docs/HYBRID.md:52-55`).
 - **OpenTM2 cites about 50 decomp documents and several decomp C files for its PlayStation facts.** Examples:
   `CAR_STATS.md` for the stats block (`src/mods/mods.c:137`), `AI_VS_AI.md` for moods and the pack director
   (`src/vplus/fixes.c:3468`), `ARENA_SWITCHES.md` for the per-level code switches (`docs/ARENA_LOADING.md:113`),

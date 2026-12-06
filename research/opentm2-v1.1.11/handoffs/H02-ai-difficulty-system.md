@@ -34,8 +34,8 @@ the spec.
   (`src/vplus/fixes.c:4656-4697`). OpenTM2 itself offers only Easy, Medium and Hard (`src/settings.c:292`) plus a
   choice of whom computer cars target (`src/profile/battle.h:25`).
 - **Two verified pilots already found most of it in the PC exe.** [Rosetta pilot 01](../rosetta/01-car-stats.md)
-  located every car's AI personality fields with their values in the x97n exe (still to confirm on a stock exe). [Pilot 02](../rosetta/02-ai-and-difficulty.md)
-  located the difficulty byte, a performance percent per difficulty that OpenTM2 does not document, the fire-interval
+  located every car's AI personality fields with their values in the x97n exe (still to confirm on a stock exe).
+  [Pilot 02](../rosetta/02-ai-and-difficulty.md) located the difficulty byte, a performance percent per difficulty that OpenTM2 does not document, the fire-interval
   and fire-chance formulas, the mood roll, the retaliation budget, pass, patience, the level rules and the update
   gate. So this handoff starts from located code, not from a search.
 - **A difficulty scale needs the PC's own numbers.** The PC fire interval's base is 300, not OpenTM2's 80, and PC

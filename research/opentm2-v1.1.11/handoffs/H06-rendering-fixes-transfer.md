@@ -54,7 +54,7 @@ The output is a decision table with evidence, test-build specs for Session A, an
 | Resolution | Internal scale = window height / 240 (`src/runtime/gpu_psyz.c:318-335`) | The NORMAL window draws 640x480. The x97n DESKTOP modes already render above it, up to a 2048 x 2048 cap that the kit's `ddprobe` checks; the front-end menus are 640x480 2D screens | Port (raise the cap where `ddprobe` allows); menus need a 2D rescale or a wrapper |
 | Hor+ widescreen | Squeeze the camera's x axis by k and open the side cull planes in the view-mode table (`src/vplus/wide.c:1-12`, `:28-111`) | No view-mode table ([pilot 05](../rosetta/05-radar-views-hud.md) F15). Both exits of the vertex transform go to the mod's x-squeeze hook `0xE10D00` ([pilot 07](../rosetta/07-draw-order-and-depth.md) F7) | Port ([ROADMAP_MAPPING](../ROADMAP_MAPPING.md) B6) |
 | HUD separate from the world | Each view has its own 3D table and the HUD its own (`src/vplus/port_config.c:178-180`); interpolated frames draw the HUD after the world (`src/vplus/interp.c:651-665`) | The HUD function `0x434710` is called only by the mod. New lead below | Port (a hook between the world and the HUD) |
-| Menus presented as frames | If nothing was presented for 33 ms, present anyway (`src/runtime/gpu_psyz.c:484-496`); shell scenes redrawn on the display's clock (`src/vplus/interp.c:928-940`); menus drawn at window resolution as overlays (`psyz-07-overlay.patch`) | ONE PLAYER and the full-width menus are not presented as frames, so ReShade effects freeze there (a known problem). The front-end scene loop `0x46A5FC` has BeginScene and EndScene per frame | Port (re-present the last frame at a steady rate) |
+| Menus presented as frames | No menu-specific fix. Related: in Uncapped mode, if nothing was presented for 33 ms, a frame is presented anyway (a pacing fix, `src/runtime/gpu_psyz.c:484-496`; [note 04](../subsystems/04-rendering-core.md)); also in Uncapped mode, shell scenes are redrawn on the display's clock (`src/vplus/interp.c:928-940`); menus are drawn at window resolution as overlays (`psyz-07-overlay.patch`) | ONE PLAYER and the full-width menus are not presented as frames, so ReShade effects freeze there (a known problem). The front-end scene loop `0x46A5FC` has BeginScene and EndScene per frame | Port (re-present the last frame at a steady rate) |
 | Vulkan or Direct3D 12 output | PSY-Z on SDL3 | Direct3D 5 HAL device | Wrapper (dgVoodoo2 already outputs Direct3D 11) |
 
 **Three leads found while preparing this handoff** (static, in the x97n exe, not yet checked in game):
@@ -62,9 +62,12 @@ The output is a decision table with evidence, test-build specs for Session A, an
 1. **The HUD is drawn immediately, outside the ordering table.** DrawPrim `0x4967F4` calls the dispatcher directly in
    Direct3D mode. The HUD function `0x434710` has callers only in the mod: the two-player wrapper `0xE19A80`-`0xE19AC6`
    and `0xE1D600`-`0xE1D82A`. `0xE1D600` is reached from the software branch of the battle loop (`0x46C96D`, before
-   that branch's table walk) and from `0x12C6600`, which `0xE18D16` calls right after a BeginScene call
-   (`0xE18D10: call 0x4B5F94`). So in Direct3D mode the mod may already draw the HUD in a scene of its own, after the
-   world. If so, a hook there can separate the HUD from the world.
+   that branch's table walk) and from `0x12C6600`, which `0xE18D16` calls. A BeginScene comes just before that call on
+   one path only (`0xE18D10: call 0x4B5F94`): the routine from `0xE18C20` first checks mod flags (`[0x129C001]`,
+   `[0x129CA41]` and more); when they are set it ends the scene (`0x4B5FB8`), locks the render target, unlocks it and
+   opens a new scene; otherwise it jumps straight to `0xE18D15`, with no new scene. So in Direct3D mode the mod may
+   already draw the HUD after the world, in a scene of its own on that path. If so, a hook there can separate the HUD
+   from the world.
 2. **Texture coordinates come from each texture's recorded size, and linear-filtered textures get a half-texel
    inset.** In the vertex emit, point-filtered textures get `tu` = u x 1/(width x 4096) (`0x491391`-`0x4913DF`; the
    width and height are read from `0x1270004` and `0x1270008` + `0x30` x id). Linear-filtered ones get a scale of
@@ -104,8 +107,9 @@ finer slots. On the PC the shift also scales the near and far planes, so scale t
 
 ## Prerequisites and setup
 
-- **The exe.** A copy of the newest mod exe (x97n or later). Record its MD5. All addresses here are from the x97n
-  test-kit exe (MD5 `c4128b3ae5cd3172788f9174036a1f13`). The mod's sections move between builds, so re-find the mod's
+- **The exe.** A copy of the newest mod exe (x97n or later; the x97n kit is this repository's `x97n-test` release,
+  `TM2_x97n_test_kit.zip`, with download steps in [H03](H03-ps1-pc-rosetta-stone.md)). Record its MD5. All
+  addresses here are from the x97n test-kit exe (MD5 `c4128b3ae5cd3172788f9174036a1f13`). The mod's sections move between builds, so re-find the mod's
   addresses (`0xE1xxxx`, `0x12Axxxx`-`0x12Cxxxx`) in the newer exe first.
 - **Static tools.** Python 3 with `pefile` and `capstone`. Use the scripts in
   [`rosetta/tools/`](../rosetta/tools/README.md) and run them with `python -I` from a folder that does not hold the
@@ -184,8 +188,8 @@ finer slots. On the PC the shift also scales the near and far planes, so scale t
       Does it draw in the right place and sharper? Record the largest texture size the device accepts (a
       `ddprobe`-style query) and how the half-texel inset behaves at 2x and 4x.
 - [ ] 22. Menus presented as frames: in the mod's present code, re-present the last front-end frame every 16 ms when
-      nothing else was presented, as OpenTM2's 33 ms guard does. Check that ReShade effects animate on ONE PLAYER and
-      the full-width menus.
+      nothing else was presented, on the pattern of OpenTM2's 33 ms present guard (an Uncapped pacing fix there).
+      Check that ReShade effects animate on ONE PLAYER and the full-width menus.
 - [ ] 23. HUD separate: at the boundary found in item 3, add a hook that signals the watcher (or copies the
       world-only frame) before the HUD is drawn. With depth on, make sure the HUD draws with the Z test off.
 - [ ] 24. Resolution and Hor+: read `0x9F7808`, `0x9F780C` and `0x9F7818` in each WINDOW mode; decide whether to
@@ -236,8 +240,9 @@ finer slots. On the PC the shift also scales the near and far planes, so scale t
 - **Do not lower a mesh's shift** to get finer slots: on the PC it moves the near and far planes too. Scale the depth
   key instead.
 - **Depth rules from OpenTM2's experience:** see-through polygons test but never write; additive glow and fire never
-  write; decals and shadows need a pull toward the eye; big glow sprites should be tested half their size nearer
-  (`src/runtime/gpu.c:201-213`), or they cut into walls.
+  write; decals and shadows need a pull toward the eye; point sprites (pickup names, smoke, sparks) are tested half
+  their size nearer, at least 96 units for small ones (`src/runtime/gpu.c:201-213`), or a turning model cuts through
+  them.
 - **The mod's second-view pass** sets `[0x510DC4]` to 1 while it re-emits (lead 3). Clear depth per view, and do not
   disturb that flag.
 - **Render-only means render-only.** The battle's scene walk culls by camera depth and draws random numbers in

@@ -7,7 +7,8 @@ Roadmap links: D9, F6, F9, D10, D7, D8, N16 | Effort: 16-24 hours of desk work a
 
 1. **A PC car file spec.** The model (`.DPC`) and texture (`.TPC`) formats, confirmed on the owner's files, compared
    with the PlayStation's DMD and TMS and with what Session B's converters write. It must include the model node kinds
-   that matter for wheels, guns and launch points (D7, D8, F9).
+   that matter for wheels, moving parts and special-weapon objects (D7, F9); the machine guns fire from stats fields,
+   not nodes (D8, [rosetta/03](../rosetta/03-weapons-and-specials.md) F18).
 2. **A car-slot design for the TM2 PC mod.** Keep and complete the mod's existing "base car" method (extended car
    numbers 15-63); list every gap with a plan; cost out a true 16th car type for comparison (D9, F6).
 3. **A prototype vehicle pipeline.** From a Blender template to `.DPC`/`.TPC`, an extended record or the test slot, and
@@ -94,7 +95,7 @@ slot** is a place for one car in the game's tables.
 | Limits | Loaded-model table holds 15 (`0x457432`); model buffer moved to the mod's 8 MB `.tm2dpc`; car textures still go to the stock buffer `0x74AF98` (very likely 2,800,000 bytes); the mod's extra loader caps textures at `0x7F0` |
 | The mod's extended cars | Record at `0xE1B000 + 64 * car`: `+0` code, `+4` model id, `+6` base type, `+7` flags, `+8` armor, `+0xA` top speed, `+0xC` name, `+0x30` picture. Readers: default-case hooks `0xE11C20` (code), `0xE11C40` (type), `0xE11C60` (name), `0xE11DC0` (picture); model-id hook `0xE11B60`; same-car test `0xE117C0`; stats hook `0xE11700` (armor and top speed when flag bit 0 is set); roster masks `0xE12BEC` |
 | Not yet driven by the record | Winner movie (14-entry table `0x4E81D0`), HUD name (by type, `0x4E6870`), passwords (cars 0-11 only), line-up and car-select cards (`0x2329 + car`) |
-| Hard limit of the method | Two cars on the same base never meet in one match (`0xE117C0`), because per-type state (special, sounds, radar colour, the type word in the model table) would be shared |
+| Hard limit of the method | Two cars on the same base never meet in one match (`0xE117C0`), likely because per-type state (special, sounds, radar colour, the type word in the model table) would be shared |
 
 ## Prerequisites and setup
 
@@ -105,7 +106,9 @@ slot** is a place for one car in the game's tables.
 - **The owner's game files.** The stock `CARSDB\*.DPC/.TPC` (15 cars), used on the owner's PC or in a private scratch
   folder; record headers, sizes and node statistics only, never file contents.
 - **The exe.** Download `TM2_x97n_test_kit.zip` from this repository's `x97n-test` release into an empty scratch folder
-  (`gh release download x97n-test -p TM2_x97n_test_kit.zip -D <folder>`, or the REST API); check MD5
+  (`gh release download x97n-test -p TM2_x97n_test_kit.zip -D <folder>`; in a cloud session that is refused, so use the
+  REST API as [H02](H02-ai-difficulty-system.md) describes: the asset id from `repos/{owner}/{repo}/releases/tags/x97n-test`,
+  then the asset with `Accept: application/octet-stream`); check MD5
   `c4128b3ae5cd3172788f9174036a1f13`; never commit it. A stock exe from H03 settles the stock values the mod's patches
   hide.
 - **Python** with `pefile` and `capstone` for the static work; the [rosetta tools](../rosetta/tools/README.md), run with
@@ -138,9 +141,11 @@ slot** is a place for one car in the game's tables.
   car models (`src/vplus/fixes.c:1249-1256`; pilot 06 F6).
 - [ ] 6. Compare with Session B's converters: header fields, base, node kinds used, texture count and format. List every
   mismatch with the facts above, and every risk (for example node numbers the game looks up).
-- [ ] 7. List the node numbers the game uses in each stock car model: wheels, guns, special-weapon objects, moving parts
-  and damage looks. OpenTM2 says these are found by number, so an imported model must keep its base car's node tree and
-  numbers (`assets/mods/characters/_TEMPLATE/GUIDE.txt:56-62`). Do Thumper first (D7, D8: the Head-On Thumper).
+- [ ] 7. List the node numbers the game uses in each stock car model: special-weapon objects, moving parts (such as
+  Axel's wheels or Mr. Slam's arm) and damage looks, and check whether the ordinary wheels are found by number too.
+  OpenTM2 says those parts are found by number, so an imported model must keep its base car's node tree and numbers
+  (`assets/mods/characters/_TEMPLATE/GUIDE.txt:56-59`). The machine guns are not nodes: they fire from stats
+  `+0xD4`-`+0xD8` (item 14). Do Thumper first (D7, D8: the Head-On Thumper).
 - [ ] 8. Write `rosetta/tools/dpc_dump.py`, a read-only reader for `.DPC` and `.TPC` (header, object table, node walk with
   the decoded kinds, texture list), written in our own code after OpenTM2's reading logic and credited. Test it on
   synthetic files committed as fixtures (made-up content), then run it locally on the stock files and on `T0`.
@@ -246,7 +251,8 @@ and dated updates to pilot 06's next steps.
   (OpenTM2: `+0xA4`); the stats block sits at `+0x138` in a player car and `+0x4EC` in a computer car's record.
 - **The hit box is not the mesh.** It comes from the size fields; a bigger model needs bigger numbers
   (`assets/mods/characters/_TEMPLATE/GUIDE.txt:61-62`).
-- **Keep the base car's node tree.** Wheels, guns, special objects and damage looks are found by node number.
+- **Keep the base car's node tree.** Special-weapon objects, moving parts and damage looks are found by node number
+  (`assets/mods/characters/_TEMPLATE/GUIDE.txt:56-59`). The machine guns are not: they fire from stats `+0xD4`-`+0xD8`.
 - **Texture room is unmeasured.** Car textures still load into the stock texture buffer; the mod's own loader caps
   textures at `0x7F0` and TTX files at 4 MB; the `.tm2dpc` section ends at `0x1AD0000`. Read the totals before adding
   cars.
