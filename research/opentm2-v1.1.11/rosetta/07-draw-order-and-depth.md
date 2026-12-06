@@ -463,7 +463,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **The dispatcher.** Code `0x80` sets the texture handle from the mod's table (`[eax*8 + 0xE30000]`) and calls
   DrawPrimitive. All DrawPrimitive calls in the renderer layer use vertex type 3, and all use type 6 except three line
   strips (type 3, `D3DPT_LINESTRIP`): `0x4B78EF`, `0x4B79E8` and `0x4B7B17`, for codes `0x40`, `0xC0` and `0x50`. The
-  mod has one more DrawPrimitive call, a triangle list (type 4) at `0x12A9461`, which was not traced.
+  mod's code has one more call of this shape, `call [eax+0x74]` with 4 and 3 pushed at `0x12A9461` (a triangle list,
+  if the object is the device); it was not traced.
 - **Same units for every mesh.** The key and `sz` are the same value, and the painter's order across meshes only
   works if that value is in common units. So `sz` is as consistent across meshes as the draw order is. OpenTM2 had to
   undo a PS1 "range pass" that leaves far meshes' depths 2^k too near (`RENDER_PLAN.md:313-315`). On the PC the
@@ -729,8 +730,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   `&heads[i-1]`. Compare a car's slot count with OpenTM2's "about 25" (`precise.c:19`).
 - [ ] In game (read only): for D1, read the filter state `0xC84FAC` while the tunnel seam is on screen (1 = linear,
   0 = point; it holds the filter of the last texture bound). `0xC84FA4` stays 2 whatever the filter. Then read the
-  filter flag `+0x2C` of the tunnel textures' records (`0x30` bytes each from `0xE40000`; 0 = linear, so bleeding is
-  possible). The filter is chosen per texture by the dispatcher, so no graphics option is known to switch it.
+  filter flag `+0x2C` of the tunnel textures' records (record = `0xE40000` + `0x30` x texture id, the id being
+  packet `+8` & `0xFFF`; 0 = linear, so bleeding is possible). The filter is chosen per texture by the dispatcher, so
+  no graphics option is known to switch it.
 - [ ] Static: trace the callers `0x4A1046` and `0x4A118B` back to the entry lists, so the entries' `+0x10` shifts can
   be read in game for cars and for the arena.
 - [ ] Static: confirm that packet `+0x10` is unused in code-`0x80` packets, then prototype Option B (the sorted

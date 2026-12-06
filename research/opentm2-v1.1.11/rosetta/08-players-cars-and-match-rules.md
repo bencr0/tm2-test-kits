@@ -27,7 +27,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000` |
 | Method | Static only, with Python, `pefile` and `capstone`: linear disassemblies of `BEGTEXT` and the mod's code sections; the base relocations as an exact index of the references to stock globals (`ai_relocrefs.py`, `weap_relocrefs.py`); direct-call cross-references (`xref.py`); the stride and gap scripts written for this pilot ([`tools/match_*.py`](tools/README.md)) |
 | Built on | [Pilot 01](01-car-stats.md) (stats block at car `+0x138`); [pilot 02](02-ai-and-difficulty.md) F1 and F14 (settings block `0x624EA8`; computer-car records, count and targets); [pilot 03](03-weapons-and-specials.md) (weapon blocks, pools); [pilot 05](05-radar-views-hud.md) F6, F9, F11 and F15 (radar records, HUD bytes, two cameras, split mode); [pilot 06](06-car-slots-and-car-files.md) F8-F10, F13 and F22 (the model table, the session loader, the mod's added cars and its cap of 9 opponents) |
-| OpenTM2 v1.1.11 (MIT licence), read as data | `src/vplus/cars.h:11-12,14,23-24,38`; `src/vplus/cars.c:28,37-41`; `src/runtime/rebase_table.h:16-36,46-77`; `src/runtime/runtime.h:146`; `src/main.c:308-311`; `tools/recomp/recompile.py:541`; `src/vplus/fixes.c:391-393,1723,1869-1878,1888,1923,1973,1975-1986,2305,2426,2455,2949,3059,3202-3221,3582,4032,4465,7797`; `src/vplus/cars.c:71-73`; `src/profile/feat_hooks.c:281,474,491-493,509`; `src/profile/profile_hooks.c:5-10`; `src/profile/battle.h:54-55,82-92`; `src/vplus/hill_spots.c:1-12`; `src/ui/options.c:130,10722,13917,19856`; `src/vplus/secret_routes.c:72`; `src/vplus/four.c:55-67,369-395`; `docs/CUSTOM_BATTLE.md:10,33-38,106,172-195,504-545`; `docs/ONLINE_PLAN.md:213-215` |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `src/vplus/cars.h:11-12,14,23-24,38`; `src/vplus/cars.c:28,37-41`; `src/runtime/rebase_table.h:16-36,46-77`; `src/runtime/runtime.h:146`; `src/main.c:308-311`; `tools/recomp/recompile.py:541,549`; `src/vplus/fixes.c:391-393,1723,1869-1878,1888,1923,1973,1975-1986,2305,2426,2455,2949,3059,3202-3221,3582,4032,4465,7797`; `src/vplus/cars.c:71-73`; `src/profile/feat_hooks.c:281,474,491-493,509`; `src/profile/profile_hooks.c:5-10`; `src/profile/battle.h:54-55,82-92`; `src/vplus/hill_spots.c:1-12`; `src/ui/options.c:130,10722,13917,19856`; `src/vplus/secret_routes.c:72`; `src/vplus/four.c:55-67,369-395`; `docs/CUSTOM_BATTLE.md:10,33-38,106,172-195,504-545`; `docs/ONLINE_PLAN.md:213-215` |
 | Searched for | The record strides `0x898`, `0x880` and their loop bounds (`0x44C0`, `0x5D80`); the 15-slot bound `cmp reg, 0xF`; row strides `0x3C`, `0xB4` and `0x1E`; the delays 420 (`0x1A4`) and 210 (`0xD2`); every reference to the game-mode word `0x502FA4` and the settings bytes `0x624EA8`-`0x624EAA`; the strings "Endurance Match", "Max Num Players", "Lives:"; the DirectPlay import thunks and the `DPSESSIONDESC2` fields; the system-message types `0x101` (host) and `0x31` (session lost); every `cmp reg, 2` in the renderer's view functions and every reference to its highest-view global `0xA0413C` |
 
 ## Findings
@@ -198,8 +198,9 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 | 4 | `0x8018EF10` | `0x50DB64` | 2 bytes | `0x1C2`, padded to a 4-byte boundary |
 | 5 | `0x8018F0D4` | `0x50DD28` | 4 bytes | `0x384` (PC to `0x50E0AB`, PS1 to `0x8018F457`) |
 
-- **Why it matches.** OpenTM2 hashes the PS1 tables "pair by pair, 15 x 15 slots" as five tables with entries of 12,
-  4, 12, 2 and 4 bytes (`src/main.c:308-311`); its 16-car variant widens the row to 64 (`src/runtime/runtime.h:146`).
+- **Why it matches.** OpenTM2 hashes the PS1 tables (`carPairVectors` in its build script,
+  `tools/recomp/recompile.py:549`) "pair by pair, 15 x 15 slots" as five tables with entries of 12, 4, 12, 2 and 4
+  bytes (`src/main.c:308-311`); its 16-car variant widens the row to 64 (`src/runtime/runtime.h:146`).
   The PC has five tables with exactly those entry sizes, in the same order and packed the same way: each starts where
   the one before ends, and the 2-byte table is padded to a 4-byte boundary on both machines. The rows are indexed by
   slot. What each table holds was not traced.
@@ -641,14 +642,18 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 - **The renderer refuses a third view.** Thirteen view-index guards `cmp reg, 2; jge` sit at `0x494618`, `0x4948C2`,
   `0x494BE8`, `0x494BFF`, `0x494C48`, `0x494C60`, `0x494CA6`, `0x494CC2`, `0x494CDF`, `0x494D37`, `0x494D6F`,
   `0x494E65` and `0x494E85`. Pilot 05 (F11) found two of them. Behind them are 2-entry arrays: cameras `0xA03AD4`, view
-  records of `0x94` bytes from `0xA03B70` (indexed by view x `0x94`, fields `+0` to `+0x90`; the globals just before,
-  `0xA03B64`-`0xA03B6C`, are the sky colour, pilot 04), camera parents `0x50C2B8`. Two radar records follow the same pattern
-  (`0x4FAA3C`, pilot 05 F6), and so do the HUD's per-player bytes. These bytes are packed: radar `0x4E685E` and
-  `0x4E685F`, then the weapon list `0x4E6860` (pilot 05 F9).
+  records of `0x94` bytes from `0xA03B70` (indexed by view x `0x94`, fields `+0` to `+0x90`; the globals just
+  before, `0xA03B64`-`0xA03B6C`, are the sky colour, pilot 04), camera parents `0x50C2B8`. Two radar records follow
+  the same pattern (`0x4FAA3C`, pilot 05 F6), and so do the HUD's per-player bytes. These bytes are packed: radar
+  `0x4E685E` and `0x4E685F`, then the weapon list `0x4E6860` (pilot 05 F9).
+- **The per-view draw loop has its own limit.** The view setup raises the highest view index `[0xA0413C]` to its
+  argument (`0x494621`-`0x494629`; it starts at 0, `0x493ACB`), and the renderer's per-view loop (`0x494215`-`0x49432A`,
+  one `0x94`-byte view record per pass) runs from view 0 to `[0xA0413C]`. A four-view patch must handle this loop as
+  well as the 13 guards.
 - **Stock: one local player.** The level start makes view 0 only. The split mode `0x520E90`, the PC's
   `viewSplitScreenMode`, is never set (pilot 05 F15). The stock data has one keyboard map and one joystick map
-  ("InputKeyboardMap", "InputJoystickMap") and no "PLAYER 2" text. Mode 4 survives in the death code (F7) and in a
-  car sound routine, where it replaces two listener-based values (`0x46F988`, `0x46F990`) with 0
+  ("InputKeyboardMap", "InputJoystickMap") and no "PLAYER 2" text. Mode 4 survives in the death code (F7), in the
+  result switch (F9) and in a car sound routine, where it replaces two listener-based values (`0x46F988`, `0x46F990`) with 0
   (`0x45B69E: cmp dword ptr [0x502fa4], 4`), as a game with two listeners would.
 - **The TM2 PC mod's two-player mode** already uses the second slot of every one of these arrays: flag `0x129C001`,
   set at match start by `0xE19400` when settings `+1` is 2 and the game is not networked; view 1 at `0xE1E100`; its
@@ -661,32 +666,44 @@ These sites differ from what a stock exe would hold. Check them against a stock 
 
 | Area | x97n site | What the mod does |
 |---|---|---|
-| Computer-car arrays | Operands in `BEGTEXT` pointing at `0xE2110C` (records), `0xE20040` (objects), `0xE20094` (slots), `0xE200F4` (targets) | Moves them to `.tm2bss` with room for 16 records; start-up loops clear 11 (`0x5D80`, `cmp eax, 0x2C`); getter clamps to 0-11 |
-| Per-level car count | Table `0x474DDC`; `0xE11500`, `0xE11520` | Every level reports 12 cars (F12), then the opponents are capped at 9 (pilot 06 F13) |
+| Computer-car arrays | Operands in `BEGTEXT` pointing at `0xE2110C` (records), `0xE20040` (objects), `0xE20094` (slots), `0xE200F4` (targets) | Moves them to `.tm2bss`, where its range check allows 16 records; start-up loops clear 11 (`0x5D80`, `cmp eax, 0x2C`); getter clamps to 0-11 |
+| Per-level car count | Table `0x474DDC`; `0x47A000 -> 0xE11500`; `0x46ED9C`, `0x48519C -> 0xE11520` | Every level reports 12 cars (F12); the opponents are then capped at 9 after three of the four calls (pilot 06 F13), but not on the level-select page in mode 3 (`0x47B8B2`, stock code) |
 | Slot car types | `0x457437 -> 0xE11AE0`, `0x458070 -> 0xE119A0`, `0x458377 -> 0xE119D0` | A full type id per slot at `0xE20300` (ids `0x14xx` for added cars, pilot 06's subject) |
-| Lives | `0x474510`, `0x47A007`, `0x466257` | Per-player lives at `0xE20200 + n` (F10) |
-| Round end | `0x458A86 -> 0xE1C300`, `0x458B67 -> 0xE12E74`, `0x45979F -> 0xE12F00`, `0x4597A8 -> 0xE1C100` | Two-player and network rules around the stock tests (F7, F8) |
-| Kill feed | `0x458A67 -> 0xE1EF60` (players), `0x4595E7 -> 0xE1EFC0`, `0x45A365 -> 0xE1F020` | Reads the killer at stats `+7`; texts "FRAGGED", "SCOOPED", "is on a KILLING SPREE" |
+| Lives | Ten operands, such as `0x474510`, `0x47A007`, `0x47A01F`, `0x466257`, `0x46EDAF` | Per-player lives at `0xE20201 + i`, with `i` counted from 0 (F10); the stock ones were probably settings `+0x17 + i` (a lead) |
+| Round end | `0x458A86 -> 0xE1C300`, `0x458B67 -> 0xE12E74`, `0x45979F -> 0xE12F00`, `0x4597A8 -> 0xE1C100`, `0x459686 -> 0xE1C4A0` | Two-player and network rules around the stock tests, and Dark Tooth's level test (F7, F8) |
+| Kill credit | `0x45A482 -> 0xE15C80` | For players, its own read of the killer (stats `+7`) and its own send; computer cars run the displaced stock load (F6) |
+| Kill feed | `0x458A67`, `0x45A103 -> 0xE1EF60` (players), `0x4595E7 -> 0xE1EFC0`, `0x45A365 -> 0xE1F020` | Reads the killer at stats `+7`; texts "FRAGGED", "SCOOPED", "is on a KILLING SPREE" |
+| Match loop | `0x475E46 -> 0x12AC400`, `0x46C77F -> 0xE17000`, `0x46CA0D -> 0xE13200` | A wrapper of the loop, a per-frame hook, and the frame's ticks, 0 while `[0x510DC4]` is set (F9) |
+| Match results | `0x476EB6 -> 0x12AC7BC`, `0x476A37 -> 0xE1C400` | The network result handler's entry (it can turn the result into event 2) and mode 3's events 4 and above (F9) |
+| HUD lives | `0x434E50 -> 0xE1C520` | The "Lives:" digit's source; it ends in the getter `0x474510` (F9) |
+| Respawn | `0x458758 -> 0xE16DC0` | With its option byte `0x129CA41` set, re-places a dead local player 0 or 1 (a start point from `0x43289C`, then the player-car setup `0x437850` with the mode set to 7); it displaced the stock Endurance test `cmp dword ptr [0x502fa4], 7` ("Not found / open") |
 | Local two players | `0x457744 -> 0xE19400`, `0x475D84 -> 0xE1C180` | F16 |
 | Session | `0x4AA70B -> 0xE16740`, `0x4AA850 -> 0xE16780` | A mod tag in `dwUser3`, checked when joining |
-| Host left | `0x464227 -> 0x12ABC20`, `0x464374 -> 0x12ABC2A` | HOST LEFT handling on `DPSYS_HOST` and `DPSYS_SESSIONLOST` |
+| Host left | `0x464227 -> 0x12ABC20`, `0x464374 -> 0x12ABC2A`, `0x4641D7 -> 0x12AC4D0` | HOST LEFT handling on `DPSYS_HOST`, on `DPSYS_SESSIONLOST` and when a leaving player was the host (F15) |
 
 ## Not found / open
 
 - **The stock values behind the mod's relocations.** The stock computer-car array (expected: 9 records in
   `0x5075E8`-`0x50C2AF`), the stock target array (expected at `0x502FB4`), the stock tournament table and the stock
-  lives array cannot be read from the x97n exe. They need a stock 1997 exe.
+  lives array (expected: settings `+0x17 + i`, F10) cannot be read from the x97n exe. They need a stock 1997 exe.
 - **What the car-pair tables hold** (F4) and which start-point variant belongs to which level (F13) were not traced.
 - **The meaning of player `+0xBE`**, the flag that shortens the death delay to 210 (F7). By the 2-byte shift of the
   state block it is OpenTM2's `+0xC0`. OpenTM2 reads `+0xC0` only in its "falls" feat (`src/profile/feat_hooks.c:509`)
   and does not name it.
-- **Endurance (mode 7) respawns.** The host re-deals start points on a death (F7). The code that then resets the dead
-  car (HP, state, position) was not found.
+- **Endurance (mode 7) respawns.** The host re-deals start points on a death (F7). Lead, not traced further: the
+  reset is probably the player-car setup `0x437850`. It places the car at a start point: a random one in modes below
+  5 (`0x437B5B`), the dealt one at record `+0x208` in modes 5 to 7 (`0x437B49`-`0x437B68`). In mode 7 the stock
+  per-player update calls it at `0x458798` for a player record with an index above 0 whose dead byte is set while its
+  HP is above 0 again; the mode test there, `cmp dword ptr [0x502fa4], 7`, is now displaced into the mod's
+  `0xE16E50` by the hook at `0x458758`. The mod's own respawn in that hook (`0xE16DC0`-`0xE16E46`) calls `0x437850`
+  for local players 0 and 1 after a new start point, with the mode set to 7 for the call. How the local player's own
+  car comes back in a stock Endurance match was not traced.
 - **Who handles `DPSYS_HOST` before the mod.** The mod's hook replaced the first call of the handler. The stock call is
   visible (`0x4AAA60`), but whether the match itself survives a host change in the stock exe is untested.
 - **Other 15-slot or 2-view limits outside the car module and the renderer.** Searched: the relocations of the slot
-  arrays (all references in `0x457000`-`0x45EFFF`), `cmp reg, 0xF` in the car module, and `cmp reg, 2` in the view
-  functions. Not searched: HUD target lists, AI target choice by slot, and sound channels per car.
+  arrays (all references in `0x457000`-`0x45EFFF`), `cmp reg, 0xF` in the car module, `cmp reg, 2` in the view
+  functions and the uses of the highest-view global `0xA0413C` (F16). Not searched: HUD target lists, AI target choice
+  by slot, and sound channels per car.
 - **The object pool size** (OpenTM2's 128 objects of `0x128` bytes at `0x8019A950`) and the shield pool (4) were not
   looked for. The projectile, bullet and bomb pools are in pilot 03.
 
@@ -696,14 +713,14 @@ These sites differ from what a stock exe would hold. Check them against a stock 
 
 | Feature | What has to change in the PC exe | OpenTM2's PS1 analogue | Rating |
 |---|---|---|---|
-| **Deathmatch with respawns** (offline, against computer cars) | At the player-death site the mod already hooks (`0x458A86`), skip the event and bring the car back. A start point comes from `0x43289C`; the reset code is still to be found (Endurance has one, F7). Kills come from stats `+7` in `carDestroyed` (F6); offline kill counts need a new table (the stock `0x50E0B4[8]` is per player). Computer cars would need the same respawn at `0x4595FB` | Lives without a round restart: the car alone comes back at the start point farthest from the others, with full health and 2 s of shield (`src/vplus/fixes.c:1869-1878`) | practical |
+| **Deathmatch with respawns** (offline, against computer cars) | At the player-death site the mod already hooks (`0x458A86`), skip the event and bring the car back. A start point comes from `0x43289C`; the likely reset is the player-car setup `0x437850`, which stock Endurance code and the mod's own respawn already call (a lead, see "Not found / open"). Kills come from stats `+7` in `carDestroyed` (F6); offline kill counts need a new table (the stock `0x50E0B4[8]` is per player). Computer cars would need the same respawn at `0x4595FB` | Lives without a round restart: the car alone comes back at the start point farthest from the others, with full health and 2 s of shield (`src/vplus/fixes.c:1869-1878`) | practical |
 | **Gun Game** | Per kill (F6), reset the killer's weapon block (player `+0x848`, computer `+0x834`, pilot 03 F2) to the next weapon | `src/profile/battle.h:54-55,82-92` (the weapon order) | practical |
 | **Juggernaut, Hunted** | A per-car role, a damage scale in the damage path (pilot 03), scoring from kill credit (F6), a marker on the HUD | `docs/CUSTOM_BATTLE.md:33-38,172-195` | practical to hard (the marker) |
 | **King of the Hill** | Hill spots per arena (positions from the route points), a per-frame test on the car positions (`+0x6E4`, `+0x728`), a score and a marker | `src/vplus/hill_spots.c:1-12` (5-8 spots per arena from the PTS route points) | practical (rules); hard (drawing the hill) |
 | **Teams** | The target table (`0xE200F4`, -1 = nearest player) picks only enemies; a friendly-fire filter in the damage path; the won test (F8) counts only enemies | `src/vplus/fixes.c:1975-1986` (teams), `src/profile/feat_hooks.c:281` (friendly fire) | medium |
 | **Survival** (waves) | Add computer cars mid-match. Slots are created at level load (F3) and computer cars only at match setup (`0x475C49`); a wave would reuse dead records instead | `docs/CUSTOM_BATTLE.md:106` (Survival) | hard |
-| **16-car matches** | (1) The 15-slot list: 5 arrays of 15 entries and the guard at `0x457432` (F3). (2) The 4 car-pair tables and their 6 stride immediates (F4). (3) The computer-car clears (`0x5D80`), the getter's 0-11 clamp and the mod's cap of 9; the mod's array already fits 16 (F2). (4) Start points: at most 15 per level, with the count byte right after the 15 flags (F13). (5) The radar's 12 blips per record (pilot 05 F4). (6) The opponent screen's 9-icon table (F2). (7) Shared pools: 16 projectiles, 40 bullets, 10 bombs (pilot 03). (8) One car per type: binding by type (F3) must give each car its own slot and model, or 16 different types are needed (pilot 06). Almost every slot and pair reference is in the car module, and its loops follow the counts | Decomp request 32 steps 1-3: car groups, 16 computer-car records, the car swap; a radar record of `0x430` bytes with 15 blips, more shields and projectiles, a car-pair row of 64 (`docs/CUSTOM_BATTLE.md:504-545`); per-car looks need request 33 and texture banks | hard (bounded) |
-| **4-player split screen** | (1) The 13 view-index guards (F16) and every 2-entry array behind them: cameras, view records, camera parents, radar records, HUD bytes (packed, so they must move). (2) Two more views drawn each frame (render cost, Direct3D path: pilot 07). (3) A split mode for quarters (the PC has only the two-view shapes, pilot 05 F15). (4) Input for players 3 and 4 (the stock exe reads one keyboard map and one joystick). (5) Player records: 8 exist, so the cars are not the problem | 29 per-player arrays moved to room for 4 (`src/runtime/rebase_table.h:46-77`); views 3-4 with their own frame records, order tables and 4x packet buffers (`src/vplus/four.c:369-378`); quarter rows in the view-mode table (`:384-395`) | hard (the mod's view 1 shows the path) |
+| **16-car matches** | (1) The 15-slot list: 5 arrays of 15 entries and the guard at `0x457432` (F3). (2) The 5 car-pair tables and at least 12 stride immediates (F4). (3) The computer-car clears (`0x5D80`), the getter's 0-11 clamp and the mod's cap of 9 (on three of four paths, F12); the mod's range check already allows 16 (F2). (4) Start points: at most 15 per level, with the count byte right after the 15 flags (F13). (5) The radar's 12 blips per record (pilot 05 F4). (6) The opponent screen's 9-icon table (F2). (7) Shared pools: 16 projectiles, 40 bullets, 10 bombs (pilot 03). (8) One car per type: binding by type (F3) must give each car its own slot and model, or 16 different types are needed (pilot 06). Almost every slot and pair reference is in the car module, and its loops follow the counts | Decomp request 32 steps 1-3: car groups, 16 computer-car records, the car swap; a radar record of `0x430` bytes with 15 blips, more shields and projectiles, a car-pair row of 64 (`docs/CUSTOM_BATTLE.md:504-545`); per-car looks need request 33 and texture banks | hard (bounded) |
+| **4-player split screen** | (1) The 13 view-index guards and the per-view loop's highest view index `0xA0413C` (F16), and every 2-entry array behind them: cameras, view records, camera parents, radar records, HUD bytes (packed, so they must move). (2) Two more views drawn each frame (render cost, Direct3D path: pilot 07). (3) A split mode for quarters (the PC has only the two-view shapes, pilot 05 F15). (4) Input for players 3 and 4 (the stock exe reads one keyboard map and one joystick). (5) Player records: 8 exist, so the cars are not the problem | 29 per-player arrays moved to room for 4 (`src/runtime/rebase_table.h:46-77`); views 3-4 with their own frame records, order tables and 4x packet buffers (`src/vplus/four.c:369-378`); quarter rows in the view-mode table (`:384-395`) | hard (the mod's view 1 shows the path) |
 | **More than 8 online players** | Every 8-entry player array (F1), the settings' 8 car bytes (F10), the kill and death counts (F15) and `dwMaxPlayers` (F14) | 16 player records (`src/vplus/cars.h:12`) | impractical for now (8 is already the PC's design) |
 
 ### Roadmap items
@@ -713,13 +730,17 @@ These sites differ from what a stock exe would hold. Check them against a stock 
   state (F15). F1 is therefore less about migrating the session than about keeping the match state consistent after
   the change, which the mod's HOST LEFT page now ends instead. A leaver's car is wrecked (HP -1); a computer driver
   taking it over, as in OpenTM2, is impractical because player and computer-car records differ (F1, F2).
-- **F3, stalls.** `DPSESSION_KEEPALIVE` is set (F14), so DirectPlay itself drops a silent player. A machine that stops
-  its loop (fullscreen Alt-Tab) can be dropped by the others, and its car is then wrecked (F15).
-- **N16, enemy prototypes and more opponents.** In the x97n exe one player faces at most 9 computer cars: every level
-  reports 12 cars, and the mod caps the opponents at 9 (F12). The mod's array already has room for 16. Raising the cap
-  runs next into the 11-record clears and the 0-11 clamp (F2), then the 15 slots (F3) and the 15 start points (F13).
-  The stock opponent screen lays out at most 9 icons (F2), the same as the cap. Each prototype also needs a car type
-  of its own, because a type plays once per match (F3; pilot 06).
+- **F3, stalls.** `DPSESSION_KEEPALIVE` is set (F14), so DirectPlay itself detects a lost connection and drops that
+  player, whose car is then wrecked (F15). Whether a machine whose game loop stalls (fullscreen Alt-Tab) is dropped
+  too is a hypothesis to test: nothing in the exe shows it, and DirectPlay sends its keepalive itself, not from the
+  game loop, so it detects dead connections rather than a stalled game (general DirectPlay knowledge).
+- **N16, enemy prototypes and more opponents.** In the x97n exe every level reports 12 cars, and the mod caps the
+  opponents at 9 on three of the four paths that set them (F12). The fourth, the level-select page in mode 3
+  (`0x47B8B2`), stores 12 minus the players with no cap; whether a match then runs with 10 or 11 computer cars is
+  untested. The mod's range check already allows 16 records. Raising the cap runs next into the 11-record clears and
+  the 0-11 clamp (F2), then the 15 slots (F3) and the 15 start points (F13). The opponent screen lays out at most 9
+  icons (F2), the same as the cap. Each prototype also needs a car type of its own, because a type plays once per
+  match (F3; pilot 06).
 - **N12, network sync checks.** The record layouts here (8 x `0x898` from `0x5030A8`, `0x880` records from `0xE2110C`,
   the slot arrays, the DirectPlay id at `+0x894`) are what a car-record hash sampler needs. Leave camera fields out, as
   OpenTM2 does for its state hash (`src/vplus/cars.h:28-35`).
@@ -728,10 +749,14 @@ These sites differ from what a stock exe would hold. Check them against a stock 
 ## Next steps
 
 - [ ] On a stock 1997 exe: confirm the computer-car array (9 records in `0x5075E8`-`0x50C2AF`), the target array at
-      `0x502FB4`, the tournament table at `0x474DDC` (pointers to the 7, 6, 8, 9 and 12 cases), the lives array and
-      `dwFlags` 0x44 (`match_refgaps.py`, `weap_ptrtab.py`, `dis.py`).
+      `0x502FB4`, the tournament table at `0x474DDC` (pointers to the 7, 6, 8, 9 and 12 cases), the lives array (the
+      ten operands that now hold `0xE20200`/`0xE20201`; expected settings `+0x17 + i`, `0x624EBF + i`) and `dwFlags`
+      0x44 (`match_refgaps.py`, `weap_ptrtab.py`, `dis.py`, `ai_relocrefs.py`).
 - [ ] In game (the kit, read-only), in a one-player Challenge Match with N enemies: read `0x5075E0` (expect 1),
       `0x50C2B0` (N), `0x503084` (N + 1) and the kind bytes `0x502FDC` + slot (one 0, then 1s, then 2s).
+- [ ] In game (read-only): set up a one-player Challenge Match through the level-select page (mode 3, the uncapped
+      path at `0x47B8B2`) and read the opponents byte `0x624EAA` and the count `0x50C2B0`. 11 would mean that no cap
+      applies on that path; note what the opponent screen shows.
 - [ ] Read each slot object's id: the dword at `[0x503048 + 4*slot] + 0x158`. Expect 1 for the player and 50, 51, ...
       for the computer cars.
 - [ ] Watch `0x50C2B4` fall with each kill. At the last one, expect `0x502F94` = 1, `0x502F78` = 1, `0x58A93C` = 1,
@@ -742,12 +767,13 @@ These sites differ from what a stock exe would hold. Check them against a stock 
       check that the other PC's flag becomes 1. Read each player record's `+0x894` and the kill counts `0x50E0B4`
       before and after a kill. This fits the F1 tests of the mod's HOST LEFT page.
 - [ ] In the mod's two-player mode: read `0x520E90` (expect 0), and `0xA03AD8` and `0x50C2BC` (non-zero only in that
-      mode).
+      mode). Read the highest view index `0xA0413C`: expect 0 in a one-player match and 1 in that mode.
 - [ ] Static: before any 16-slot patch, list every `cmp reg, 0xF` and every 15-entry array indexed by a slot outside
       the car module (HUD target lists, AI target choice), and check the opponent screen at `0x481A23` with 10 or more
       opponents in the x97n exe.
-- [ ] Static: find the car reset that a respawn would reuse. Start from the Endurance death path (`0x458B18` ->
-      `0x4327FC`) and the round restart after event 1.
+- [ ] Static: confirm the car reset that a respawn would reuse. Start from the player-car setup `0x437850`: its
+      stock Endurance call at `0x458798` and the mod's respawn call at `0xE16E28`. Then find how the local player's
+      car comes back in a stock Endurance match (the re-deal at `0x45A1DE`, `0x4327FC`, is a starting point).
 - [ ] Add the high-confidence rows to the [address map](README.md#address-map) when the lead merges the pilots.
 
 ## Reproduce
@@ -760,6 +786,10 @@ python -I research/opentm2-v1.1.11/rosetta/tools/match_loopbounds.py begtext.txt
 python -I research/opentm2-v1.1.11/rosetta/tools/match_loopbounds.py begtext.txt 0x880
 python -I research/opentm2-v1.1.11/rosetta/tools/match_refgaps.py TM2_V148x97n_windowed.exe 0x5075E0 0x50C2C0 0x100
 python -I research/opentm2-v1.1.11/rosetta/tools/ai_relocrefs.py TM2_V148x97n_windowed.exe 0x502FA4 0x502FA8
+python -I research/opentm2-v1.1.11/rosetta/tools/ai_relocrefs.py TM2_V148x97n_windowed.exe 0x50C2C8 0x50E0AC
+python -I research/opentm2-v1.1.11/rosetta/tools/ai_relocrefs.py TM2_V148x97n_windowed.exe 0xA0413C 0xA04140
+python -I research/opentm2-v1.1.11/rosetta/tools/ai_relocrefs.py TM2_V148x97n_windowed.exe 0xE20200 0xE20202
+python -I research/opentm2-v1.1.11/rosetta/tools/xref.py TM2_V148x97n_windowed.exe 0x474E0C 0xE11500 0xE11520 0x43289C
 python -I research/opentm2-v1.1.11/rosetta/tools/match_dpcalls.py begtext.txt 0x4AA000 0x4AB000
 python -I research/opentm2-v1.1.11/rosetta/tools/weap_ptrtab.py TM2_V148x97n_windowed.exe 0x474DDC 12
 python -I research/opentm2-v1.1.11/rosetta/tools/dis.py TM2_V148x97n_windowed.exe 0x458A44 0x150
