@@ -11,8 +11,8 @@ First, a performance percent (75, 120 or 140) that scales every computer car's a
 speed. OpenTM2 does not document this one.
 Second, the fire interval: it has the PlayStation's shape `(base - 4*level) >> difficulty`, but the base is 300 instead of
 OpenTM2's 80.
-Third, the fire chance: `17 + 3*level + 12*difficulty` for most cars (six cars have other bases). Its `3*level` is the
-best candidate for OpenTM2's "AI strength `3*level`".
+Third, the fire chance: `17 + 3*level + 12*difficulty` for eight of the 15 cars (the other seven have other bases).
+Its `3*level` is the best candidate for OpenTM2's "AI strength `3*level`".
 The PC update gate is the PlayStation's `aiCarShouldUpdate` without its "can't be seen" throttle, so every live
 computer car already updates every frame.
 For the N4 fix: the mod's OPPONENT AI rows work only in settings mode 1, with the mod's own mode byte at 3. Also, NO
@@ -29,7 +29,7 @@ disassembled, never run, and nothing was patched. The in-game checks are listed 
 | Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000` |
 | Method | Static only, with Python, `pefile` and `capstone`. The exe's 24,184 base relocations served as an exact index of the references to each global. Other inputs: a linear disassembly of `BEGTEXT` and of the mod's sections, and a recursive-descent call graph. Scripts: [`tools/`](tools/) (`ai_*.py`, plus the pilot's `dis.py`, `xref.py`, `dataref.py`) |
 | OpenTM2 v1.1.11 (MIT licence), read as data | `src/mods/mods.c:175-201` (the `[ai]` keys), `src/mods/mod_arena.c:1-14,272-285` (level formulas, fire timers), `docs/ARENA_LOADING.md:39-44,81-88` (level numbers, formulas, level rules), `docs/MODDING.md:49-54` (fire chance), `src/vplus/fixes.c` (moods `3468-3483`, `aiUpdateMood` `5437-5459`, AI vs AI and the update gate `4656-4668,4803-4809`, fire decision `5806-5826`, record offsets `2866-2885`), `src/vplus/secret_routes.c:69-146` (level rules, cooldown), `src/vplus/cars.h:23-38` (record sizes), `src/ui/options.c:130,494-496,538,13004-13039` (difficulty, level names), `src/profile/profile_hooks.c:5-12` (settings block), `decomp/patches/0001-port-hooks.patch:113-123` (`aiCarShouldUpdate`), `docs/recomp_inventory.json` (PS1 function sizes) |
-| The owner's test kit | Its `start_match.ps1` and `lib.ps1`, for the addresses the kit already reads: `0x624ED0` (menu difficulty), `0x502F98` ("skill"), `0x502FA4` ("mode"), `0x624EC7` (level), `0x624EA8` (mode), `0x50C2B0` and the AI records `0xE2110C + i*0x880` (position `+0x728`/`+0x72C`/`+0x730`, health `+0x58C`, full health from `+0x524`) |
+| The owner's test kit | Its `start_match.ps1` and `lib.ps1`, for the addresses the kit already reads: `0x624ED0` (menu difficulty), `0x502F98` ("skill"), `0x502FA4` ("mode"), `0x624EC7` (level), `0x624EA8` (mode), `0x50C2B0` and the AI records `0xE2110C + i*0x880` (position `+0x728`/`+0x72C`/`+0x730`, health `+0x58C`, full health word `+0x526`, read as `+0x524 >> 16`) |
 
 Conventions in this document:
 
@@ -511,8 +511,8 @@ for (N4).
 ### F9. The mood roll
 
 The live mood code is inline in `0x422E08`. An equivalent out-of-line function, `0x425818`-`0x4259EB` (the same
-steps with other registers), has no callers and no pointers. It is probably the PS1's separate `aiUpdateMood`, left in the exe after the compiler inlined
-it.
+steps with other registers, without the weapon-step call), has no callers, pointers or relocations. It is probably
+the PS1's separate `aiUpdateMood`, left in the exe after the compiler inlined it.
 
 ```
 0042332d  movsx eax, byte ptr [ebp + 1]     ; mood
@@ -723,8 +723,9 @@ Why it matches: "New York and Antarctica: braking within 480 of a section's edge
 00427a4c  jmp 0x427a55
 ```
 
-The block runs only when `rec+0x449` is still 0 and the distance test passes; otherwise the flag is kept or cleared.
-The `rand()` at `0x427A45` still advances the generator, which matters for repeatable runs.
+The block runs only when `rec+0x449` is still 0 and the tests at `0x42795B`-`0x427966` pass (a distance on
+`rec+0x28`, and `ESI` not 0); otherwise the flag is kept or cleared. The `rand()` at `0x427A45` still advances the
+generator, which matters for repeatable runs.
 
 Why it matches: OpenTM2 lists AI rules on levels 3, 5, 6 and 8 (`docs/ARENA_LOADING.md:88`, decomp
 `D/ai_route_helpers.c:249` and `D/ai_steps.c:747-771`). These are exactly the levels the PC keys on (F5 adds `+45` on 5
@@ -765,7 +766,8 @@ The PC keeps an out-of-line `aiCarShouldUpdate(i)` that nothing calls, and the s
 004591b2  call 0xe178d1                     ; the AI update (F8), via the mod's FREEZE ALL wrapper
 ```
 
-The demo flag is set by `0x45C328`: `[0x502FA4] = mode`, `[0x502F9C] = (mode == 0)`.
+The demo flag is set by `0x45C328`: `[0x502FA4] = mode`, `[0x502F9C] = (mode == 0)`. In the x97n exe the mod's
+hook `0xE1C180` calls it and may then change the mode alone (F5).
 
 - **Why it matches.** The PS1 C begins `u8 r = 1; ... if (gameAttractDemoMode == 0) { if (aiCars[i].wreck_state == 4)
   goto no;` (`decomp/patches/0001-port-hooks.patch:113-123`). The wreck state is `+0x501` = PS1 `stats+5`
@@ -780,7 +782,7 @@ The demo flag is set by `0x45C328`: `[0x502FA4] = mode`, `[0x502F9C] = (mode == 
 | Item | PS1 (OpenTM2) | PC exe | PC evidence |
 |---|---|---|---|
 | AI record size | `0x854` (`src/vplus/cars.h:24`) | `0x880` | `add ebx, 0x880` (`0x45B3CB`); `i*17*128` (`0x45AFE3`-`0x45AFED`) |
-| AI records | `0x80188B5C` (`src/vplus/cars.h:38`) | `0xE2110C`, where the mod moved the array (its INFIGHTING code handles up to 16 cars) | `mov ebp, 0xe2110c` (`0x459161`); the kit's `lib.ps1` already reads these records (position `+0x728`/`+0x72C`/`+0x730`, health `+0x58C`, full health from `+0x524`) |
+| AI records | `0x80188B5C` (`src/vplus/cars.h:38`) | `0xE2110C`, where the mod moved the array (its INFIGHTING code handles up to 16 cars) | `mov ebp, 0xe2110c` (`0x459161`); the kit's `lib.ps1` already reads these records (position `+0x728`/`+0x72C`/`+0x730`, health `+0x58C`, full health word `+0x526`, read as `+0x524 >> 16`) |
 | Computer car count | `0x8018101C` (`src/vplus/fixes.c:1973`) | `0x50C2B0`, getter `0x45B078` | Loop bounds in `0x45B3A4`, `0x459151`; the kit already reads it |
 | Stats block | `rec+0x4FC` (`src/vplus/fixes.c:2879`) | `rec+0x4EC` | `add ebx, 0x4ec` (`0x45B3B5`); `lea esi, [ecx + 0x4ec]` (`0x43B2B5`) |
 | Weapons block | `rec+0x808` (`src/vplus/fixes.c:2885`) | `rec+0x834` | `lea edx, [ebx + 0x834]` (`0x41031B`) |
@@ -921,11 +923,14 @@ example. Three facts matter for N4:
 | -> route speed `rec+0x478` | `0x43324D` | x2/3 | x1 | x6/5 | none |
 | Braking estimate `stats+0xC8` | `0x4248FC` | /8 | /2 | x1 | none |
 | Fire interval (cooldown reload) | `0x447B70` | `300 - 4L` | `(300 - 4L)/2` | `(300 - 4L)/4` | `-4` per level |
-| Fire chance | `0x4102F4` | `17 + 3L` | `29 + 3L` | `41 + 3L` | `+3` per level; `+45` on levels 5 and 6 |
+| Fire chance (the base-17 cars; see below) | `0x4102F4` | `17 + 3L` | `29 + 3L` | `41 + 3L` | `+3` per level; `+45` on levels 5 and 6 |
 | Fire timers | `0x423A11`, `0x423CCC` | none | none | none | `(8 - L)*60 + 180` / `+ 120` |
 | New York straight chase | `0x4279A6` | 1/16 | 1/8 | 1/4 | New York (5) only |
 | Tournament stop | `0x48521B`, `0x46EDD8` | stops after Amazonia (4) | none | none | none |
 
+- **The fire-chance row** holds for the eight base-17 cars. Sweet Tooth, Minion and Dark Tooth are fixed at 80;
+  Roadkill and Shadow, Warthog and Mr. Slam start at 30, 22 and 20 (F5). On top come `+15` in mode 2, 100 for the
+  first computer car of a Challenge Match, and the cap at 100.
 - **The personality fields.** On top of these come the mood chances and times (F9), the retaliation budget (F10) and
   pass and patience (F11), all per car (pilot 01).
 - **A 1-10 scale.** It could map onto the percent (for example 60-150), the fire-interval shift, a fire-chance
@@ -935,26 +940,29 @@ example. Three facts matter for N4:
   - **The mood code has no function entry to hook.** The live copy is inline at `0x42332D`. A hook needs a patch
     inside `0x422E08`, or a rewrite of the personality fields at set-up (the mod already hooks the stats tail at
     `0x438547`).
-  - **Levels past 8 break the fire timers on the PC too** (F7). A difficulty scale that raises the level, or a new
-    arena numbered 11 or higher, needs OpenTM2's "levels past 8 read as 7" fix in `0x422E08`.
+  - **Levels past 8 break the fire timers on the PC too** (F7). The long-range timer already reaches 0 at Swamp
+    (10). A difficulty scale that raises the level, or a new arena numbered 10 or higher, needs OpenTM2's "levels
+    past 8 read as 7" fix in `0x422E08`, including the timer copy in `0x427DD8` that it calls.
 
 **N4, OPPONENT AI that really stops the AI.** The cause and the fix points are now known:
 
 - **The predicate.** Drop the settings-mode test from `0xE1769A`, or make it explicit, so the rows also act in
-  Challenge Matches.
+  Challenge Matches and co-op tournaments.
 - **FREEZE.** Gate the single call at `0x4591B2` (FREEZE ALL already does). The scripted check: positions
   `rec+0x728`-`rec+0x730` stay constant.
 - **NO DRIVING.** Either gate every path to `0x418CF0`, or clear the computer car's control block in the loop, right
   after `0x4591B2`. The evaluation's subsystem notes list the same fallback (clear the control block each tick). The
   PC control block is not identified yet: by the PS1 layout (FIRE at block `+0x1A`) it would start near `rec+0x41`.
-- **NO ATTACKING.** Also clear the fire bytes `rec+0x5B` and `rec+0x5D` after the update, or gate the three timer writes
-  and the direct fire-roll call at `0x424C94`.
+- **NO ATTACKING.** Also clear the fire bytes `rec+0x5B` and `rec+0x5D` after the update; that covers every path. The
+  alternative is to gate the four timer writes (`0x423A3C`, `0x423D7B`, `0x424C90`, `0x428205`) and the direct
+  fire-roll call at `0x424C94`. Log `rec+0x5C` as well (F6).
 
 **N14 and N15, AI playtests.** The values worth logging per computer car:
 
 - the mood `rec+0x01`, its clock `+0x10` and time `+0x12`;
 - the health `rec+0x58C`, the budget `rec+0x578` and the fire chance `rec+0x83E`;
-- the cooldown `rec+0x85A`, the fire bytes `+0x5B`/`+0x5D`, the position `+0x728` and the target `0xE200F4 + 4*i`.
+- the cooldown `rec+0x85A`, the fire bytes `+0x5B`/`+0x5D` (and `+0x5C`, F6), the position `+0x728` and the target
+  `0xE200F4 + 4*i`.
 
 `rand()` is a plain C generator (F6), and the mood clock adds the frame's ticks (`0x4931D4`), so a fixed seed and a
 fixed frame rate should make runs repeatable.
@@ -964,7 +972,8 @@ fixed frame rate should make runs repeatable.
 - its stats and personality case (pilot 01);
 - its fire-chance base and weapon weight tables in `0x4102F4` (one case per type code);
 - the melee set `0x45B3FC`, if its special is short-range;
-- the type tests in the fire timers (Hammerhead `0x20`) and the collision code (Mr. Slam `0xC0`, `0x41A6F9`).
+- the type tests in the fire timers (Hammerhead `0x20`) and in the Easy-only Mr. Slam (`0xC0`) branch at `0x41A6F9`
+  (F16; its meaning is a lead).
 
 AI versus AI already works in the engine: there is no visibility throttle (F13), and the target table holds AI
 indices (F14). The open part is the AI-on-AI damage rule.
@@ -975,39 +984,46 @@ In-game checks use the owner's scripted test kit. They only read memory. The OPP
 DEBUG page, never by writing their bytes.
 
 - [ ] Read `0x624ED0` and `0x502F98` in the menu and in a match at each difficulty. Expect 0, 1 and 2, the same in both.
-- [ ] Read `0x624EC7` on each arena. Expect 1-8, and 10-12 on the secret arenas.
+  Partly done: the kit's `start_match.ps1` already sets the difficulty, checks `0x624ED0` and logs `0x502F98` and
+  `0x502FA4` when a Challenge Match starts. Still to do: record the values at all three difficulties, in a Challenge
+  Match and in a tournament (expect mode 3 and 1).
+- [ ] Read `0x624EC7` on each arena. Expect 1-8, and 10-12 on the secret arenas. The kit's `lib.ps1` already reads it
+  (`Lev`).
 - [ ] For each computer car `i`, read word `0xE2110C + i*0x880 + 0x4EC + 0x76`. Expect 75, 120 or 140 by difficulty;
   the human car's `0x5030A8 + 0x138 + 0x76` should read 100.
 - [ ] Read dword `0x4FFED8` in a match. Expect `(300 - 4*level) >> difficulty`, for example 148 on Medium, level 1.
+- [ ] On Suicide Swamp (10), log `rec+0x5B`, the counter `rec+0x86A` and the distance `rec+0x28` of one computer car
+  for 300 frames. While its target is beyond 3200, expect the counter to drop to 0 and the fire byte to be set about
+  every other frame (F7).
 - [ ] Read byte `rec+0x83E` for each computer car. Compare with F5's table (Sweet Tooth, Minion, Dark Tooth: 80 plus
   bonuses).
 - [ ] Log `rec+0x01`, `rec+0x10` and `rec+0x12` for one car for two minutes. The clock should rise by the frame's ticks,
   the mood should change when it passes the time, and the time should equal one of the car's hunt, attack or flee
   times (pilot 01).
-- [ ] Hit one computer car repeatedly while logging word `rec+0x578`. It should start at armor x retaliate / 100, drop by
-  each hit, and the mood should become 2 once it goes negative.
+- [ ] Hit one computer car repeatedly while logging word `rec+0x578`. It should start at armor x retaliate / 100 (the
+  armor as the mod's stats hook leaves it, F10), drop by each hit, and the mood should become 2 once it goes negative.
 - [ ] N4: in a tournament (settings mode 1) and in a Challenge Match, with the mod's mode at 3, read `0xE127C4` and
   `0x624EA8`. Then turn FREEZE ALL, NO DRIVING and NO ATTACKING on one at a time. Log the positions
-  `rec+0x728`-`rec+0x730` and the fire bytes `rec+0x5B`/`rec+0x5D` for 300 frames.
+  `rec+0x728`-`rec+0x730` and the fire bytes `rec+0x5B`/`rec+0x5D` (and `rec+0x5C`, F6) for 300 frames.
 - [ ] Recheck the addresses on a stock 1997 exe; the code layout should be the same.
 - [ ] Add the high-confidence rows (F1, F2, F5-F10, F13, F14) to the address map in the [rosetta README](README.md).
 - [ ] H01: read decomp `D/round_reset.c:74`, `D/ai_route_nodes.c:45` and `D/ai_steps.c:526,747-771,1451`. Settle 80
   against 300, the percent table, the dead compares and the level-3 and level-8 rules.
 - [ ] Locate the AI aiming (`weaponFindTargetAhead`/`Behind`), the pack director and the AI-on-AI damage rule.
-- [ ] Write the AI DIFFICULTY 1-10 specification ([H02](../handoffs/H02-ai-difficulty-system.md)) on the lever table
-  above.
+- [ ] Write the AI DIFFICULTY 1-10 specification on the lever table above. It belongs to handoff H02, which is
+  planned: the [research README](../README.md#handoffs) lists it as open, but its file is not written yet.
 
 ## Reproduce
 
 Use a Python virtual environment with `pefile` and `capstone`. Run the scripts with `-I`, from a folder other than the
-exe's:
+exe's. `path/to/` stands for wherever the exe is kept, outside this repository; never copy the exe into it:
 
 ```bash
-python -I research/opentm2-v1.1.11/rosetta/tools/ai_relocrefs.py TM2_V148x97n_windowed.exe 0x624ED0
+python -I research/opentm2-v1.1.11/rosetta/tools/ai_relocrefs.py path/to/TM2_V148x97n_windowed.exe 0x624ED0
 ```
 
 ```bash
-python -I research/opentm2-v1.1.11/rosetta/tools/ai_lindis.py TM2_V148x97n_windowed.exe BEGTEXT lin.txt
+python -I research/opentm2-v1.1.11/rosetta/tools/ai_lindis.py path/to/TM2_V148x97n_windowed.exe BEGTEXT lin.txt
 ```
 
 ```bash
@@ -1019,10 +1035,10 @@ python -I research/opentm2-v1.1.11/rosetta/tools/ai_funcs.py lin.txt 0x42332D 0x
 ```
 
 ```bash
-python -I research/opentm2-v1.1.11/rosetta/tools/ai_callgraph.py TM2_V148x97n_windowed.exe 0x422E08 \
+python -I research/opentm2-v1.1.11/rosetta/tools/ai_callgraph.py path/to/TM2_V148x97n_windowed.exe 0x422E08 \
   --gated E178B9=418CF0,E178D1=422E08,E17863=410010
 ```
 
 ```bash
-python -I research/opentm2-v1.1.11/rosetta/tools/dis.py TM2_V148x97n_windowed.exe 0x4102F4 0x2F0
+python -I research/opentm2-v1.1.11/rosetta/tools/dis.py path/to/TM2_V148x97n_windowed.exe 0x4102F4 0x2F0
 ```
