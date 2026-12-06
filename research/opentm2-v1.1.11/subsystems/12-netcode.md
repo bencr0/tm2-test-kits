@@ -8,7 +8,7 @@ OpenTM2 ships a finished, well-tested rollback netcode built around the PS1 game
 - **Topology.** One machine hosts and relays every machine's inputs: a star of up to 16 machines and 16 players over one UDP socket with its own reliable channel (`src/net/session.h:6-26`).
 - **Rollback.** Each machine schedules its own inputs 1 step (50 ms) ahead and guesses a missing remote input as "the last one again". It re-runs up to 8 steps (400 ms) when a guess was wrong, or up to 16 for other machines' players under Play On's slack (`src/net/game_tm2.c:907-911,997-1003`, `src/net/rollback.c:183-226,241-246`, `src/net/rb_state.c:34`).
 - **State and desyncs.** A state is the PS1 RAM spans that a generated region table marks, plus the port's own blocks. Every 8th confirmed step the clients send a hash, and the host resyncs a machine that differs with its own state, whole or as a delta (`src/net/rb_state.c:1-15`, `src/net/session.c:1094-1155`).
-- **Around it:** host migration, drop-in and rejoin, moderation, LAN discovery, hole punching with a relay fallback, UPnP, friends, Discord presence and Opus voice. A toy-game network simulator (11 scenarios) and multi-copy Python harnesses test it all.
+- **Around it:** host migration, mid-match joining (watch, then play from the next match or Versus stage) and rejoin, moderation, LAN discovery, hole punching with a relay fallback, UPnP, friends, Discord presence and Opus voice. A toy-game network simulator (11 scenarios) and multi-copy Python harnesses test it all.
 
 None of the code can go into the 1997 PC exe: rollback needs a simulation that can be saved and re-run without drawing, which OpenTM2 gets from decomp-built hooks. For the TM2 PC mod the value is design knowledge (host migration for F1, stall handling for F3, render-dependent simulation as an F4 lead) and test technique for N12/D4, plus a clear benchmark of what modern online would mean if the project adopted OpenTM2.
 
@@ -32,7 +32,7 @@ None of the code can go into the 1997 PC exe: rollback needs a simulation that c
 | Supporting reads | various | `src/net/master.h` (92), `src/runtime/hle.c:185-200,280-310`, `src/runtime/bios.c:102-115`, `src/vplus/killcam.c:350-362`, `src/vplus/cars.h:12-38`, `src/ui/options.c:15802-15803`, `tools/recomp/recompile.py:469-474,577-584` |
 | Not read (other slices) | - | `src/net/lobby_mods.c/.h`, `src/net/ranked.h`, `tools/master/**` |
 
-Nothing was built or run. The TM2-Decomp and Opus submodules are empty in this archive. So the decomp's `ONLINE_ROLLBACK.md` and `HARDENING.md`, the per-build `rollback_regions.tsv` and Opus could not be checked.
+Nothing was built or run. The TM2-Decomp and Opus submodules are empty in this archive. So the decomp's `ONLINE_ROLLBACK.md`, the per-build `rollback_regions.tsv` and Opus could not be checked. The `HARDENING.md` that `ONLINE_PLAN.md` cites is OpenTM2's own `docs/HARDENING.md`, which is present (another slice).
 
 ## How it works
 
@@ -41,13 +41,13 @@ Nothing was built or run. The TM2-Decomp and Opus submodules are empty in this a
 - **Ports.** UDP 27520 for game and lobby, 27521 for LAN discovery (`src/net/net_udp.h:8`) and 27522 for the master (`src/net/master.h:54-74`).
 - **Relay wrapping.** A relayed packet goes to a master as `0x53, 9, 16-byte dotted IP, port, payload`. The master returns it as `0x53, 10` with the sender's address. Wrapped packets are accepted only from known relays (`src/net/net_udp.c:52-66`, `src/net/net_udp.c:222-239`).
 - **Windows lesson.** `SIO_UDP_CONNRESET` is switched off and repeated `WSAECONNRESET` errors are skipped. An ICMP "port unreachable" from a departed machine had made reads fail, and the relay fell behind (`src/net/net_udp.c:89-97`, `src/net/net_udp.c:216-219`).
-- **Header and tag.** Every packet starts with magic (2 bytes), type and sender node (`src/net/session.c:150-155`). The magic is `0x4E54 ^ tag`, with the tag taken from the match seed, so the last match's late packets drop (`src/net/session.c:1309`, `src/net/game_tm2.c:1983-2028`).
+- **Header and tag.** After the lobby's 1-byte channel ('H' hello, 'L' lobby, 'M' match; `src/net/lobby.c:18,129-140`), every session packet starts with magic (2 bytes), type and sender node (`src/net/session.c:150-155`). The magic is `0x4E54 ^ tag`, with the tag taken from the match seed, so the last match's late packets drop (`src/net/session.c:1309`, `src/net/game_tm2.c:1983-2028`).
 
 | Type | Content | Where |
 |---|---|---|
 | P_INPUT (1) | Step, clock and echoed clock (gives RTT), away reasons, fills, `known[16]` per slot, up to 128 acks, runs of 8-byte inputs | `src/net/session.c:677-772,1011-1035` |
 | P_REL (2) | Reliable message: 16-bit id, length, payload; 16 kinds (slots, state chunks, join, chat, votes, kicks, bases, fills, handover) | `src/net/session.c:9-11,211-246` |
-| P_HASH (3) | Step, state hash, base flag | `src/net/session.c:1094-1155` |
+| P_HASH (3) | Step, state hash, the step of the last host state it loaded (-1: none) | `src/net/session.c:1094-1155` |
 | P_VOICE (4) | Speaker, sequence, Opus frame; host relays at most 8 talkers | `src/net/session.c:758-772` |
 | P_BYE (5) | Leaving now; sent 3 times so nobody waits 5 s | `src/net/session.c:601-608,689` |
 
@@ -76,7 +76,7 @@ The window was added after six states (7.5 MB) sent at once starved one machine 
   - the BIOS and port random seeds;
   - every human's input;
   - model node fields;
-  - up to 48 kept port blocks.
+  - the kill cam's kept port blocks (up to 128) plus up to 48 of rollback's own (`src/vplus/killcam.c:62`, `src/net/rb_state.c:105-111`).
 
   There are 20 state slots.
 - **Kept live, never rolled back:** the rear-view flags and `timerTicsAccum` (0x801FA3B8). Restoring the latter broke the loop's pacing and the machines' clocks drifted apart (`src/net/rb_state.c:102-103,431`, `docs/ONLINE_PLAN.md:95-97`).
@@ -85,7 +85,7 @@ The window was added after six states (7.5 MB) sent at once starved one machine 
 
 ### Game-loop integration
 
-- **Hooks.** `netplay_poll` runs every VBlank (`src/runtime/hle.c:198`). `rbs_live_step` and `netplay_frame` run at SetFrameStart; a re-run there only re-hashes the kill cam (`src/runtime/hle.c:292-303`). Inputs pass through the kill cam's seam, `netplay_input(kind, player, live)` (`src/vplus/killcam.c:356-359`).
+- **Hooks.** `netplay_poll` runs every VBlank (`src/runtime/hle.c:198`). `rbs_live_step` and `netplay_frame` run at SetFrameStart; a re-run there skips them and only re-hashes the kill cam, runs the feats frame and calls the game's own SetFrameStart (`src/runtime/hle.c:292-303`). Inputs pass through the kill cam's seam, `netplay_input(kind, player, live)` (`src/vplus/killcam.c:356-359`).
 - **Inputs.** Four 16-bit words per player (`src/net/game_tm2.c:136-146,230-249`):
   - buttons, active-low (neutral 0xFFFF; Start, 0x0008, forced off online);
   - steering (neutral 4096);
