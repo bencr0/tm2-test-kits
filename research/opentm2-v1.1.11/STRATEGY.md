@@ -71,7 +71,7 @@ the others were verified by independent agents. The in-game checks are still to 
 | [02 AI and difficulty](rosetta/02-ai-and-difficulty.md) | The personality fields, the mood rule, the per-level rules | A performance percent (75, 120, 140) that OpenTM2 does not document; no "can't be seen" update throttle; AI record `0x880` bytes instead of `0x854`, with its fields at other offsets; possibly the fire interval (base 300 against OpenTM2's 80: medium confidence and still open, since PC ticks are a third of a PlayStation frame) | AI DIFFICULTY 1-10 (N13, F2): the difficulty byte (`0x624ED0`) and its three effects are mapped, and so are N4's fix points |
 | [03 Weapons](rosetta/03-weapons-and-specials.md) | The weapon block, ids, damage numbers and recharge | PC timers count 60 Hz ticks, three per PlayStation frame | Balance work; the retail bugs OpenTM2 fixes have their mechanism in the PC exe |
 | [04 Levels and routes](rosetta/04-levels-and-routes.md) | The same `TERRAIN\<stem>.PTS/.GRP/.RMP` files for the same 11 arenas; the route walk line for line | One teleporter height (544 on the PC, 520 in OpenTM2) | The level study (N18) and prototype levels (N17): the mod's lab levels already load `TERRAIN\LABn.*` |
-| [05 Radar, views, HUD](rosetta/05-radar-views-hud.md) | The radar records, the blip rule and the box colour | The HUD text-colour call is an empty function on the PC | Radar colours (N5); the far-view freeze online (F4): the code at `0x43CDF8` skips view 4's camera update in network games, the likely cause (stock by its layout, unproven; to confirm in the two-PC test) |
+| [05 Radar, views, HUD](rosetta/05-radar-views-hud.md) | The radar records, the blip rule and the box colour | The HUD text-colour call is an empty function on the PC | Radar colours (N5); the far-view freeze online (F4): the mod's own lead, the code at `0x43CDF8`, skips view 4's camera update in network games. That is the likely cause (stock by its layout, unproven; to confirm in the two-PC test) |
 | [06 Car slots](rosetta/06-car-slots-and-car-files.md) | The car pipeline, car numbers and type codes | The PC's own model and texture containers (`DCPM`, `TCPM`), with the PlayStation header layout | New cars (D9, F6): the mod already uses a "base car" method like OpenTM2's, but two cars on the same base cannot meet in one match |
 | [07 Draw order and depth](rosetta/07-draw-order-and-depth.md) | The 4096-slot ordering table and its slot formula, so the cause of car flicker | Polygons are clipped in 3D, not cut on screen | Car flicker (D11) fixes; **a depth buffer**: the Direct3D vertices already carry depth, but no depth surface is ever created |
 | [08 Players and match rules](rosetta/08-players-cars-and-match-rules.md) | The car bookkeeping and round rules | Sized for 8 players, 15 car slots and one local view | Offline Deathmatch respawns and Gun Game look practical, teams medium; Juggernaut and King of the Hill are practical for the rules but hard for the marker and the hill drawing. DirectPlay's host-migration flag is set in the x97n exe (a stock exe should confirm it), groundwork for F1 |
@@ -94,7 +94,7 @@ Two lessons come with this:
 | Server browser, hole punching, relay, no VPN needed | `tools/master/`, `src/net/` ([13](subsystems/13-master-server-ranked.md)) | A list server is M; a relay needs a network shim (XL) |
 | More than 8 online players (up to 16) | `src/net/session.h:15` | Impractical for now: 8 is the PC's design ([rosetta/08](rosetta/08-players-cars-and-match-rules.md)) |
 | Four-player split screen | `src/vplus/four.c` ([09](subsystems/09-ui-modes-local-play.md)) | Hard (XL): 13 places refuse a view index above 1 |
-| 16-car matches | The decomp's `TM2_PORT_CARS=16` (`tools/decomp/wc.py:165-168`) | Hard but bounded: eight groups of fixed limits, mostly in the car module; and each car needs its own slot and model, or its own type ([rosetta/08](rosetta/08-players-cars-and-match-rules.md)) |
+| 16-car matches | The decomp's `TM2_PORT_CARS=16` (`tools/decomp/wc.py:165-168`) | Hard but bounded: eight groups of fixed limits, mostly in the car module. Cars bind by type, so each car also needs its own slot and model, or 16 different types are needed, and a new type is a large job ([rosetta/08](rosetta/08-players-cars-and-match-rules.md), [rosetta/06](rosetta/06-car-slots-and-car-files.md)) |
 | Kill cam, rewind, replays | `src/vplus/killcam.c`, `src/vplus/replay.c` ([11](subsystems/11-vplus-features-routes-hud.md)) | Impractical, except a death camera |
 | Deterministic scripted tests with state hashes | `src/main.c`, `tools/test/` ([16](subsystems/16-tests-qa-perf.md)) | Partly: an in-exe test mode (handoff H08) needs a virtual clock, a fixed seed, input at the game's own input layer and a per-frame state hash. The PC's `rand()` is seeded from the clock, shared by about 400 call sites, and drawn in an order that depends on what is visible ([rosetta/05](rosetta/05-radar-views-hud.md)) |
 | Depth buffer, widescreen, high resolution, 60 fps and uncapped frames | PSY-Z patches, `src/runtime/gpu.c` ([04](subsystems/04-rendering-core.md), [05](subsystems/05-rendering-patches-late.md)) | A depth buffer looks feasible ([rosetta/07](rosetta/07-draw-order-and-depth.md)); the mod already has window modes and 60/120/240 fps |
@@ -112,7 +112,7 @@ Two lessons come with this:
 | Level study, prototype levels (N17, N18) | A, with OpenTM2's route tools | The same route files; the mod's lab levels already load them ([rosetta/04](rosetta/04-levels-and-routes.md), [11](subsystems/11-vplus-features-routes-hud.md)). |
 | Online with the friend (N12, F1, F3, F4) | A (DirectPlay over a VPN: one two-PC session so far; the newer online builds still await their two-PC test, N12 and D4); C has the stronger technology | In the x97n exe the PC session sets DirectPlay's host-migration flag (a stock exe should confirm it), but the mod's HOST LEFT page still ends the match when the host leaves. F4 has a likely cause, to confirm in the two-PC test. OpenTM2 has rollback, but both players need the disc. |
 | Online with a wider community | B or C, on the official build | OpenTM2 has public servers; the PC mod has none. |
-| New match types | A (practical), or C (already in OpenTM2) | [rosetta/08](rosetta/08-players-cars-and-match-rules.md) rates most of them practical in the PC exe. |
+| New match types | A (practical to hard, by mode), or C (already in OpenTM2) | [rosetta/08](rosetta/08-players-cars-and-match-rules.md) rates offline Deathmatch respawns and Gun Game practical, teams medium, and Juggernaut and King of the Hill practical for the rules but hard for the marker and the hill drawing. Playing them online over DirectPlay was not assessed. |
 | Four-player split screen | C or B | XL in the PC exe. |
 | Imported cars (D9, D10, F6, F9) | A, or B as character mods | Both use the base-car method. |
 | Faster, more reliable build tests (F8) | A, borrowing OpenTM2's methods | Input tapes and state hashes inside the exe (H08). |
@@ -155,16 +155,18 @@ mod.
 - a depth buffer: M for a depth pass on cars only, L-XL for full depth ([05](subsystems/05-rendering-patches-late.md),
   [rosetta/07](rosetta/07-draw-order-and-depth.md));
 - music from files: practical ([rosetta/09](rosetta/09-audio-and-music.md));
-- new match types: practical, about L for a first Deathmatch ([09](subsystems/09-ui-modes-local-play.md),
-  [rosetta/08](rosetta/08-players-cars-and-match-rules.md));
-- 16-car matches: hard but bounded;
+- new match types: practical to hard, by mode; about L for a first Deathmatch
+  ([09](subsystems/09-ui-modes-local-play.md), [rosetta/08](rosetta/08-players-cars-and-match-rules.md));
+- 16-car matches: hard but bounded (eight groups of fixed limits, plus a slot and model, or a type, for each car);
 - four-player split screen: XL.
 
 **Prerequisites.** None new. Useful: read access to TM2-Decomp (handoff H01, owner approval), and a stock 1997 exe
 to recheck addresses against.
 
-**Licensing.** OpenTM2's code and tools may be reused with credit (MIT). The Flexure atlas may not. The kit question
-(H13) stays open until the owner decides.
+**Licensing.** OpenTM2's own code and tools may be reused under MIT, which requires keeping its copyright and
+permission notice (`LICENSE:12-13`). The MIT covers only OpenTM2's own code (`LICENSE:25-26`): the decomp patch
+(`decomp/patches/0001-port-hooks.patch`) carries TM2-Decomp source, whose licence is unknown, as context lines. The
+Flexure atlas may not be reused. The kit question (H13) stays open until the owner decides.
 
 **Community and online.** The mod's online play stays between the owner and the friend over a VPN, with up to 8
 players by design.
@@ -184,22 +186,24 @@ options or mods: in the official build if the author accepts contributions, othe
 
 - **Source code instead of code caves.** Features are written, reviewed and tested as normal C.
 - **Built in:** rollback online with a server browser, relay and host migration; up to 16 players; four-player split
-  screen; 16-car matches; a depth buffer; widescreen and high resolutions; 60 fps and uncapped frames; the PC
-  version's sharper arena textures; mods with up to 128 extra car slots; music from files; kill cam, replays and
-  photo mode; 52 switchable fixes (`README.md:16-28`; notes [04](subsystems/04-rendering-core.md),
-  [06](subsystems/06-audio-video-input.md), [09](subsystems/09-ui-modes-local-play.md),
-  [11](subsystems/11-vplus-features-routes-hud.md), [12](subsystems/12-netcode.md), [15](subsystems/15-mods-system.md)).
-- **A deterministic test harness:** input tapes, headless runs, per-frame state hashes, 114 scripted scenarios and 29
-  recorded baselines ([16](subsystems/16-tests-qa-perf.md)).
+  screen; 16-car matches; a depth buffer; widescreen and high resolutions; 60 fps and uncapped frames; mods with up
+  to 128 mod cars, shared by skins and characters; music from files; kill cam, replays and photo mode; 51 switchable
+  fixes and balance rules (`README.md:16-28`; `src/vplus/vplus.c:42-153,170`; notes
+  [04](subsystems/04-rendering-core.md), [06](subsystems/06-audio-video-input.md),
+  [09](subsystems/09-ui-modes-local-play.md), [11](subsystems/11-vplus-features-routes-hud.md),
+  [12](subsystems/12-netcode.md), [15](subsystems/15-mods-system.md)).
+- **A deterministic test harness:** input tapes, a headless mode, per-frame state hashes, 114 scripted scenarios
+  (113 distinct: one is defined twice) and 29 recorded baselines. The baseline runs themselves are real-time and
+  windowed ([16](subsystems/16-tests-qa-perf.md)).
 - **Clean distribution:** no files from the game's discs in the releases (`LICENSE:28-30`; see the nuance under
   [Licensing and distribution](#licensing-and-distribution)).
 
 **Costs**
 
-- **Rewriting the mod's features.** Time of day, SUNSET TINT, TUNNEL SHADE with dark walls and car tints, HEAT GLOW
-  and the GLOW FX page, COLORS with presets and per-level saving, the CRT and B&W filters, TEXT SIZE and HUD TEXT
-  colour: several dozen menu rows. XL in total. Each one may well be quicker in C than in x86; a one-feature pilot
-  would measure that.
+- **Rewriting the mod's features.** Time of day, SUNSET TINT, TUNNEL SHADE (the dark tunnel walls and per-tunnel car
+  tints are still previews), HEAT GLOW and the GLOW FX page, COLORS with presets and per-level saving, the CRT and B&W
+  filters, TEXT SIZE and HUD TEXT colour: several dozen menu rows. XL in total. Each one may well be quicker in C
+  than in x86; a one-feature pilot would measure that.
 - **Setting up the build.** Windows, CMake, Ninja, Python 3 and an llvm-mingw clang (`README.md:46`). The release-style
   build also needs TM2-Decomp set up and built first, with its game files and its own toolchain (`README.md:60-72`),
   and the decomp scripts are Windows-only ([03](subsystems/03-hybrid-decomp.md)). The three submodules are empty in
@@ -252,15 +256,16 @@ options or mods: in the official build if the author accepts contributions, othe
 **Licensing.** OpenTM2's code is MIT: a fork keeps its notice. The Flexure atlas may stay in a fork or mod "as long as
 the game stays free and non-commercial" (`assets/fonts/Flexure-NOTICE.txt:11-12`). PSY-Z's core is MPL-2.0
 (`CMakeLists.txt:20`), so a fork that distributes changed PSY-Z files must publish those changes under the MPL, as
-OpenTM2 does with its patch files. The kill-feed and heart art has no stated licence
-(`assets/art/CREDITS.txt:14-21`).
+OpenTM2 does with its patch files. The licence of the kill-feed and heart art is unclear: `LICENSE:39` labels all of
+`assets/art` as CC BY 3.0 icons from game-icons.net, but `assets/art/CREDITS.txt:14-21` says these pictures were drawn
+by hand for OpenTM2 and gives them no licence.
 
 **Community and online.** Upstream: OpenTM2's whole player base. A fork: only its own users.
 
 **Cadence.** Upstream's: at least two releases on 2026-12-04 alone.
 
 **Fit with the build chains.** Good in principle. C changes are easier to review than x86 patches, and about 490
-`TM2PC_*` environment switches and headless runs suit scripted tests
+`TM2PC_*` environment switches and a `--headless` mode (`src/main.c:3,687`) suit scripted tests
 ([01](subsystems/01-build-release-updater.md), [16](subsystems/16-tests-qa-perf.md)). But the chain would have to be
 rebuilt: a new toolchain, a new test method, merges with upstream, and Windows sessions for every build.
 
@@ -274,7 +279,7 @@ C comes in three sizes:
 | Variant | What moves | Effort |
 |---|---|---|
 | **C1, online only** | The owner and the friend play OpenTM2 online. No code. | S |
-| **C2, OpenTM2 as a lab** | OpenTM2's computer-versus-computer play (while spectating, or with "Everyone equal" targets: `src/vplus/fixes.c:4655-4667`) and headless runs measure the PlayStation AI and routes; the results are re-verified on the PC. | M-L |
+| **C2, OpenTM2 as a lab** | OpenTM2's computer-versus-computer play (while spectating, or with "Everyone equal" targets) and scripted runs measure the AI and routes. That mode changes the AI it measures: the "can't be seen" throttle is off, aimed shots steer at each car's own target, and hits between computer cars are not divided by 4 (`src/vplus/fixes.c:4656-4668`). Vanilla Plus also changes how computer cars unjam, and some routes, unless the Original preset is on (`src/vplus/vplus.c:301`); and the PC's difficulty system differs ([rosetta/02](rosetta/02-ai-and-difficulty.md)). So the data describes neither the retail PlayStation AI nor the PC AI, and every result must be re-verified on the PC. | M-L |
 | **C3, full split** | New modes, levels and online features are built only in OpenTM2. | L, then ongoing |
 
 **Benefits**
@@ -384,17 +389,17 @@ the build chains. This is an inference; OpenTM2 does not say so.
 | PlayStation USA disc (SCUS-94306) as `.cue` + `.bin` | no | yes, every player | yes, for what moves (online: every player) | no (yes for a hands-on look) |
 | Windows 10 or later (`recomplauncher.json:39-41`) | already | yes | yes | no |
 | Build toolchain: CMake, Ninja, Python 3, llvm-mingw clang (`README.md:46`) | no | yes | only for C2 or C3 builds | no |
-| TM2-Decomp set up and built (`README.md:60-62`) | no (read it: H01) | yes, for rollback, 16 cars and mod cars | only for C2 or C3 builds | no |
+| TM2-Decomp set up and built (`README.md:60-62`) | no (read it: H01) | only for builds (the release exe already has rollback, 16 cars and mod cars) | only for C2 or C3 builds | no |
 | The 1997 PC version | yes | optional, for sharper art | yes | no |
-| The owner's decision | none | QUESTIONS C1 | QUESTIONS C1, D3 | QUESTIONS D1 |
+| The owner's decision | none to continue; decisions 4 and 6 below (H13, H01) help | QUESTIONS C1 | QUESTIONS C1, D3 | QUESTIONS D1 |
 
 ### Licensing and distribution
 
 | Item | Status | What it means |
 |---|---|---|
-| OpenTM2's code and docs | MIT (`LICENSE:1-21`); credit when quoted or ported | A: reuse tools and snippets with credit. B: a fork keeps the notice. D: contributions become MIT. |
+| OpenTM2's own code and docs | MIT (`LICENSE:1-21`), for OpenTM2's own code only (`LICENSE:25-26`); copies keep the copyright and permission notice (`LICENSE:12-13`) | A: reuse tools and snippets with the notice, but not the TM2-Decomp source quoted in `decomp/patches/`. B: a fork keeps the notice. D: contributions become MIT. |
 | Flexure glyph atlas | Used by permission of T26, only in OpenTM2 and its derivatives, while free and non-commercial (`assets/fonts/Flexure-NOTICE.txt:4-14`) | A: not usable. B: may stay in a fork or mod. |
-| Community art (kill feed, heart) | No stated licence (`assets/art/CREDITS.txt:14-21`) | Ask before any reuse. |
+| Community art (kill feed, heart) | Unclear: `LICENSE:39` labels all of `assets/art` as CC BY 3.0 game-icons.net icons, but `assets/art/CREDITS.txt:14-21` says these were drawn by hand for OpenTM2, with no licence given | Ask before any reuse. |
 | PSY-Z renderer | MPL-2.0 core (`CMakeLists.txt:20`) | B: a fork that distributes changed PSY-Z files must publish the changes under the MPL. |
 | TM2-Decomp | Licence unknown; not accessible to these sessions | B and C builds depend on it; A reads it as a reference. |
 | The game's code and content | © their owners (`LICENSE:25-30`) | All options. |
@@ -435,7 +440,7 @@ friend, population matters less than reliability.
 
 | | TM2 PC mod | OpenTM2 |
 |---|---|---|
-| Recent pace | Builds x89 to x97 from early November to early December 2026, several a day at peak | v1.0.0 on 2026-11-20 to v1.1.11 on 2026-12-05 (`BALANCE_CHANGES.md:102,10`); version numbers ran through 1.0.0-1.0.25 and 1.1.0-1.1.11; v1.1.8 and v1.1.10 both on 2026-12-04 (`BALANCE_CHANGES.md:26,34`) |
+| Recent pace | Builds x89 to x97 from early November to early December 2026, several a day at peak | v1.0.0 on 2026-11-20 to v1.1.11 on 2026-12-05 (`BALANCE_CHANGES.md:102,10`); version numbers ran through 1.0.0-1.0.25 (v1.0.25: `src/main.c:769`) and 1.1.0-1.1.11; v1.1.8 and v1.1.10 both on 2026-12-04 (`BALANCE_CHANGES.md:26,34`) |
 | History | Builds since at least early November 2026 | Dated design notes from early October 2026 (`docs/ONLINE_PLAN.md:3`, `docs/RECOMP_PROTOTYPE.md:32`); the hybrid became the play build on 2026-10-11 (`docs/HYBRID.md:206`) |
 | Delivery | GitHub releases; kits with install, update and check tools | GitHub releases, a self-updater (`src/runtime/update.c`) and RecompLauncher (`README.md:41-42`) |
 | People | The owner and Claude Code sessions | One main author "and the OpenTM2 contributors" (`LICENSE:3`), plus community testers and artists |
@@ -447,7 +452,7 @@ friend, population matters less than reliability.
 |---|---|---|---|---|
 | Change process | Unchanged: spec, build twice, two reviews, scripted game test, release | New: C changes, CMake builds, decomp sync and build (about 45 s, about 4.5 min after a sync: `decomp/README.md:15-16`), merges with upstream | Both processes | None |
 | Where sessions run | The owner's PC for builds and game tests; cloud sessions for static research | Windows for builds and tests (`README.md:46`); cloud sessions for reading | Both | Cloud |
-| Testing | SendInput, memory reads, screenshots, 40-60 minutes per build; improvable with H08 | Input tapes, headless runs, state hashes and baselines; the baseline set takes about 52 minutes in sequence ([16](subsystems/16-tests-qa-perf.md)) | Both | None |
+| Testing | SendInput, memory reads and screenshots, inside a build cycle of about 2 to 2.5 hours; improvable with H08 | Input tapes, state hashes and baselines; the baseline set runs in real time, windowed, about 52 minutes in sequence ([16](subsystems/16-tests-qa-perf.md)) | Both | None |
 | Review | x86 patches, with traps such as compiler register reuse ([rosetta/01](rosetta/01-car-stats.md)) | C changes, in some very large files | Both | None |
 | Research | A Rosetta step per item (S-M) | Read the code directly | Both | Questions answered upstream |
 
@@ -468,7 +473,9 @@ only on clear triggers.**
    - D11, car flicker: an exact sort inside each slot needs no new table
      ([rosetta/07](rosetta/07-draw-order-and-depth.md)).
 2. **Add an in-exe test mode** with input tapes and per-frame state hashes (H08), modelled on OpenTM2's harness
-   ([16](subsystems/16-tests-qa-perf.md)).
+   ([16](subsystems/16-tests-qa-perf.md)). It needs a virtual clock, a fixed seed, input at the game's own input layer
+   and a per-frame state hash. The hard part is `rand()`: one clock-seeded generator shared by about 400 call sites,
+   drawn in an order that depends on what is visible ([rosetta/05](rosetta/05-radar-views-hud.md)).
 3. **Run the planned two-PC DirectPlay test** (N12). It shows whether DirectPlay is good enough for two players.
 
 ### Gate 1: the hands-on evaluation (H09)

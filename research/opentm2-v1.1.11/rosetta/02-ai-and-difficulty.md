@@ -586,10 +586,21 @@ The stats function's tail (pilot 01's `0x43846C`) computes the budget after the 
 004385d9  mov ax, word ptr [ecx + 0x7c]
 004385dd  mov word ptr [ecx + 0x84], ax     ; blended hunt starts as hunt
 ...
+004214b7  mov eax, dword ptr [esp + 0x82]
+004214be  sar eax, 0x10                     ; a stack argument, presumably the attacker's index
+004214c1  test eax, eax
+004214c3  jl 0x4214da                       ; below 0: neither write
+004214c5  mov eax, dword ptr [esp + 0x60]
 004214c9  sub dword ptr [ebp + 0xa0], eax   ; health -= damage
 004214cf  mov eax, dword ptr [esp + 0x60]
 004214d3  sub word ptr [ebp + 0x8c], ax     ; budget -= damage
 ```
+
+- **When the budget drops.** Both writes need that stack word to be 0 or more. A second branch (`0x4214A4`-`0x4214AF`),
+  which goes through the mod's code `0x12AF000`, lowers the health alone.
+- **The mod's stats hook.** In the x97n exe, the budget is computed after the mod's hook on the stats tail
+  (`0x438547 -> 0xE11700`, back at `0x43854D`). The hook can replace the armor and the top speed from its table
+  `0xE1B3C0` (records whose flag bit 0 is set), so the budget uses the armor as the hook leaves it.
 
 Why it matches: "the share of its health it takes from one car before attacking it" (`src/mods/mods.c:186`) is exactly
 `armor x retaliate / 100`. OpenTM2 checked "the derived retaliation budget in the record" for mod characters
@@ -598,6 +609,8 @@ Why it matches: "the share of its health it takes from one car before attacking 
 ### F11. Pass and patience
 
 ```
+00424e08  cmp byte ptr [edi + 0x44e], 0     ; only while rec+0x44E is 0
+00424e0f  jne 0x424e3e
 00424e11  call 0x4899c2
 00424e18  mov ebx, 0x64
 00424e20  idiv ebx                          ; rand() % 100
@@ -607,18 +620,28 @@ Why it matches: "the share of its health it takes from one car before attacking 
 00424e2d  jle 0x424e3e
 00424e38  mov byte ptr [edi + 0x44e], bl    ; try to pass
 ...
+00424fbb  cmp byte ptr [esi + 0x33], 0      ; byte rec+0x33 set
+00424fbf  je 0x425017
 00424fc1  movsx eax, byte ptr [esi + 1]
 00424fc5  cmp eax, 1                        ; mood 0 or 1
 00424fc8  jg 0x425017
 00424fca  mov cx, word ptr [esi + 0x510]    ; patience stats+0x24
 00424fd1  cmp cx, word ptr [esi + 0x460]
 00424fd8  jge 0x425017
-...
+00424fda  cmp byte ptr [esi + 0xc8], 1      ; byte rec+0xC8 == 1
+00424fe1  jne 0x425017
+00424fe3  mov eax, dword ptr [esi + 0x46c]
+00424fe9  sar eax, 0x10                     ; word rec+0x46E above 0
+00424fec  test eax, eax
+00424fee  jle 0x425017
+00424ff0  mov eax, esi
 00424ff2  call 0xe17949                     ; re-plan (originally 0x427838)
 ```
 
 - **Why it matches.** The fields are the documented ones (`src/mods/mods.c:187-188`): a percent chance to pass, and a
   patience compared with a growing value.
+- **Other conditions.** The pass roll runs only while `rec+0x44E` is 0. The re-plan call also needs byte `rec+0x33`
+  set, mood 0 or 1, byte `rec+0xC8` = 1 and word `rec+0x46E` above 0, so an in-game check must log those too.
 - **Open part.** What `rec+0x460` counts (presumably the time the target has pulled away) is inferred, not proven.
 
 ### F12. The level rules
@@ -668,6 +691,13 @@ Why it matches: "New York and Antarctica: braking within 480 of a section's edge
 **The re-plan's straight-chase flag** (`rec+0x449`, in `0x427838`):
 
 ```
+0042795b  cmp edx, dword ptr [ebx + 0x28]   ; a distance test on rec+0x28 ...
+0042795e  jle 0x427a4e                      ; ... else rec+0x449 = 0 (0x427A4E)
+00427964  test esi, esi
+00427966  je 0x427a4e
+0042796c  mov cl, byte ptr [ebx + 0x449]
+00427972  test cl, cl
+00427974  jne 0x427a1c                      ; already set: kept
 0042797a  call 0x474508
 0042797f  cmp al, 8
 00427981  jne 0x42798a
@@ -687,7 +717,14 @@ Why it matches: "New York and Antarctica: braking within 480 of a section's edge
 00427a05  cmp eax, 0x190                    ;   and |word rec+0x26| < 400
 00427a0c  call 0x4899c2                     ;   1 in 2
 00427a16  mov byte ptr [ebx + 0x449], cl
+...
+00427a45  call 0x4899c2                     ; a rand() whose result is discarded
+00427a4a  test al, 1
+00427a4c  jmp 0x427a55
 ```
+
+The block runs only when `rec+0x449` is still 0 and the distance test passes; otherwise the flag is kept or cleared.
+The `rand()` at `0x427A45` still advances the generator, which matters for repeatable runs.
 
 Why it matches: OpenTM2 lists AI rules on levels 3, 5, 6 and 8 (`docs/ARENA_LOADING.md:88`, decomp
 `D/ai_route_helpers.c:249` and `D/ai_steps.c:747-771`). These are exactly the levels the PC keys on (F5 adds `+45` on 5
@@ -743,8 +780,8 @@ The demo flag is set by `0x45C328`: `[0x502FA4] = mode`, `[0x502F9C] = (mode == 
 | Item | PS1 (OpenTM2) | PC exe | PC evidence |
 |---|---|---|---|
 | AI record size | `0x854` (`src/vplus/cars.h:24`) | `0x880` | `add ebx, 0x880` (`0x45B3CB`); `i*17*128` (`0x45AFE3`-`0x45AFED`) |
-| AI records | `0x80188B5C` (`src/vplus/cars.h:38`) | `0xE2110C`, where the mod moved the array (its INFIGHTING code handles up to 16 cars) | `mov ebp, 0xe2110c` (`0x459161`); the kit already lists `0xE2110C` |
-| Computer car count | `0x8018101C` (`src/vplus/fixes.c:1973`) | `0x50C2B0`, getter `0x45B078` | Loop bounds in `0x45B3A4`, `0x459151`; the kit already lists it |
+| AI records | `0x80188B5C` (`src/vplus/cars.h:38`) | `0xE2110C`, where the mod moved the array (its INFIGHTING code handles up to 16 cars) | `mov ebp, 0xe2110c` (`0x459161`); the kit's `lib.ps1` already reads these records (position `+0x728`/`+0x72C`/`+0x730`, health `+0x58C`, full health from `+0x524`) |
+| Computer car count | `0x8018101C` (`src/vplus/fixes.c:1973`) | `0x50C2B0`, getter `0x45B078` | Loop bounds in `0x45B3A4`, `0x459151`; the kit already reads it |
 | Stats block | `rec+0x4FC` (`src/vplus/fixes.c:2879`) | `rec+0x4EC` | `add ebx, 0x4ec` (`0x45B3B5`); `lea esi, [ecx + 0x4ec]` (`0x43B2B5`) |
 | Weapons block | `rec+0x808` (`src/vplus/fixes.c:2885`) | `rec+0x834` | `lea edx, [ebx + 0x834]` (`0x41031B`) |
 | Position x, y, z | `rec+0x73C/0x740/0x744` (`src/vplus/fixes.c:2875`) | `rec+0x728/0x72C/0x730` | passed to the nearest-human search (`0x45AFF4`); copied to the render object (`0x4591E1`-`0x45920A`) |
@@ -785,7 +822,7 @@ wrapper:
 | DRIVE IN CIRCLES | `0x12923B7` | `0x432340`, `0x432940`, `0x432BA0`, `0x432F2C`, `0x433000`, `0x4334C8` | 19 direct calls from other code reached from the AI update, for example `0x433000` from `0x427730` and `0x432D60` |
 | NO GRAVITY | `0x12923B8` | `0x42C3E0`, `0x42C4D4`, `0x42CE2C` (F12), `0x42D470` | `0x42C3E0` from `0x427717`, `0x42773F`, `0x437FAF`; `0x42D470` from `0x432B93`, `0x437F8B` |
 | FREEZE ALL | `0x12923B9` | The AI update `0x422E08` (`0x4591B2`) | none from the loop |
-| NO ATTACKING | `0x12923BA` | The weapon step `0x410010` via the throttle `0xE17863` (`0x4234A2`, `0x42350A`) | The fire timers set the fire byte themselves (`0x423A3C`, `0x423D7B`, `0x424C90`), and `0x424C94` calls the fire roll `0x43E6E0` directly |
+| NO ATTACKING | `0x12923BA` | The weapon step `0x410010` via the throttle `0xE17863` (`0x4234A2`, `0x42350A`) | The fire timers set the fire byte themselves (`0x423A3C`, `0x423D7B`, `0x424C90`, and `0x428205` in `0x427DD8`, which the update calls directly at `0x424678`), and `0x424C94` calls the fire roll `0x43E6E0` directly |
 | BALANCED AI | `0x12923B3` | `0x4291DC` (4 sites), `0x4295FC` (F12; `0x423DE9`, `0x424CD4`) | `0x4291DC` from `0x432EE7` |
 | AGGRESSION | `0x12923F8` | The same throttle: `0x410010` runs on 100%, 75%, 50%, 25% or 0% of frames (frame counter `0xA0364C`) | As NO ATTACKING |
 
@@ -793,9 +830,10 @@ The "paths left open" column comes from `ai_callgraph.py` started at `0x422E08`,
 `--gated`. The mod's row names do not always describe the gated code well: NO GRAVITY gates the section-edge rule, for
 example. Three facts matter for N4:
 
-1. **Every row except INFIGHTING is ignored unless `[0xE127C4] == 3` and `[0x624EA8] == 1`.** By the PS1 numbering,
-   settings mode 1 is the one-player tournament (`src/profile/profile_hooks.c:9`). A Challenge Match is mode 3 (F5),
-   so there the rows do nothing.
+1. **Every row except INFIGHTING is ignored unless `[0xE127C4] == 3` and `[0x624EA8] == 1`.** Settings mode 1 is the
+   one-player tournament: the PC's tournament code says so (F1), as OpenTM2 does for the PS1
+   (`src/profile/profile_hooks.c:5-9`). A Challenge Match is mode 3 (F5) and the co-op tournament mode 2 (F1), so
+   there the rows do nothing.
 2. **FREEZE ALL is the only row that skips the whole update.** The update holds the position writes (F8), so it should
    really freeze the car. This is still to be confirmed in game.
 3. **NO ATTACKING and NO DRIVING are partial.** Each blocks only the calls the mod rerouted. The table lists the direct
@@ -808,10 +846,10 @@ example. Three facts matter for N4:
 | `0x4248FC` (`0x422E08`) | Divides the braking estimate `stats+0xC8` (= acceleration x brakes, from `0x43A986`) by 8 on Easy and by 2 on Medium | code clear; meaning a lead |
 | `0x43324D` (`0x433000`) | Route speed `rec+0x478`: x2/3 at 75%, x6/5 at 140% (F3) | code clear |
 | `0x4250B9` (`0x422E08`) | An action that happens only on Medium and Hard (when word `rec+0x712` exceeds `stats+0xC4`) | lead |
-| `0x416DD8` (`0x4168E4`) | A value of 120 on Easy and 60 otherwise, doubled half the time; its use is not traced | lead |
-| `0x41A6F9` (`0x419604`, called twice from the AI loop `0x458470`; copies in `0x41BEF0` and `0x41DE68`, which have no direct callers) | Code that runs only on Easy and only for Mr. Slam (`0xC0`) | lead |
+| `0x416DD8` (`0x4168E4`) | A value of 120 on Easy and 60 otherwise, doubled half the time (its `cmp eax, 2` is dead too); its use is not traced | lead |
+| `0x41A6F9` (`0x419604`, called twice from the AI loop `0x458470`, at `0x459905` and `0x45995B`; two more calls sit in the unreferenced `0x45BB58`; copies in `0x41BEF0` and `0x41DE68`, which have no direct callers) | Code that runs only on Easy and only for Mr. Slam (`0xC0`) | lead |
 | `0x4279A6` (`0x427838`) | New York straight-chase chance 1/16, 1/8, 1/4 (F12) | code clear |
-| `0x42325C`, `0x427C1F`, `0x427CEF` | Picks a range flag by difficulty, then throws the result away | dead compares |
+| `0x42325C`, `0x427C1F`, `0x427CEF` (the last two in the unreferenced `0x427C14` and `0x427CEC`) | Picks a range flag by difficulty, then throws the result away | dead compares |
 
 ```
 0042325c  call 0x45b3dc                     ; difficulty
@@ -830,8 +868,8 @@ example. Three facts matter for N4:
 
 - **What the compares were for.** They look like a planned "how close before acting" rule per difficulty. In this exe
   only the level-5 test that follows has an effect.
-- **Copies.** The same pattern appears at `0x427C1F` and `0x427CEF` (in `0x427C14` and `0x427CEC`), and an unused
-  `rand()` test sits at `0x427A45`.
+- **Copies.** The same pattern appears at `0x427C1F` and `0x427CEF`, in `0x427C14` and `0x427CEC`, two functions with
+  no calls, pointers or relocations. An unused `rand()` test sits at `0x427A45` (F12).
 - **Open question.** Whether the PS1 code has them too needs the decomp.
 
 ## Not found / open
@@ -843,20 +881,33 @@ example. Three facts matter for N4:
   writes of mood byte `+0x01` is noisy, because `+0x01` is a common offset. `0x42B1F0`, one candidate, turned out to be
   per-wheel code.
 - **AI-on-AI damage divided by 4** (`src/vplus/fixes.c:4662`). Not searched. It matters for INFIGHTING and N16.
-- **The fire interval's base, 300 against 80** (F4). Needs decomp `D/round_reset.c:74` (H01).
+- **The fire interval's base, 300 against 80** (F4). A changed constant on the PC is the likelier reading: OpenTM2's
+  80 fits its own remark that the formula "goes wrong at 20 or more" (`docs/ARENA_LOADING.md:82`). The decomp
+  `D/round_reset.c:74` would settle it (H01).
 - **The 75/120/140 percent table** (F3) and the dead difficulty compares (F16). Whether the PS1 has them is unknown.
 - **Raising Easy to Medium on the PC.** The message at `0x46EDF4` says OK changes the difficulty to Medium, but no
-  write to `0x624ED0` follows it. The nine references are in F1. The settings copy routines `0x477B90` and `0x477E48`
-  have no direct callers.
+  write to `0x624ED0` follows it. The nine references are in F1. The routines `0x477B90` and `0x477E48` are not the
+  missing write: they are attract-demo starters. They save the settings (reading `0x624ED0` at `0x477C3C` and
+  `0x477EF1`), write mode 0 (`0x477C83`, `0x477F38`), take the level from `0x4E8020`, roll `rand()`, call `0x475D34`
+  and then restore the settings (`0x477DE5`, `0x47809B`). `0x477B90` is live: it is loaded as a pointer 9 times
+  (`mov ecx, 0x477b90`, for example at `0x478111` and `0x4842A9`). Only `0x477E48` is unreferenced.
 - **The meanings of some fields.** `rec+0x460` (patience counter), byte `rec+0xC8` (ahead or behind), word `rec+0x20`
   (aim offset) and word `rec+0x26` are inferred from use only. The same goes for the targets of the Medium/Hard action
   (`0x4250B9`) and of the delay at `0x416DD8`.
-- **Dead code.** The out-of-line copies `0x425818` (mood) and `0x459F3C` (gate) are unused, as are the large function
-  `0x425AB0` and `0x45AAC4`, plus `0x427A60`, `0x427D28` and `0x429A68`. The evidence: no direct call or jump from any
-  section and no pointer copy (`xref.py`, `dataref.py`). A call through a computed address cannot be ruled out
-  statically.
-- **The settings mode values on the PC.** 0 is the attract demo, by the demo flag; 3 is the Challenge Match and 2
-  probably co-op, by F5. Mode 1 as the tournament rests on the PS1 numbering.
+- **Dead code.** These functions have no direct call or jump from any section, no pointer copy and no relocation
+  (`xref.py`, `dataref.py`, `ai_relocrefs.py`):
+  - the out-of-line copies `0x425818` (mood), `0x459F3C` (gate) and `0x43F5D8` (the fire roll, with two more reads
+    of the fire interval at `0x43F6E5` and `0x43F78C`);
+  - the large function `0x425AB0` (copies of both fire timers; it calls `0x427DD8`) and `0x428994` (it calls
+    `0x427DD8` and the fire roll);
+  - `0x427C14` and `0x427CEC` (the dead compares `0x427C1F`, `0x427CEF`), `0x45BB58` (the other two callers of
+    `0x419604`), `0x45AAC4` (the other caller of `0x422E08`) and `0x477E48` (the second demo starter);
+  - `0x427A60`, `0x427D28` and `0x429A68`.
+
+  A call through a computed address cannot be ruled out statically.
+- **The settings mode values on the PC.** 0 is the attract demo (the demo flag; the demo starters write 0). 1 is the
+  one-player tournament and 2 the co-op tournament, by the tournament code (F1). 3 is the Challenge Match (F5). The
+  mod's hook `0xE1C180` can force mode 2 in the match's copy `0x502FA4` (F5). Other values are open.
 
 ## What this means for the roadmap
 
