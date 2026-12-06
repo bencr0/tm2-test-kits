@@ -27,6 +27,10 @@ not contain the exe.
 | `ai_funcs.py LIN.txt VA...` | Names the function that contains each address and lists its direct callers (approximate function starts) |
 | `ai_callgraph.py EXE ROOT... [--gated WRAP=ORIG,...] [--depth N]` | Recursive-descent call graph from root functions. With `--gated`, lists the direct calls to a hooked function that bypass the mod's wrapper (calls a debug flag cannot stop) |
 | `hud_callmod.py EXE FUNC_VA [--window N] [--divisor D]` | For every direct call to a function, shows the constant divisors (`idiv`/`div`) and `and eax` masks applied to its result in the next `N` instructions: finds `rand() % D` sites. With `--divisor 5` and rand() at `0x4899C2` it lists the radar's four `rand() % 5` tests. Used by the [radar, views and HUD pilot](../05-radar-views-hud.md) |
+| `draw_lindis.py EXE LO HI OUT.txt` | Writes a linear disassembly of an address range (hex) to a text file, one `VA bytes mnemonic operands` line per instruction; it skips data bytes instead of stopping (capstone `skipdata`), so a whole code section can be dumped and searched with `grep`. Used by the [draw order and depth pilot](../07-draw-order-and-depth.md) |
+| `draw_callgraph.py LISTING LO HI` | From a `draw_lindis.py` listing, lists every direct `call` target inside `[LO, HI)` with its callers (the first 12, then the count) |
+| `draw_dxguids.py EXE` | Finds the DirectDraw and Direct3D (DirectX 5) interface IDs in the file, and the code that references each one (a 4-byte immediate equal to the ID's address): shows which interfaces and devices (HAL, RGB, ramp, MMX) the exe asks for |
+| `draw_vtcalls.py EXE LO HI [OFF...]` | Lists COM vtable calls `call [reg + OFF]` in a range with the values pushed before each (the method's arguments after `this`). Names the state id of `IDirect3DDevice2::SetRenderState` (`OFF` = `5c`); other offsets: `74` DrawPrimitive, `28`/`2c` BeginScene/EndScene, `18` CreateSurface on a DirectDraw object |
 
 Never commit the exe or other game files next to these scripts. Record the facts the scripts find (addresses,
 offsets, values) in the research notes instead.

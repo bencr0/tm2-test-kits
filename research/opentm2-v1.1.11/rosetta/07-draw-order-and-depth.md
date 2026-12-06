@@ -56,15 +56,18 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ```
 004b3f4e  mov esi, 0x4e5594        ; IID_IDirect3DHALDevice
 004b3f53  lea edi, [ebp + 0x34]    ; the device GUID in the renderer context
-004b3f56  ...rep movsd
+004b3f60  movsd ...                ; (copy of 16 bytes)
+004b3f83  cmp ebx, 1
+004b3f8d  mov dword ptr [0xc85008], ebx ; "Direct3D in use" = 1
 004b5c8f  push 0x4e5564            ; IID_IDirect3D2
-004b5c94  ...call dword ptr [edx]  ; IDirectDraw2::QueryInterface
+004b5c9d  call dword ptr [edx]     ; IDirectDraw2::QueryInterface
 004b5e1c  call dword ptr [ebx + 0x20]   ; IDirect3D2::CreateDevice(&guid, surface, &device)
-004b5f60  mov eax, dword ptr [0xc85008] ; "Direct3D in use" (set to 1 at 0x4B3F8D)
+004b5f60  mov eax, dword ptr [0xc85008] ; the getter
 ```
 
 - **Why it matters.** Every draw decision below branches on this flag. `0x4958AC` returns it as a bool, and
-  DrawOTag, DrawPrim, ClearOTag and addPrim test it.
+  DrawOTag, DrawPrim, ClearOTag and addPrim test it. Other writers: `0x4B42E1`, `0x4B42EE`, `0x4B5F68`, `0x4B5F84`;
+  the mod clears it at `0xE13EAB` and tests it in 16 places.
 - **Only the HAL device.** The interface-ID scan (`tools/draw_dxguids.py`) finds code references only to
   `IDirectDraw2`, `IDirectDrawSurface2`, `IDirect3D2`, `IDirect3DHALDevice` and the two texture IDs. The RGB, ramp
   and MMX software devices are never asked for. The software renderer is the game's own (F6).
@@ -119,14 +122,15 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 004b5eb9  call dword ptr [ebx + 0x44]       ; IDirect3DViewport2::SetViewport2
 ```
 
-- **Why it matters.** A depth test needs a Z surface attached to the render target. The only `CreateSurface` call in
-  the stock code is in this wrapper. It never sets `DDSD_ZBUFFERBITDEPTH` (`0x40`), and its 9 callers pass the caps
-  `0x800` (system memory, 4 sites), `0x4218`/`0x218` (the flipping primary), `0x200` (the windowed primary), and, for
-  the windowed back buffer, a value from the mod's `0xE1A500`: `0x800`, `0x2800` or `0x6000`. None has
-  `DDSCAPS_ZBUFFER` (`0x20000`).
+- **Why it matters.** A depth test needs a Z surface attached to the render target. The renderer's surfaces are made
+  by this wrapper. It never sets `DDSD_ZBUFFERBITDEPTH` (`0x40`), and its 9 callers pass the caps `0x800` (system
+  memory, 4 sites), `0x4218`/`0x218` (the flipping primary), `0x200` (the windowed primary), and, for the windowed
+  back buffer, a value from the mod's `0xE1A500`: `0x800`, `0x2800` or `0x6000`. None has `DDSCAPS_ZBUFFER`
+  (`0x20000`). The mod's own `CreateSurface` (`0x12A851C`) makes textures (flags `0x1007`, caps `0x1800`).
 - **Searched.** The only `0x20000` immediate in the stock code is an unrelated compare in the emitter
   (`0x48EC21`). The only one in the mod's code is the size of a 128 KB colour table (`0x12C9EA6`, a 65536-entry
-  16-bit colour lookup).
+  16-bit colour lookup). The two `+0x18` calls after `CreateDevice` (`0x4B5E37`, `0x4B5E4B`) are `CreateViewport`
+  and `AddViewport`.
 
 ### F4. Two ordering tables of 4096 slots, swapped every frame
 
@@ -146,8 +150,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ```
 
 - **Why it matches.** OpenTM2's PS1 tables are `0x4000` bytes, 4096 slots of 4 bytes (`port_config.c:178-186`,
-  `interp.c:473`). The PC heads arrays are the same size. The PS1 port has four tables (two views, double-buffered);
-  the PC has two, swapped each frame by the scene renderer.
+  `interp.c:473`). The PC heads arrays are the same size. The PS1 game has four such tables; the PC has two, swapped
+  each frame by the scene renderer.
 - **The struct.** `+0` heads pointer; `+0x4004` the tails array (4096 x 4 bytes, inside the struct, used by the
   software path); `+0x8004` packet start; `+0x8008` packet cursor; `+0x800C` packet end. Total `0x8010` bytes.
 - **What follows the heads.** Other data starts right after table B's heads (`0x58A91C`, and `0x58A944` is one of
@@ -324,7 +328,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **Why it matters.** This is the one place where a Direct3D polygon gets its slot. A fix for D11 goes here or into
   `0x4966CC`.
 - **The other callers** of `0x48F798` are the software emit paths (`0x48FE48`, `0x49017A`, `0x490224`) and two more
-  sites in `0x491018` (`0x491101`, `0x491271`, lines and special primitives).
+  sites in `0x491018` (`0x491101`, `0x491271`) for other packet types.
 - **The mod's hook** at `0x49167C` adds code-`0x82` packets for a list of primitives when the level id
   `[0x624EC7]` is 8. Its purpose was not traced.
 
@@ -410,7 +414,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   (`0x4B78EF`).
 - **Same units for every mesh.** The key and `sz` are the same value, and the painter's order across meshes only
   works if that value is in common units. So `sz` is as consistent across meshes as the draw order is. OpenTM2 had to
-  undo a PS1 "range pass" that leaves far meshes' depths 2^k too near (`RENDER_PLAN.md:311-313`). On the PC the
+  undo a PS1 "range pass" that leaves far meshes' depths 2^k too near (`RENDER_PLAN.md:313-315`). On the PC the
   2^-shift scale is applied before the divide, so that problem should not arise (inference, to check in game).
 
 ### F14. 2D primitives with constant depth share the table
@@ -472,10 +476,10 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ```
 
 - **What it is.** The graphics options (menu `0xF` in the test kit) set three values at once. The same three
-  handlers appear 5 times (`0x46B9DE` to `0x46C645`, by menu row `0x510DB0`). DGROUP holds far = 5000.0 before any
-  option is chosen.
+  value sets appear in five copies of the handler code (`0x46B9DE` to `0x46C645`). DGROUP holds far = 5000.0 before
+  any option is chosen.
 - **The far plane.** It is applied per object: `0x48EBBD` turns it off (and the colour fade `0x9F7D28`) for one
-  special object (likely the sky); `0x48EBD9` turns it on for the rest.
+  special object (possibly the sky; lead); `0x48EBD9` turns it on for the rest.
 - **Units are open.** The far value is compared with scaled z (F7). 300 x 16 = 4800 (the PS1 retail far) and
   500 x 16 = 8000 (OpenTM2's far step, `RENDER_PLAN.md:118`); this would fit if scaled z were 1/16 of a PS1 world
   unit, but it is only a coincidence until checked in game (lead).
@@ -541,13 +545,17 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   - **Option B, an exact sort within a slot.** Replace the head insert at `0x491677` with an insert that keeps each
     slot's list in descending depth. The packet already holds every vertex's `sz` (`+0x14 + 0x20*i + 8`), so the
     routine can compute the largest one with no new storage. This needs no new table at all (0 KB). Slot lists are
-    short, so the cost is small. It also fixes ties between any two polygons, not only car parts.
+    short, so the cost is small. It also fixes ties between any two polygons, not only car parts. Packets of other
+    codes (lines, code `0x20`, F14) have other layouts and need a rule, such as keeping their insertion order.
   - **Avoid OpenTM2's shift trick on the PC.** Lowering an entry's shift (`precise.c:66-74`) moves the PC's near
     and far planes too (F7). Scale the key instead.
   - **Chain with the mod.** The mod hooks the walk (`0x4B6780`) and the instruction after the insert (`0x49167C`).
 - **D1, the tunnel road seam.**
   - **Not a near-cut T-junction on the PC.** The PS1's midpoint cutting does not exist here (F11). The 3D clipper
     gives shared edges identical new vertices.
+  - **No dropped near polygons either.** OpenTM2 notes that the PS1 dropped some near polygons, which left holes in
+    the tunnel's walls (`RENDER_PLAN.md:304-305`). The PC emitter drops a polygon only when its largest z is 1.0 or
+    less (`0x48F0FF`) or when clipping leaves fewer than 3 vertices (the `cmp ..., 3; jl` after each plane).
   - **Candidates to test.** Texture bleeding from bilinear filtering (the default is `LINEAR`; the filter toggle is
     `0x4B611C`, value `[0xC84FA4]`); gaps between meshes that are transformed separately; T-junctions in the level
     data itself; or the mod's level-8 extra packets (`0x12AB800`), if the tunnel is in level 8.
@@ -560,7 +568,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
     `ZENABLE` and `ZWRITEENABLE` = 1 (the defaults at `0x4B5C34` and `0x4B5C3A`; `ZFUNC` is already `LESSEQUAL`);
     `sz` remapped into 0..1 at `0x491511` (for example 1 - 0.1 * `rhw`, which uses the near plane of F11); and a Z
     clear at each BeginScene (`0x4B5F94`).
-  - **What OpenTM2 learned** (`RENDER_PLAN.md:298-311`): see-through polygons test but do not write; the sky,
+  - **What OpenTM2 learned** (`RENDER_PLAN.md:298-315`): see-through polygons test but do not write; the sky,
     backdrops and polygons without depth are drawn in order (on the PC: codes other than `0x80` and the 2D quad,
     F14); a small depth push per slot keeps decals on their walls (`gpu.c:392`: 0.25 depth units per slot).
   - **World and HUD in one go.** The view draw sorts its renderables into one table unless the split flag is set

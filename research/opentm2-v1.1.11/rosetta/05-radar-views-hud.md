@@ -22,7 +22,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | File | the x97n test-kit exe, `TM2_V148x97n_windowed.exe` (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
 | Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000` |
 | Method | Static only, with Python, `pefile` and `capstone`: a linear disassembly of `BEGTEXT` and of the mod's code sections, direct-call cross-references, and the exe's base relocations as an exact index of the references to stock globals (with pilot 02's `ai_relocrefs.py`). `rand() % N` sites were listed with [`tools/hud_callmod.py`](tools/hud_callmod.py) |
-| OpenTM2 v1.1.11 (MIT licence), read as data | `decomp/files/src/port/port_radar.c:5-8,25-33,45-54` (the radar rule); `src/vplus/four.c:365-380` (view shapes), `:629-648` (camera update), `:657,696-716` (radar and list keys), `:761` (record size), `:826-850` (radar plot); `src/vplus/fixes.c:6494-6505,6665-6680,6736-6746` (radar colours and lines), `:4641` (view hotkeys), `:2670,2706` (view mode, `carSetViewMode`), `:3622-3628` (view 7), `:4656-4662` (AI throttle), `:6039` (HUD text colour); `src/vplus/interp.c:794,822,831,852` (radar draw); `src/vplus/hud_styles.c:208,622` (`fontSetColor`); `src/ui/options.c:7273,7309-7317` (radar preview colours); `src/runtime/rebase_table.h:25,33,56,64` and `src/runtime/runtime.h:143` (record sizes); `decomp/patches/0001-port-hooks.patch:38-61,113-123,127-129` (camera update, AI gate, view-mode table); `docs/HYBRID.md:160-168,220-223`, `docs/HARDENING.md:47-49`, `docs/ONLINE_PLAN.md:85` (simulation tied to drawing) |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `decomp/files/src/port/port_radar.c:5-8,25-33,45-54` (the radar rule); `src/vplus/four.c:365-380` (view shapes), `:629-648` (camera update), `:657,696-716` (radar and list keys), `:761` (record size), `:826-850` (radar plot); `src/vplus/fixes.c:6494-6505,6665-6680,6736-6746` (radar colours and lines), `:4641` (view hotkeys), `:2670,2706` (view mode, `carSetViewMode`), `:3622-3628` (view 7), `:4656-4662` (AI throttle), `:6039` (HUD text colour), `:259-264` (font colours, the menus' orange); `src/vplus/interp.c:794,822,831,852` (radar draw); `src/vplus/hud_styles.c:208,622` (`fontSetColor`); `src/ui/options.c:7273,7309-7317` (radar preview colours); `src/runtime/rebase_table.h:25,33,56,64` and `src/runtime/runtime.h:143` (record sizes); `decomp/patches/0001-port-hooks.patch:38-61,113-123,127-129` (camera update, AI gate, view-mode table); `docs/HYBRID.md:160-168,220-223`, `docs/HARDENING.md:47-49`, `docs/ONLINE_PLAN.md:85` (simulation tied to drawing) |
 | Searched for | `cmp eax, 0x190` next to `rand() % 5`; the record stride `0x370` and its end `0x6E0`; the preview colours (17, 38, 5) and (37, 150, 36) as immediates; the `fontSetColor` arguments (2, 36, 150, 36); the words of the retail view-mode rows `0x092DF2E5`, `0x092D0D1B`, `0x05960000`, `0x0000F102`, `0x00000EFE`; the camera setters; DirectPlay; every reader of the radar's visibility byte and buffer index; `rand()` reachable from the draw code |
 
 ## Findings
@@ -46,8 +46,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | F15 | Each view's chase offsets go by its shape (one view, side by side, top and bottom) through `viewSplitScreenMode` `0x801809E4` (`src/vplus/four.c:365-369,380`); `mathEase(cur, target, p)` (`decomp/patches/0001-port-hooks.patch:38`); a 0x60-byte view-mode table (`patch:127-129`) | Offsets set at `0x43A844`, chosen at `0x43CF5E`-`0x43D04F`; split mode `[0x520E90]` read by `0x46CC54`; easing `0x43D1BA` | Views 1 and 4 use car `+0x5C` = (0, -1200, 800), the farthest; view 4 alone fixes the ease at 5 (`0x43D1A4`). The split-mode setter `0x46CC5C` is never called. The PS1 view-mode table words are absent | high |
 | F16 | `aiCarShouldUpdate` (`0x8011B7D8`) begins `r = 1`, skips wrecks (state 4) outside the attract demo, then has a "can't be seen" throttle (`decomp/patches/0001-port-hooks.patch:113-123`; `src/vplus/fixes.c:4656-4662`; `docs/HARDENING.md:48`) | Inline gate `0x45916F`-`0x45918C` in the AI loop | Reads only the demo flag `0x502F9C` and the wreck byte `+0x4F1`: no camera, view or draw input. Agrees with pilot 02's F13 | high |
 | F17 | The PS1 draws random numbers while drawing: animations (`docs/HYBRID.md:220-223`), effects per drawn view and radar blips per local view (`docs/HARDENING.md:47-49`) | Radar `rand()` in the world update (F2, F3); the shell's animation step `0x46AB34` | The radar's `rand()` runs whether or not the radar is shown; no battle draw function reaches `rand()` through direct calls; the only draw loop with `rand()` is a front-end one | medium |
-| F18 | `fontSetColor(font, r, g, b)` at `0x80114284` tints HUD text, for example (2, 36, 150, 36), "the HUD's green"; 128 means the font's own colour (`src/vplus/fixes.c:6039`; `src/vplus/hud_styles.c:208,622`) | `0x452D28` | A lone `ret` (`c3`). Its 15 callers pass `EAX` = font, `EDX`/`EBX`/`ECX` = R, G, B, such as (2, 0x24, 0x96, 0x24) at `0x434891` | high |
-| F19 | (as F18: the PS1 tints text per call) | Per-font colour index bytes `0x502818 + font`; 16-bit font palette `0x5025F8` | The index bytes are written at font load and by `0x452D48` after HUD text, and never read. The palette's entries 230-255 are set from RGB at `0x452A9F`-`0x452D16` | medium (lead) |
+| F18 | `fontSetColor(font, r, g, b)` at `0x80114284` tints text: (2, 36, 150, 36) is "the HUD's green", 128 means the font's own colour, and the menus use (255, 161, 0) (`src/vplus/fixes.c:259-261,6039`; `src/vplus/hud_styles.c:208,622`) | `0x452D28` | A lone `ret` (`c3`). Its 15 callers pass `EAX` = font, `EDX`/`EBX`/`ECX` = R, G, B: (2, 0x24, 0x96, 0x24) from the HUD at `0x434891`, and R 255, G 161 from six menu screens | high |
+| F19 | The PS1 keeps each font's colour as RGB in its sprite template: 7 templates of 20 bytes at retail `0x80187238`, RGB at `+4` (`src/vplus/fixes.c:259-264`) | Per-font colour index bytes `0x502818 + font`; 16-bit font palette `0x5025F8` | The index bytes are written at font load and by `0x452D48` after HUD text, and never read. The palette's entries 230-255 are set from RGB at `0x452A9F`-`0x452D16` | low (lead) |
 
 ### F1. The random number generator and its seed
 
@@ -588,12 +588,14 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ```
 
 - **Why it matches.** OpenTM2 calls the PS1's `fontSetColor` at `0x80114284` with exactly these arguments: font 2 and
-  (36, 150, 36), "the HUD's green" (`fixes.c:6039`; `hud_styles.c:208`). The PC calls `0x452D28` with the same
-  arguments in the same registers from the same HUD places (`0x434891`, `0x434A0F`, `0x434C0B`; font 4 at
-  `0x435830`, `0x435E2F`).
+  (36, 150, 36), "the HUD's green" (`fixes.c:6039`; `hud_styles.c:208`). The PC's HUD function calls `0x452D28` with
+  the same arguments in Watcom's argument registers (`0x434891`, `0x434A0F`, `0x434C0B`; font 4 at `0x435830`,
+  `0x435E2F`).
 - **The other ten callers** are outside the HUD. Six ask for orange, R 255 and G 161 (`0x47A81D`, `0x47C288`,
-  `0x47E281`, `0x47EE37`, `0x480FCF`, `0x4855EE`; B 0 where it is visible). Three ask for (115, 25, 8) with fonts 6,
-  2 and 0 (`0x475EF1`, `0x475F0A`, `0x475F20`). `0x46CD03` asks for the HUD green with font 6.
+  `0x47E281`, `0x47EE37`, `0x480FCF`, `0x4855EE`; B 0 where it is visible). That is the PS1 menus' colour: OpenTM2
+  notes that `menuTextInit` sets (255, 161, 0) (`fixes.c:259-261`), a second independent match. Three ask for
+  (115, 25, 8) with fonts 6, 2 and 0 (`0x475EF1`, `0x475F0A`, `0x475F20`). `0x46CD03` asks for the HUD green with
+  font 6.
 - **It is stock.** There is no room for a body: the next function's jump table starts 4 bytes later. The function
   before it falls into the same `ret`, so patching `0x452D28` itself would also break that function.
 
@@ -617,8 +619,11 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 
 - **What is known.** Font set-up gives each font image the palette pointer `0x5025F8` (`0x452A41`, stored by the mod's
   hook `0xE1A648` into the image record at `+0xC`). It also sets one colour-index byte per font at `0x502818`. The HUD
-  calls `0x452D48(font)` right after drawing text (`0x434A6B`, after the text call at `0x434A61`), as the PS1 resets
-  the font colour.
+  calls `0x452D48(font)` right after drawing text (`0x434A6B`, after the text call at `0x434A61`), which puts that
+  font's index back to its default. `0x452D48` handles fonts 0-6 (`cmp eax, 6`).
+- **The PS1 side.** OpenTM2 reads a PS1 font's colour as RGB from its sprite template (`fontSpriteTemplates`, retail
+  `0x80187238`, 7 templates of 20 bytes, RGB at `+4`: `fixes.c:259-264`). The PC's per-font byte is a palette index
+  instead, so the two do not line up directly.
 - **The defaults point at placeholders.** Every default index (237, 238, 240, 245, 246, 249) falls on a palette entry
   that set-up fills with the same pink (252, 144, 184), the filler of entries 235-249 and 251-254.
 - **Why it is only a lead.** The relocation index lists 13 references to `0x502818`-`0x50281F`, and all 13 are writes

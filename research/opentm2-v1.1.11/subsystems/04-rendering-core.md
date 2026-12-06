@@ -6,7 +6,7 @@
 > `third_party/patches/psyz-01..16`.
 > - Read in full, with these exceptions. Patches 10, 12, 15 and 16: headers and logic hunks read, embedded
 >   DXIL/MSL/SPIR-V byte arrays skipped.
-> - Patches 19, 20 and 29 were skimmed only for the APIs this slice calls; 17-33 belong to another slice.
+> - Patches 19, 20, 28 and 29 were skimmed only for the APIs this slice calls; 17-33 belong to another slice.
 > - Callers in `fixes.c`, `four.c`, `options.c` and `uibuild.c` were read only at the lines cited.
 > - "psyz-NN:L" means line L of that `.patch` file.
 
@@ -101,7 +101,7 @@ float zs = s < 1024 ? (float)s : s < 1792 ? (float)((s - 1024) * 4 + 1024) : s <
 - **Vsync:** on for Uncapped, and on displays of 59 Hz or more, because 59.83 Hz pacing tore at 60 Hz (`:339-356`).
   Wobble and depth settings latch between frames (`:368-372`).
 - **Window:** `window|borderless|exclusive`, default borderless (`src/settings.c:68`, `:93-99`). F4's choice is saved
-  (`:380-384`). Direct3D 12 or Vulkan is required (`:147-173`).
+  (`gpu_psyz.c:380-384`). Direct3D 12 or Vulkan is required (`gpu_psyz.c:147-173`).
 - **Uncapped guard:** if nothing has been presented for 33 ms, a frame is presented anyway. Without this, SDL's D3D12
   backend ran out of memory (8 GB in 30 s) (`:488-496`).
 - `gpu_null.c` keeps VRAM in RAM and counts draws, for tests.
@@ -197,8 +197,9 @@ Applied in name order to a freshly reset submodule at every CMake configure; PSY
 | 15 texture-banks | More texture VRAM | Banks 1-31 are layers of a 1024x512 RGBA array (grown 8 at a time, max 32) with CPU copies; tpage bits 9-13 select; HD on bank 0 only (:1-343) | Repurposes tpage bits; 2 MiB a layer; growth stalls |
 | 16 seam-edges-cutouts | Seams, smooth cut-outs | (a) Every edge 0.3 px out along its normal, mitre capped 2x, quad ring {0,1,3,2} (:5-56). (b) Magnified polygons: see-through from 4-texel coverage (0.5 or more kept), nearest kept texel's colour (:57-133) | Opaque only; with depth, 1/w from the polygon's plane (`RENDER_PLAN.md:310-311`) |
 
-This slice also calls two later patches: 19 (`Psyz_VideoSetTextureColorsHD`, 208 slots) and 20
-(`Psyz_GpuPushPreciseDepth` / `Psyz_GpuClearDepth`: D32 1/w, nearer greater; `RENDER_PLAN.md:298-312`).
+This slice also calls three later patches: 19 (`Psyz_VideoSetTextureColorsHD`, 208 slots), 20
+(`Psyz_GpuPushPreciseDepth` / `Psyz_GpuClearDepth`: D32 1/w, nearer greater; `RENDER_PLAN.md:298-312`) and 28
+(`Psyz_EscapeQuits`; `gpu_psyz.c:105-107`, `:178`).
 
 ## Features and behaviour
 
@@ -251,7 +252,7 @@ PS1 retail addresses; whether the PC exe matches is unverified.
 **Model emission, OT and timing**
 - **Emitter** 0x800CDC54: RTPT/RTPS + NCLIP + `swc2`; the slot is the deepest SZ >> the entry's shift (+0x10 of each
   32-byte entry; shift 3 = 8 depth units per slot). A car spans about 25 slots. A mesh has +4 vertices and +0xC
-  primitives, with primitives at +0x2C or +0x58 (`precise.c:17-21`, `:38-45`).
+  primitives, with primitives at +0x2C or +0x58 (`RENDER_PLAN.md:57-58`; `precise.c:17-21`, `:38-45`).
 - **Near polygons:** otz < 70 (20 in split screen) go to renderNearPolys 0x80154690, cut at screen midpoints
   (`RENDER_PLAN.md:61-63`).
 - **OT:** 4096 entries, drawn from entry 4095 down. Slots 4090-4095 are the sky and backdrops (`interp.c:473`, `:655`;
@@ -296,41 +297,46 @@ PS1 retail addresses; whether the PC exe matches is unverified.
   equal (`:383-386`); visual randomness is separated (`:403-410`).
 - **Docs lag the code:**
   - The plan's shadow table is 8 MB of 20-byte entries; the code is 24 bytes per word over 16 MB.
-  - The plan says 59.94 Hz with vsync off (`:76`, `:418`); the code paces at 59.83 Hz with vsync on at 59 Hz or more
-    (`interp.c:77`; `gpu_psyz.c:339-352`).
+  - The plan says 59.94 Hz (`:76`) and vsync off for Original and 60 FPS (`:418`); the code paces at 59.83 Hz
+    (`src/main.c:444`; `interp.c:77`) with vsync on for displays of 59 Hz or more (`gpu_psyz.c:339-352`).
   - `settings.h:52` says 6000/8000 where the INI says 16000/32000; both are right, for different builds
     (`fixes.c:1478-1489`).
 - **Costs:** a 96 MiB shadow table; 32 MB copied per kill-cam frame; a per-fragment HD loop; RGB24 readback; bank-growth
   stalls.
-- **Tuned thresholds:** 4 px acceptance, 96-unit sprite pull, 1.6 range ratio, 400/512 snaps. All came from playtests
-  and may need retuning for new content.
+- **Tuned thresholds:** 4 px acceptance, 96-unit sprite pull, 1.6 range ratio, 400/512 snaps. Some came from playtest
+  reports (`gte.c:578-581`; `gpu.c:209-210`), the 1.6 ratio from reasoning (`gpu.c:331-334`); all may need retuning
+  for new content.
 - **Hybrid-only:** many features rely on decomp symbols (`port_sym`) and silently do nothing in the recompile-only
-  build. The GL backend is stubs.
-- **Not interpolated:** directly written model nodes (spinners, Mr. Slam's arm) and car-following sprites stay at 20 Hz
-  (`RENDER_PLAN.md:424-426`).
+  build. The patches only stub their features in the GL backend.
+- **Not interpolated:** directly written model nodes (spinners, Mr. Slam's arm) stay at 20 Hz
+  (`RENDER_PLAN.md:424-426`). The plan also lists car-following sprites, but `interp.c:433-440` now draws them at
+  their blended car.
 - **Licensing:** PSY-Z changes are MPL-2.0 (`CMakeLists.txt:20`), so reimplement techniques rather than copy code.
 
 ## Relevance to the TM2 PC mod
-- **D1, tunnel road seam** (*knowledge + technique-port*). OpenTM2 met three seam causes at subpixel precision, each a
+- **D1, tunnel road seam** (*knowledge + technique-port*). OpenTM2 met four seam causes at subpixel precision, each a
   cheap test on the PC build:
-  - texture bleed under filtering: clamp to the polygon's texels and inset half a texel (psyz-12:3138-3160;
-    psyz-10:208-210);
+  - texels from outside the polygon: precise polygons clamp to their own texels (psyz-12:3138-3160), and HD atlas cells
+    are inset half a texel so the filter never reaches the next cell (psyz-10:208-210);
   - hairline gaps between meshes: grow opaque polygons about 0.3 PS1 px along their edge normals, keeping the UVs
     (psyz-16:5-56);
-  - T-junctions from near-polygon cutting: OpenTM2 sets the near threshold to 0 (`precise.c:75-79`).
+  - near-polygon cutting: cut pieces would lose their precise vertices, and float next to integer vertices can open
+    cracks, so OpenTM2 sets the near threshold to 0 (`precise.c:1-9`, `:75-79`; `RENDER_PLAN.md:377-378`);
+  - T-junctions in level meshes: Amazonia's lava tiles meet at T-junctions and the slivers showed the clear colour, so
+    OpenTM2 sets the clear to the lava's colour (`src/vplus/fixes.c:8348-8361`).
 - **D11, car flicker** (*knowledge + technique*). Car parts share OT slots, about 25 per car. The fixes were 4x finer
-  slots (`precise.c:66-74`) and then depth.
+  slots in car select (`precise.c:66-74`; `src/ui/options.c:15372`, `:15479`) and then depth.
 - **Depth buffer** (wish list; helps D11 and N6-N10). `gpu.c:322-394` is a complete bias recipe for this game: an
   untested sky, test-only see-through polygons, a quarter unit per slot, OT-bias push and pull, and fixed shadow pulls.
   It needs usable per-vertex depth in the PC exe's D3D vertices.
 - **Frame-rate code (built), N12, F1** (*knowledge, high value*). Drawing a view consumes `rand()`
   (`interp.c:734-759`). If the PC animators do the same, and 60/120/240 fps draws extra views per step, online machines
   can desync. The fix is a visual seed swap.
-- **F4, far camera freeze online.** Looping OTs, damaged meshes and silent caps are OpenTM2's known freeze sources
-  (`gpu.c:726-740`; `precise.c:28-65`; `RENDER_PLAN.md:127-128`). Per-view capacity counting (`render_stats.c`) is the
-  diagnostic.
-- **F3 / D3, fullscreen.** Borderless is the default; one fullscreen kind to another goes through a window; frames keep
-  being presented (psyz-11/14; `gpu_psyz.c:488-496`).
+- **F4, far camera freeze online.** Looping OTs and damaged meshes are OpenTM2's known freeze sources (`gpu.c:726-740`;
+  `precise.c:28-65`), silent caps its hole source (`RENDER_PLAN.md:127-128`). Per-view capacity counting
+  (`render_stats.c`) is the diagnostic.
+- **F3 / D3, fullscreen.** Borderless is the default; one fullscreen kind to another goes through a window (psyz-11/14).
+  The 33 ms present guard (`gpu_psyz.c:488-496`) is an Uncapped pacing fix, not a fullscreen one.
 - **DESKTOP widescreen modes (built).** Hor+ = X axis / k plus planes at atan(k tan a). This works if the PC exe kept
   the view-mode table.
 - **N5, radar colours.** The blip layout (16-byte primitives, code at +7, and by standard PS1 layout colour at +4..+6)
