@@ -1,7 +1,7 @@
 # Feature gaps: OpenTM2 v1.1.11 and the TM2 PC mod
 
-**Verdict: OpenTM2 has about sixty features the TM2 PC mod lacks entirely, and the mod has a whole graphics layer that
-OpenTM2 lacks.**
+**Verdict: OpenTM2 has more than sixty features the TM2 PC mod lacks entirely, and the mod has a whole graphics layer
+that OpenTM2 lacks.**
 
 - **OpenTM2's biggest leads:**
   - online play: rollback netcode, a server browser, NAT traversal and host migration;
@@ -19,14 +19,14 @@ OpenTM2 lacks.**
   - kits that ship a patch instead of a modified exe.
 
   The depth buffer is practical to hard: the PC's Direct3D vertices already carry depth.
-- **Another large group is impractical in the exe:** rollback, automatic resync, rejoining a match, the kill cam,
-  replays and rewind. They all re-run the game from whole-state snapshots, which needs a deterministic game. The PC
+- **A key group is impractical in the exe:** rollback, automatic resync, rejoining a match, the kill cam, replays and
+  rewind. They all re-run the game from whole-state snapshots, which needs a deterministic game. The PC
   mod gets them only by adopting OpenTM2.
 - **The PC mod's own lead:**
   - day and night, tunnel light and fire glow;
   - the COLORS page and in-game CRT;
   - FX Studio;
-  - text-size options, and name tags that hide behind walls;
+  - text sizes for menus and messages, and name tags that hide behind walls;
   - DEBUG and CHEATS pages;
   - a car-import pipeline and black-box game tests.
 
@@ -91,7 +91,7 @@ Features both sides have in some form are in [1.11](#111-partial-overlaps-not-co
 
 The PC mod plays online through the 1997 game's own DirectPlay code over a VPN, with its own fixes: no freeze on
 windowed Alt-Tab, pickups that respawn on both PCs, the single-player HUD for joiners, the ONLINE MENU and the HOST
-LEFT page. Builds x96d-x96p are tested on one PC only. OpenTM2 replaced the whole layer with its own UDP protocol
+LEFT page. Builds x96d-x96p are not yet tested on two PCs. OpenTM2 replaced the whole layer with its own UDP protocol
 ([note 12](subsystems/12-netcode.md), [note 13](subsystems/13-master-server-ranked.md)).
 
 | Feature | Where in OpenTM2 | Value | In the PC mod |
@@ -99,12 +99,12 @@ LEFT page. Builds x96d-x96p are tested on one PC only. OpenTM2 replaced the whol
 | **Rollback netcode.** 16 input slots; a PC may run up to 8 steps (400 ms) ahead; 1 step of input delay. Lockstep only in builds without the decomp's rollback pieces. | [note 12](subsystems/12-netcode.md); `src/net/rollback.h:16-21`, `src/net/game_tm2.c:907-911` | High | **Impractical (adopt).** Rollback saves and reloads the whole game state many times a second. The 1997 exe has no snapshot mechanism, and DirectPlay runs a different model ([note 12](subsystems/12-netcode.md)). |
 | **Desync detection and resync.** Clients send a state hash every 8th step. The host compares them and resends its state: about 3.5 MB to a joiner, or a delta of about 300 KB. | `src/net/session.h:17`, `src/net/session.c:1094-1155`, `src/net/game_tm2.c:477-480` | High | **Detection: practical (external).** Hash the car records each frame on both PCs; the record layouts are known ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). **Resync: impractical (adopt).** |
 | **Host migration that keeps the match going.** A fixed successor rule: the host's chosen machine, else the lowest-numbered one, spectators last. Inputs are gathered for 400 ms. A PC that was cut off notices it and leaves. | `src/net/session.c:634-674`, `:897-921` | High | **Hard.** The stock exe opens DirectPlay sessions with the host-migration flag and handles the host-change message ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F14-F15). Keeping the match state consistent is the open part (roadmap F1). Today the HOST LEFT page ends the match. |
-| **A leaver's car goes to a computer driver; rejoin; watch a running match and play the next.** | `src/net/game_tm2.c:1201-1253`, `:1797-1896` | Medium | **Impractical.** Player and computer-car records have different layouts (`0x898` and `0x880` bytes), so a computer driver cannot take over a player's car ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F1, F2). |
+| **Leavers and joiners.** A leaver's car (from a CPU/Open slot) passes to a computer driver and back on rejoining; a late joiner watches the running match and plays the next. | `src/net/game_tm2.c:1201-1253`, `:1797-1896` | Medium | **Impractical.** Player and computer-car records have different layouts (`0x898` and `0x880` bytes), so a computer driver cannot take over a player's car ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F1, F2). |
 | **Internet server browser.** Hosts register with a master server every 4 s; listings expire after 15 s; only servers of the same build are listed; an online player count. | `tools/master/master.c:160-200`; [note 13](subsystems/13-master-server-ranked.md) | High | **Hard.** A list server could publish DirectPlay hosts' addresses for the game's join box ([note 13](subsystems/13-master-server-ranked.md): medium effort). Players would still need open ports or the VPN. |
 | **NAT traversal.** Hole punching through the master; a relay for a joiner unanswered after 3 s; UPnP port mapping. | `src/net/lobby.c:857-921`, `:1073-1081`; `src/net/upnp.c:1-11` | High | **Hard.** A relay needs a Winsock shim (XL, [note 13](subsystems/13-master-server-ranked.md)). A UPnP helper is practical (external), but whether DirectPlay's ports work through it is unverified. |
 | **Lobby tools.** Vote-kick, 3-hour bans, a back-to-lobby vote, playlists of up to 16 matches with a vote. | `src/net/lobby.c:326-418`, `src/net/session.c:1191-1249`, `src/profile/battle.c:655` | Medium | **Hard.** New network messages over DirectPlay, and new pages. |
 | **Friends and Discord Rich Presence.** 8-letter friend codes and presence through the master; Discord status with a Join button. | `src/net/friends.c:101-212`, `src/net/discord.c:1-12` | Medium | **Discord presence: practical (external)**, a helper reading game memory ([note 12](subsystems/12-netcode.md): the IPC framing is reusable). **Friends: hard** (needs a server). |
-| **Voice chat.** Opus at 16 kbit/s, push-to-talk or open mic; the host relays up to 8 talkers. | `src/net/voice.h:8-13` | Medium | **Impractical** in the exe. Use an outside voice app. |
+| **Voice chat.** Opus at 16 kbit/s, push-to-talk or open mic; the host relays up to 8 talkers. | `src/net/voice.h:8-13`, `src/net/session.h:130-133` | Medium | **Impractical** in the exe. Use an outside voice app. |
 | **High Ping Assist.** Above 190 ms a PC sends its inputs up to 4 steps early. | `src/net/game_tm2.c:912-972` | Medium | **Impractical.** It belongs to the rollback design. |
 | **Ranked play.** A match counts only when enough machines send identical reports; OpenSkill ratings; leaderboards and records; a stats website; a Discord server list. | `tools/master/ranked_stats.c:177-218`, `:400-463`; [note 13](subsystems/13-master-server-ranked.md) | Medium | **Hard** for real ranked play, which needs reports both PCs agree on. A local tracker is practical (see [1.7](#17-profiles-and-progression)). |
 | **Online mod sync.** A joiner downloads the server's missing mods: up to 96 mods, 50 MB by default, every file checked. | `src/net/lobby_mods.c:1-30`, `src/net/lobby_mods.h:7`, `src/settings.c:341` | Medium | **Hard.** It needs a mod system first ([1.6](#16-mods)). |
@@ -125,7 +125,7 @@ network types: Tournament, Challenge and Endurance ([pilot 08](rosetta/08-player
 |---|---|---|---|
 | **Deathmatch.** First to N kills, with respawns. A fall within 6 s of a hit credits the hitter; a suicide costs a kill. | `src/profile/battle.h:10`, `docs/CUSTOM_BATTLE.md:33-39`, `:183-195`; [note 09](subsystems/09-ui-modes-local-play.md) | High | **Practical offline.** The mod already hooks the player-death site (`0x458A86`), and kills come from stats `+7`. The respawn's car reset is still to be found; Endurance has one online ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
 | **Gun Game.** Each kill moves you to the next weapon. | `src/profile/battle.h:54-55`, `:82-92` | Medium | **Practical.** Reset the killer's weapon block on each kill ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
-| **Juggernaut and Hunted.** One car is the target and scores, or only it can score. | `docs/CUSTOM_BATTLE.md:33-39`, `:172-195` | Medium | **Practical to hard.** The rules hook known sites; the HUD marker is the hard part. |
+| **Juggernaut and Hunted.** Only the Juggernaut scores, and its killer takes its place; the Hunted target scores by staying alive. | `docs/CUSTOM_BATTLE.md:33-39`, `:172-195` | Medium | **Practical to hard.** The rules hook known sites; the HUD marker is the hard part. |
 | **King of the Hill.** 62 hand-picked hills, 5-8 per arena, radius 700. | `src/vplus/hill_spots.c:1-97` | Medium | **Practical** for the rules, from route points and car positions. **Hard** for drawing the hill. |
 | **Teams.** 2-4 teams, team paint, a friendly-fire switch. | `docs/CUSTOM_BATTLE.md:299-321` | Medium | **Practical to hard.** Targets must pick only enemies; add a friendly-fire filter; the won test counts enemies ([pilot 08](rosetta/08-players-cars-and-match-rules.md): "medium"). |
 | **Survival.** Ten rounds of computer-car waves, ending with Minion or Dark Tooth on any arena. | `src/ui/options.c:1600-1614`, `docs/CUSTOM_BATTLE.md:379-404` | Medium | **Hard.** The PC creates computer cars only at match set-up, so waves must reuse dead records ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
@@ -157,7 +157,7 @@ mod adds even 60/120/240 fps, window modes, and an outside dgVoodoo2 and ReShade
 
 | Feature | Where in OpenTM2 | Value | In the PC mod |
 |---|---|---|---|
-| **Depth buffer**, on by default. See-through polygons are tested but not written; the sky and backdrops are untested; a small push per ordering-table slot keeps decals on their walls. | `src/runtime/gpu.c:97-109`, `:320-394`; `src/settings.c:68`; patch `psyz-20`; [note 04](subsystems/04-rendering-core.md), [note 05](subsystems/05-rendering-patches-late.md) | High | **Practical to hard.** The Direct3D vertices already carry z and 1/z, but no Z surface is created and the Z states are off ([pilot 07](rosetta/07-draw-order-and-depth.md) F2, F3, F13). It needs a Z surface, the Z states on, z mapped to 0..1, a clear per frame, and the HUD drawn after the 3D. It fixes sorting glitches such as car flicker (D11), and enables real depth effects. |
+| **Depth buffer**, on by default. See-through polygons are tested but not written; the sky and backdrops are untested; a small push per ordering-table slot keeps decals on their walls. | `src/runtime/gpu.c:97-109`, `:320-394`; `src/settings.c:68`; patch `psyz-20`; [note 04](subsystems/04-rendering-core.md), [note 05](subsystems/05-rendering-patches-late.md) | High | **Practical to hard.** The Direct3D vertices already carry z and 1/z, but no Z surface is created and the Z states are off ([pilot 07](rosetta/07-draw-order-and-depth.md) F2, F3, F13). It needs a Z surface, the Z states on, z mapped to 0..1, a clear per frame, and the HUD drawn after the 3D. It would fix sorting glitches such as car flicker (D11), and is the precondition for real depth effects. |
 | **Hor+ widescreen.** The field of view widens with the window, up to 3 times 4:3. | `src/vplus/wide.c:28-111`; [note 04](subsystems/04-rendering-core.md) | High | **Hard.** OpenTM2's method does not transfer: the PC exe has no PlayStation view-mode table ([pilot 05](rosetta/05-radar-views-hud.md) F15). The levers are the projection's x scale (`0x9F7818`), the clipper's side planes ([pilot 07](rosetta/07-draw-order-and-depth.md) F11-F12) and a render target wider than 640x480. |
 | **Sharp menus, presented like any frame.** The Options pages, the pause menu and the battle overlays are drawn at window resolution. | `src/ui/options.c:391-475`, `:15636-15883`; [note 08](subsystems/08-ui-options.md) | Medium | **Hard.** The PC front end draws 640x480 2D screens. ONE PLAYER and full-width menus are not presented as frames, so ReShade effects freeze there. This is a known problem that needs an exe change. |
 | **Photo mode and spectator cameras.** A free camera over a frozen battle, 30 s of rewind, and cinematic camera flights while spectating. | `src/ui/photo.c:101-493`, `src/vplus/killcam.c:865-1052`; [note 09](subsystems/09-ui-modes-local-play.md) | Medium | **Free camera over a paused game: hard.** The camera code is mapped ([pilot 05](rosetta/05-radar-views-hud.md) F10-F15). **Rewind: impractical (adopt).** |
@@ -181,9 +181,9 @@ some audio code: a WAV player for its WALL SOUND option, a guard in the sound-st
 
 ### 1.6 Mods
 
-OpenTM2 calls a new car on a base car a "character". The PC mod already uses the same base-car method inside: car
-numbers 15-63 are remapped to a base type, and 16 are filled ([pilot 06](rosetta/06-car-slots-and-car-files.md)). What
-it lacks is the mod system around it.
+OpenTM2 calls a new car on a base car a "character". The PC mod already uses the same base-car method inside: it adds
+car numbers 15-63 (16 of them filled), whose models are remapped to a base car type when installed
+([pilot 06](rosetta/06-car-slots-and-car-files.md)). What it lacks is the mod system around it.
 
 | Feature | Where in OpenTM2 | Value | In the PC mod |
 |---|---|---|---|
@@ -271,7 +271,7 @@ Each absence below was checked in the OpenTM2 source:
 | Feature (PC mod builds) | In OpenTM2 | If the owner switched to OpenTM2 |
 |---|---|---|
 | **Day and night.** A per-level time of day; the TIME page (DAY/NIGHT, TIME, FREEZE TIME, DAY LENGTH, SUN SHADE); SUNSET TINT. | None | **Lost.** The technique and the per-level choices could be rebuilt in OpenTM2's renderer (medium to large). |
-| **Tunnel light.** TUNNEL SHADE, per-tunnel car tints, TUNNELS ALWAYS LIT, LAMP OUTAGES; dark tunnel walls in preview. | None | **Lost.** The zone data may carry over if the PlayStation and PC levels share coordinates (unverified). |
+| **Tunnel light.** TUNNEL SHADE, per-tunnel car tints, TUNNEL ALWAYS LIT, LAMP OUTAGES; dark tunnel walls in preview. | None | **Lost.** The zone data may carry over if the PlayStation and PC levels share coordinates (unverified). |
 | **Fire light.** HEAT GLOW lights nearby cars, walls and ground; glowing fire sprites; FIRE FLICKER; the GLOW FX page. | None | **Lost.** OpenTM2's depth buffer would make soft light pools easier there. |
 | **The COLORS page.** Six-digit colour codes per level for sky, glows, lamps, lava, fire, frozen and burning cars, CRT and HUD text. TINT or HUE SWAP; presets; copy to all levels; ORIGINAL on every row. Colours stay local online. | None | **Lost.** A natural contribution (medium). |
 | **In-game screen filters:** CRT FILTER, CRT STYLE and B&W FILTER. | None. The only full-screen effect is a dimmed backdrop behind the online menu (patch `psyz-31`). | **Lost.** Easy to rebuild as a shader pass there. |
@@ -281,10 +281,10 @@ Each absence below was checked in the OpenTM2 source:
 | **Name tags.** In health colour; hidden after the car is fully behind scenery; white while the player is away; player names; 32-character kill lines. | Markers with health and names, off by default, with no occlusion test (`src/vplus/world_marks.c:1-30`) | **A small, clear contribution** (occlusion and the away state). |
 | **DEBUG and CHEATS pages.** TIME, CAMERA, GRAPHICS, ONLINE, CAR FX and OPPONENT AI pages; INFINITE HEALTH, AMMO and TURBO; GOD MODE; RC CAR TEST; FLY MODE. | No such pages. Tests use about 480 environment switches; the game's own cheat codes still work (`src/runtime/input.c:337-341`). | **Lost** as pages. |
 | **The 1997 PC version itself.** It needs no PlayStation disc. It keeps the PC's own content and tuning: Santa, the 2x arena art, 60 Hz timers, the longer machine-gun range. | Needs the player's own PlayStation USA disc image. The PC version is optional, used for sharper art and Santa (`README.md:14`, `:33-37`; `src/main.c:484-485`). | **Every player needs a PlayStation USA disc image.** |
-| **Car import pipeline.** Session B's converters build 16 vehicles from Head-On, Harbor City and Rogue Trip for a test slot; extended car numbers 15-63; an 8 MB model block (BIGDPC). | No model converter; it is "planned" (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`). Characters need PlayStation model files. | **Portable in principle.** The PC model files keep the PlayStation's model header layout ([pilot 06](rosetta/06-car-slots-and-car-files.md)). A strong contribution. |
+| **Car import pipeline.** Session B's converters turn Head-On, Harbor City and Rogue Trip vehicles into PC car files for a test slot (the Rogue Trip converter builds all 16); extended car numbers 15-63; an 8 MB model block (BIGDPC). | No model converter; it is "planned" (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`). Characters need PlayStation model files. | **Portable in principle.** The PC model files keep the PlayStation's model header layout ([pilot 06](rosetta/06-car-slots-and-car-files.md)). A strong contribution. |
 | **Black-box game tests.** SendInput keys, read-only memory reads, screenshots, launchers that restore the registry, identity-checked stock cars, a test lock while the owner plays. Also offline level renders with per-face light, zone sheets and pixel-diff checks. | An in-process harness driven by environment switches. Its route tools write data but draw no maps. | **Keep either way.** The level renderer would help OpenTM2's arena modders. |
 | **Release kit tools:** INSTALL, UPDATE, CHECK (313 game files), FIREWALL, DIAGNOSTIC, HANG_REPORT. | An in-game updater, disc validation, logs, UPnP | **Mostly superseded.** |
-| **Fixes for DirectPlay play:** NET PAUSE FIX, NET PICKUP FIX, ONLINE HUD, cheats off online, ONLINE MENU, HOST LEFT. Tested on one PC only. | Its own design covers these: nothing pauses online, the rules are forced online, the host migrates. | **Moot** under OpenTM2. The knowledge stays useful for the PC exe. |
+| **Fixes for DirectPlay play:** NET PAUSE FIX, NET PICKUP FIX, ONLINE HUD, cheats off online, ONLINE MENU, HOST LEFT. Not yet tested on two PCs. | Its own design covers these: nothing pauses online, the rules are forced online, the host migrates. | **Moot** under OpenTM2. The knowledge stays useful for the PC exe. |
 
 **What switching would cost:**
 - **Discs.** The owner and every online partner need the PlayStation USA disc image.
