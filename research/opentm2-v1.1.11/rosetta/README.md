@@ -6,7 +6,8 @@ one verified fact at a time.**
 
 Most game logic should carry over, because the PC version was ported from the same game code. Code and addresses do
 not carry over: the PC exe was compiled by a different compiler (Watcom, x86) for a different machine. The first pilot
-found the car stats laid out exactly as on the PlayStation; the others look for the AI, weapons, levels and routes, the radar and the camera views.
+found the car stats laid out exactly as on the PlayStation; the others look for the AI, weapons, levels and routes, the radar
+and the camera views, the car slots and the draw order.
 
 ## Pilots
 
@@ -17,6 +18,8 @@ found the car stats laid out exactly as on the PlayStation; the others look for 
 | 03 | [Weapons and specials](03-weapons-and-specials.md) | in progress (verified workflow) | Weapon and special damage, life, speed and recharge numbers; the retail bugs OpenTM2 fixes |
 | 04 | [Levels and routes](04-levels-and-routes.md) | in progress (verified workflow) | The PC exe loads the same `TERRAIN\<stem>.PTS/.GRP/.RMP` route, section and surface files as the PS1; their loaders, limits and formats |
 | 05 | [Radar, camera views and HUD text](05-radar-views-hud.md) | in progress (verified workflow) | The radar plot and its colours (N5), the camera view table and the far view (F4), whether AI updates depend on what is drawn, and the HUD and menu text drawing (D2) |
+| 06 | [Car slots and car files](06-car-slots-and-car-files.md) | in progress (verified workflow) | The `CARSDB` loader and `.DPC` pointer relocation, every car-indexed table and loop bound, and what a new car slot (D9, F6) would take compared with OpenTM2's base-car approach |
+| 07 | [Draw order, flicker and depth](07-draw-order-and-depth.md) | in progress (verified workflow) | The ordering table and slot arithmetic behind car flicker (D11), near-polygon cutting and the tunnel seam (D1), and whether the Direct3D path has per-vertex depth for a depth buffer |
 
 Each pilot doc has the same shape:
 
@@ -62,6 +65,7 @@ the stock exe and for other builds of the mod. Pilots 02-05 add their verified f
 | Car type codes | `0x10` Sweet Tooth ... `0xE0` Minion (`src/mods/mods.c:229-230`) | The same codes; `0x20` Hammerhead, `0x60` Grasshopper, `0xA0` Twister, `0xC0` Mr. Slam, `0xF0` Dark Tooth | high | [01](01-car-stats.md) |
 | Per-car stats | 13 car-stat fields and 10 AI fields with offsets (`src/mods/mods.c:140-189`) | The same offsets except acceleration (`+0xA8`); cases per car from `0x4385E7` (Sweet Tooth) to `0x43925A` (Dark Tooth); Roadkill and the default use `0x439FA8` | high | [01](01-car-stats.md) |
 | Stats block in the car | "A player gets 20 more" HP (`src/mods/mods.c:147`) | Stats block = car `+0x138`; armor = car `+0x172`; `+20` added at `0x437F27` | high | [01](01-car-stats.md) |
+| Car object layout | OpenTM2 puts the stats block of a PS1 human car record at `+0x14C` and of a computer car record at `+0x4FC` (`src/vplus/fixes.c:3628`, `:3760`, which copies `0xE8` bytes of stats from human `+0x14C` to computer-car `+0x4FC`) | The PC car object has it at `+0x138`: the block's inside matches, but whole-record offsets differ and must be found again | medium (lead) | [01](01-car-stats.md) |
 | Rollover threshold | Track width; Mr. Grimm 159, Sweet Tooth 44 (`src/mods/mods.c:156-157`) | `+0x3E` = track width, `x3` for Mr. Grimm, `x2/3` for Sweet Tooth | high | [01](01-car-stats.md) |
 | Route/section/surface files | `TERRAIN\X.PTS`, `X.GRP` (6036 bytes), `X.RMP` (6300 bytes) per arena (`docs/ARENA_LOADING.md:48-53`) | The strings `TERRAIN\<stem>.RMP/.GRP/.PTS` for 11 stems (FWY, DISH, ICE, LAVA, PARIS, HKONG, ROOF, DEN, SWAMP, CYB, SROOF) at file offsets `0xC2240`-`0xC2470` | high (strings) | [04](04-levels-and-routes.md) |
 

@@ -4,15 +4,13 @@
 
 ## Summary
 
-OpenTM2 ships a finished, well-tested rollback netcode built around the PS1 game's fixed 20 steps a second (`src/net/session.h:16`). It works like this:
+OpenTM2 ships a finished, well-tested rollback netcode built around the PS1 game's fixed 20 steps a second (`src/net/session.h:16`).
 - **Topology.** One machine hosts and relays every machine's inputs: a star of up to 16 machines and 16 players over one UDP socket with its own reliable channel (`src/net/session.h:6-26`).
-- **Rollback.** Each machine schedules its own inputs 1 step (50 ms) ahead. A missing remote input is guessed as "the last one again", and up to 8 steps (400 ms) are re-run when a guess was wrong (`src/net/game_tm2.c:907-911`, `src/net/game_tm2.c:997-1003`, `src/net/rollback.c:183-226`).
-- **State.** A state is the PS1 RAM spans that a generated region table marks, plus the port's own blocks (`src/net/rb_state.c:1-15`).
-- **Desync checks.** Every 8th confirmed step the clients send a hash to the host. The host resyncs a machine that differs with its own state, whole or as a delta (`src/net/session.c:1094-1155`).
-- **Around it:** host migration, drop-in and rejoin, moderation, LAN discovery, hole punching with a relay fallback, UPnP, friends, Discord presence and Opus voice.
-- **Tests.** A toy-game network simulator (11 scenarios) and multi-copy Python harnesses.
+- **Rollback.** Each machine schedules its own inputs 1 step (50 ms) ahead and guesses a missing remote input as "the last one again". It re-runs up to 8 steps (400 ms) when a guess was wrong (`src/net/game_tm2.c:907-911,997-1003`, `src/net/rollback.c:183-226`).
+- **State and desyncs.** A state is the PS1 RAM spans that a generated region table marks, plus the port's own blocks. Every 8th confirmed step the clients send a hash, and the host resyncs a machine that differs with its own state, whole or as a delta (`src/net/rb_state.c:1-15`, `src/net/session.c:1094-1155`).
+- **Around it:** host migration, drop-in and rejoin, moderation, LAN discovery, hole punching with a relay fallback, UPnP, friends, Discord presence and Opus voice. A toy-game network simulator (11 scenarios) and multi-copy Python harnesses test it all.
 
-None of the code can go into the 1997 PC exe. Rollback needs a simulation that can be saved and re-run without drawing, which OpenTM2 gets from decomp-built hooks. For the TM2 PC mod the value is design knowledge (host migration for F1, stall handling for F3, render-dependent simulation as an F4 lead) and test technique for N12/D4. It is also the clearest benchmark of what modern online would mean if the project adopted OpenTM2.
+None of the code can go into the 1997 PC exe: rollback needs a simulation that can be saved and re-run without drawing, which OpenTM2 gets from decomp-built hooks. For the TM2 PC mod the value is design knowledge (host migration for F1, stall handling for F3, render-dependent simulation as an F4 lead) and test technique for N12/D4, plus a clear benchmark of what modern online would mean if the project adopted OpenTM2.
 
 ## Files
 
