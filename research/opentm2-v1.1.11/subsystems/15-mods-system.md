@@ -16,12 +16,13 @@ car), **characters** (shown as "Vehicles": a new car-select entry on a base car 
 size, special numbers, AI habits, sounds and ending), **arenas** (a new level played as level 13) and **tournament
 packs** (checked, never loaded). A mod's identity is its 128-bit random `uid` plus an FNV-1a 64 fingerprint of its
 allowed files, which lets a server's mods download to joiners and be verified byte for byte. The code is compact
-(about 1,950 lines plus 577 in `mod_cars.c`), defensive and shipped: skins, characters, arenas and online sync work in
+(2,075 lines plus 577 in `mod_cars.c`), defensive and shipped: skins, characters, arenas and online sync work in
 v1.1.11; tournament packs, King of the Hill hills, a model converter and DMD/TMS format specs do not exist. **For D9/F6
 the answer is yes, with a catch:** up to 128 new car slots, but each is "a base car with overrides": the game's
 settings byte keeps the base's number (0..14), so the base's special behaviour, sounds and code paths run, while the
-port swaps model/texture files and patches stats-block fields. It took six decomp-side changes, so it is a design to
-copy, not code for the 1997 PC exe. For N13/N16 the slice holds the PS1 car stats-block offsets with the 15 cars'
+port swaps model/texture files and patches stats-block fields. It needed decomp-side support (requests 42, 70, 71,
+73, 87 and 130, plus `portCarSource` and request 35's `portCarSpecialLoad`), so it is a design to copy, not code for
+the 1997 PC exe. For N13/N16 the slice holds the PS1 car stats-block offsets with the 15 cars'
 ranges, the AI personality fields, the fire chance and the level formulas behind the built-in difficulty. For N17/N18
 it lists what a level is made of and how to load a new one through the game's own Holland code path.
 
@@ -41,7 +42,7 @@ it lists what a level is made of and how to load a new one through the game's ow
 | `assets/mods/characters/_TEMPLATE/GUIDE.txt`, `mod.ini` | 222, 52 | character files, every `[character]`/`[ai]` key with ranges, sounds, ending video |
 | `assets/mods/skins/_TEMPLATE/GUIDE.txt`, `mod.ini` | 98, 13 | skin files, recolouring a TMS, team paint, limits |
 | `assets/mods/arenas/_TEMPLATE/GUIDE.txt`, `mod.ini` | 150, 10 | arena files, object numbers, route rules, every `arena.ini` key |
-| `docs/MODDING.md` | 372 | design document (2026-10-15) with build notes to 2026-10-30; open questions |
+| `docs/MODDING.md` | 372 | design document (2026-10-15) with build notes to 2026-11-30; open questions |
 | `docs/ARENA_LOADING.md` | 120 | how a level loads, what a mod arena needs, what is impossible |
 | `tools/mods/clone_arena.py` | 136 | makes an arena mod from the player's own disc's Holland (level 7 only) |
 
@@ -65,7 +66,7 @@ it lists what a level is made of and how to load a new one through the game's ow
   `_blast_damage` 0..8191, `special_life` 1..8191, `_speed` 1..150, `_turn` 1..4095, `_range`/`_height`/`_turn_back`
   1..4000, `_duration` 40..400, `_freeze_time` 1..6000, `_burn_time` 1..2000, `_blast_radius` 1..400,
   `ai_special_ahead`/`_behind` 1..100, `step_height` 40..160, `radar_color = r, g, b`, `team_paint = 16-47, 80`,
-  `scream = male|female`; `[ai] fire_chance` 1..100 (`mods.c:210-264`). `[skin]`: `car`, `team_paint`, `scream`.
+  `scream = male|female`; `[ai] fire_chance` 1..100 (`mods.c:201,210-285,356-362`). `[skin]`: `car`, `team_paint`, `scream`.
   `arena.ini [arena]`: `name`, `sky`, `points`, `starts`, `sections`, `surfaces`, `surfaces_extra`, `short_chase`,
   `warp1..3 = x, y, z, x, y, z, pair`, `warpN_exit = node, node`, `fall_limit`, `fall_death`, `health_spot = x, y`
   (`mod_arena.c:79-128`). `[tournament]` (design, `MODDING.md:270-281`): `name`, `drivers`, `levels`,
@@ -100,7 +101,7 @@ it lists what a level is made of and how to load a new one through the game's ow
 - Car select loads the shown mod car's `carselect.dmd/.tms` (else `car.*`) into one of 4 slots (128 KB DMD in the slot,
   bigger models "in place" in high RAM) (`mod_cars.c:427-563`). Sounds (`engine.wav` ≤4 s, `special.wav` ≤6 s,
   `scream.wav` ≤4 s) become SPU ADPCM in a 512 KB per-character port bank, leaving the game's SPU RAM untouched
-  (`MODDING.md:38-48`). Endings: `ending.mpg` (MPEG-1/MP2, ≤854×480, ≤2 min, ≤40 MB) then a page (`ending.bmp`, "<NAME>
+  (`MODDING.md:38-48,170`). Endings: `ending.mpg` (MPEG-1/MP2, ≤854×480, ≤2 min, ≤40 MB) then a page (`ending.bmp`, "<NAME>
   WINS", `ending.txt`), earned per profile by uid on a Medium/Hard tournament win (character GUIDE `:184-217`).
 
 ### 3. Arenas: one level number for every mod arena (`mod_arena.c`)
@@ -119,7 +120,8 @@ it lists what a level is made of and how to load a new one through the game's ow
    level event starts (`mod_arena.c:280-285`).
 5. `roundStartMusic` (80128DB4) also gets 7 (level 13 had no music); the port then plays `music.*` or another track.
    `worldFallLimitZ`/`worldFallDeathZ` (8011EC0C/8011ECC4) answer `fall_limit`/`fall_death` (`mod_arena.c:290-309`).
-6. `worldWarpsSetup` (80115310) zeroes all three 40-byte warp records and writes `warp1..3`; `portArenaRules` (decomp
+6. `worldWarpsSetup` (80115310) clears the pad, target and pair fields of all three 40-byte warp records and writes
+   `warp1..3`; `portArenaRules` (decomp
    request 114, 0x1C bytes) gets the hidden health spot and the AI teleporter exits (`mod_arena.c:315-357`).
 7. `SCREEN\SHOWOPS13.TIM` (not on the disc; the game retried for 5 s) is built from `lineup.bmp` as a 16-bit 320×240 TIM
    for VRAM (640,0) (`mod_arena.c:193-218`).
@@ -146,7 +148,7 @@ it lists what a level is made of and how to load a new one through the game's ow
 
 - Tournament packs: only `[tournament] levels` (1..16), each `[levelN] arena` and `drivers` are checked
   (`mods.c:407-418`); nothing loads them, and Options > Mods has pages only for Skins, Vehicles and Arenas
-  (`options.c:5239-5258`). `MODDING.md:254-282` is the unbuilt design.
+  (`options.c:5239-5258`). `MODDING.md:262-282` is the unbuilt design.
 - CLI (`src/main.c:691-709`): `--check-mod`, `--new-mod` (uid from `rand_s` or `/dev/urandom`), `--test-mod-download`
   (install, then a changed byte, a path in a name, a program as a model and the limit must be refused,
   `mod_files.c:322-398`), `--test-mod-sound`; test variables `TM2PC_TEST_MOD_ARENA=<id>`, `TM2PC_TEST_P1_SKIN=m`,
@@ -169,7 +171,7 @@ it lists what a level is made of and how to load a new one through the game's ow
 | Random drivers | CPU drivers may be characters (default on) or wear skins (default off); not in Tournament or online | `mods.c:562-577`; `options.c:17013-17018` | shipped |
 | Arena mods | level 13 through Holland's loader, `arena.ini` for the per-level values | `mod_arena.c` | shipped |
 | King of the Hill hills for mod arenas | `hill1 = x, y, z` | arena GUIDE `:138-140` | plan-only |
-| Tournament packs | arenas in order, roster, bosses, texts, endings | `mods.c:407-418`; `MODDING.md:254-282` | plan-only (checked only) |
+| Tournament packs | arenas in order, roster, bosses, texts, endings | `mods.c:407-418`; `MODDING.md:262-282` | plan-only (checked only) |
 | Online mod sync | server list, ask/download, staged and verified install, alt versions | `lobby_mods.c`; `mod_files.c` | shipped |
 | Route/model checks | route reachability, DMD shared objects, VRAM places | `MODDING.md:306-320`; `ARENA_LOADING.md:94-98` | plan-only |
 | Model converter / DMD spec | common 3D formats or TM1 files to DMD | `MODDING.md:355,359-360` | plan-only |
