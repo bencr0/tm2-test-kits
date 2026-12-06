@@ -155,7 +155,7 @@ My own parse of all 29 files (read as data, nothing run) found:
   - 1323 for the 4-player Challenge;
   - 2390 for `three` and 2415 for `surv4`.
 - **Pause.** `pause.json` has one 65-VBlank gap, where it is paused.
-- **Visual features do not change the game state.** `feed` equals `two` frame for frame, and `interp_killcam` equals `teams`.
+- **Interpolation does not change the game state.** `interp_killcam` equals `teams` frame for frame. `feed` also equals `two`, but only because its hook never fired (see Slips), so it is no evidence about the kill feed.
 - **Mirrors do change it.** `mirrors` parts from `two` at frame 461 (VBlank 2286). This fits the camera-dependent AI throttle (`HARDENING.md:48`), but the cause is not proven.
 - **Kills land on time.** A scheduled kill shows at the next frame boundary: `@2600` appears at VBlank 2601 in `dm_suicide` and `spect_hud2`, and `@3000` appears at 3000 in `kills` and `feed2`.
 
@@ -342,7 +342,7 @@ The mod's build test today sends keys with SendInput, reads process memory witho
   - The sampler works on any process, but the PC exe is 32-bit. It needs `Wow64GetThreadContext` (Eip `0xB8`, Esp `0xC4`) and `TH32CS_SNAPMODULE32`, and names come from our disassembly instead of `llvm-nm`.
   - A frame-time split log is cheap to add.
 - **Bug reports (tooling).** Copy the form: the version, the mode, Windows, the controller, a required log, and the previous log after a crash. Make the mod's log print its version and settings at start.
-- **Adopt or contribute (adopt-opentm2).** Adopting OpenTM2 brings this whole harness for free, along with headless speed (1,200 frames in 0.8 s).
+- **Adopt or contribute (adopt-opentm2).** Adopting OpenTM2 would bring this harness and its headless speed (1,200 frames in 0.8 s), once the missing build folders and test profiles are recreated.
 
 ## Open questions
 

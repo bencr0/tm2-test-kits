@@ -39,8 +39,7 @@ PS1-to-PC rosetta work.
 | `recomplauncher.json` | 42 | RecompLauncher manifest (install, setup step, start, saves) |
 | `src/main.c` | 887 | Entry point, CLI flags, logs, crash/freeze diagnostics, test hooks, disc check, boot loader, pacing |
 | `src/settings.c` / `.h` | 562 / 116 | INI reader/writer; `[game] [network] [update] [gameplay] [video] [audio] [controls]`, per-player HUD |
-| `src/runtime/update.c` / `.h` | 373 / 37 | Updater core: WinHTTP, JSON scrape, zip swap, rollback, restart |
-| `src/runtime/update_ui.c` | 113 | Pre-game update question and progress window |
+| `src/runtime/update.c` / `.h` / `update_ui.c` | 373 / 37 / 113 | Updater: WinHTTP, JSON scrape, zip swap, rollback, restart; the pre-game question and progress window |
 | `src/runtime/setup.c` / `.h` | 461 / 17 | First-run setup window, headless `--prepare`, `--setup` relaunch |
 | `docs/RELEASE.md` | 55 | Updater behaviour, release steps, RecompLauncher |
 | `docs/FIRST_RUN_SETUP.md` | 84 | Why `ui/` is built locally; PC-versus-PS1 art audit |
@@ -51,8 +50,7 @@ PS1-to-PC rosetta work.
 | `src/runtime/env_cache.h/.c` | 11 / 72 | Cached `getenv`, force-included into every source |
 | `third_party/` single-file libs | 42,547 | Decoders, zip, font rasteriser (not read in full) |
 | `third_party/patches/` | 35 files | 33 `psyz-*.patch` + 2 `sdl-*.patch` |
-| `assets/icon/opentm2.rc` + `.ico` | 3 / 50 KB | Icon resource: 7 sizes, 16 to 256 px |
-| `docs/images/*.png` | 2 files | Logo 1712x300 (Flexure lettering) and icon 1024x1024 |
+| `assets/icon/*`, `docs/images/*` | 3 lines; 3 images | Icon resource (7 sizes, 16-256 px); logo (Flexure lettering) and 1024 px icon |
 
 ## How it works
 
@@ -60,18 +58,16 @@ PS1-to-PC rosetta work.
 
 1. **Toolchain.** llvm-mingw clang, with `llvm-windres` from the same folder for the icon (`CMakeLists.txt:10-16`);
    Python 3 and Git are required (`CMakeLists.txt:18,24`).
-2. **Patch queue.** Every configure runs `git checkout HEAD -- .` inside `third_party/psyz`, `git clean`s the shader files
-   that patches add, then `git apply`s every `third_party/patches/psyz-*.patch` in name order. The same is done for
-   PSY-Z's own SDL submodule with `sdl-*.patch` (`CMakeLists.txt:24-63`). The patches are `CONFIGURE_DEPENDS`, so a new
-   patch reconfigures on its own; any failure is fatal. PSY-Z is then built as a subdirectory (`CMakeLists.txt:64`). The
-   big patches (psyz-12, 15, 16, 19, 20, 32, 0.4-0.6 MB each) carry precompiled DXIL, SPIR-V and MSL shader headers, so no
-   shader compiler is needed.
-3. **Code generation.** `tools/recomp/recompile.py --exe TM2_EXE --out gen --inventory ... --overrides src/overrides.json
-   --files 16` plus either `--rebase src/rebase.json` or the decomp's `--addrmap`/`--port-json`, and optional A/B
-   arguments. It writes `gen/funcs_00..15.c`, `dispatch.c`, `funcs_alt.c`, `addrmap.c`, `exe_image.c` and `funcs.h`
-   (`CMakeLists.txt:66-106`). The retail default is `references/TM2-Decomp/bin/SCUS_94306R.EXE`
-   (`CMakeLists.txt:66-67`). The hybrid release build passes `TM2_SOURCE_PORT.EXE` with its `addrmap.tsv`, inventory and
-   port JSON (`README.md:60-72`). `overrides.json` names 155 PS1 functions the port replaces (11) or wraps (144).
+2. **Patch queue.** Every configure runs `git checkout HEAD -- .` in `third_party/psyz`, cleans the shader files that
+   patches add, then `git apply`s each `psyz-*.patch` in name order. The same happens for PSY-Z's SDL submodule with
+   `sdl-*.patch` (`CMakeLists.txt:24-63`). The patches are `CONFIGURE_DEPENDS`, and a failed patch stops the
+   configure. The large patches (0.4-0.6 MB) carry pregenerated DXIL, SPIR-V and MSL shader headers.
+3. **Code generation.** `tools/recomp/recompile.py` takes `--exe TM2_EXE`, `--inventory`,
+   `--overrides src/overrides.json` and `--files 16`, plus `--rebase src/rebase.json` or the decomp's
+   `--addrmap`/`--port-json`. It writes `gen/funcs_00..15.c`, `dispatch.c`, `funcs_alt.c`, `addrmap.c`, `exe_image.c`
+   and `funcs.h` (`CMakeLists.txt:66-106`). The retail default input is `references/TM2-Decomp/bin/SCUS_94306R.EXE`;
+   the hybrid release build passes the decomp's `TM2_SOURCE_PORT.EXE` and its maps (`README.md:60-72`).
+   `overrides.json` lists 155 PS1 function addresses that the port replaces (11) or wraps (144).
 4. **Targets.** `tm2pc` is output as `OpenTM2.exe` (a GUI program, `-mwindows`) and holds about 80 runtime sources, miniz
    and the generated files (`CMakeLists.txt:108-188,207-216`). `tm2pc_launcher` becomes `tm2pc.exe`
    (`CMakeLists.txt:213-215`), and `font_atlas` is built only on request (`CMakeLists.txt:234-236`). The game links
@@ -94,12 +90,12 @@ PS1-to-PC rosetta work.
    addresses scanned from the stack, for `llvm-addr2line` (`src/main.c:42-59`). A watchdog thread logs `FROZEN` with
    the guest's `ra`, `a0-a3`, `sp` and the order-table walk after 10 s without a presented frame
    (`src/main.c:623-644`). Presented frames bump the heartbeat (`src/runtime/gpu_psyz.c:466`).
-3. **Arguments**, then folders next to the exe: `music/`, `profiles/`, `ui/` (`src/main.c:672-760`). The version line
-   is logged first, then mods are scanned (`src/main.c:763-764`).
-4. **Settings.** `tm2pc.ini` is copied once to `OpenTM2.ini`; the file is loaded or created, music folders are made,
-   and the video settings go into the log on one line (`src/main.c:768-794`).
-5. `--prepare` runs `setup_prepare()` and exits (`src/main.c:797-798`). Otherwise `update_pregame()` and
-   `setup_pregame()` run, then profiles load (`src/main.c:799-810`).
+3. **Arguments and folders.** The arguments are parsed, the folders `music/`, `profiles/` and `ui/` are set next to the
+   exe, the version line is logged, and mods are scanned (`src/main.c:672-764`).
+4. **Settings.** `tm2pc.ini` is copied once to `OpenTM2.ini`, which is then loaded or created; the video settings are
+   logged on one line (`src/main.c:768-794`).
+5. **Setup and update.** `--prepare` runs `setup_prepare()` and exits. Otherwise `update_pregame()` and
+   `setup_pregame()` run, then profiles load (`src/main.c:797-810`).
 6. **Guest machine.** 16 MB RAM (`GUEST_RAM_BYTES 0x01000000`, not mirrored, so moved arrays fit at `0x80DE0000+`),
    1 KB scratchpad, idle pads `0xFFFF`, and root counters on autoclear (`src/main.c:832-838`).
 7. **Disc check.** `disc_problem()` checks every `FILE` of the `.cue`, reads ISO 9660, logs a fingerprint (FNV-1a over
@@ -123,30 +119,27 @@ into `settings_video` (`src/settings.c:151-193`).
 
 ### First-run setup (`src/runtime/setup.c`)
 
-`setup_pregame` reads `ui/setup.txt` (`version N`, `pc 0|1`). It returns at once when the builder version is at least
-`UI_BUILD_VERSION` (3, `src/assets/uibuild.h:6`), or when the old Python tools made `ui/`
-(`src/runtime/setup.c:274-282`). A newer builder with the same discs rebuilds without asking
-(`src/runtime/setup.c:286`). The 640x330 window, scaled for DPI, offers Browse (`.cue;.bin`), Image..., Folder...,
-drag-and-drop, Quit and Build (`src/runtime/setup.c:203-255,301-334`). `disc_kind` sorts an image or folder into
-retail PS1 (`SCUS_943.06` = 737,280 B), another `SCUS_943.06` (prototype or demo), another readable disc (taken as the
-PC version), or unreadable (`src/runtime/setup.c:125-133`). Validation covers a missing `.bin`, a packed archive, a
-`.bin` without its `.cue`, the wrong disc in either box, and a confirmation for a PS1-only build
-(`src/runtime/setup.c:335-360,258-272`). The build runs `ui_build()` on a thread with a progress bar; success stores
-both paths in `[game]` (`src/runtime/setup.c:155-162,390-395`). `setup_prepare` is the headless twin, printing
-`progress 0.42 <text>` lines (`src/runtime/setup.c:399-441`). `setup_restart` relaunches with `--setup`
-(`src/runtime/setup.c:443-461`).
+`setup_pregame` skips itself when `ui/setup.txt` (`version N`, `pc 0|1`) shows at least `UI_BUILD_VERSION` (3,
+`src/assets/uibuild.h:6`), or when the old Python tools made `ui/`. A newer builder with the same discs rebuilds
+without asking (`src/runtime/setup.c:274-286`). The DPI-scaled 640x330 window has Browse, Image..., Folder...,
+drag-and-drop, Quit and Build (`src/runtime/setup.c:203-255,301-334`). `disc_kind` sorts a disc into retail PS1,
+another `SCUS_943.06` (prototype or demo), another readable disc (taken as the PC version), or unreadable
+(`src/runtime/setup.c:125-133`). Validation catches a missing `.bin`, a packed archive, a `.bin` without its `.cue`
+and the wrong disc in either box, and asks before a PS1-only build (`src/runtime/setup.c:258-272,335-360`).
+`ui_build()` runs on a thread, and success stores both paths in `[game]` (`src/runtime/setup.c:155-162,390-395`).
+`setup_prepare` is the headless twin, printing `progress 0.42 <text>` lines, and `setup_restart` relaunches with
+`--setup` (`src/runtime/setup.c:399-461`).
 
 ### Updater (`src/runtime/update.c`, `update_ui.c`)
 
-- **Pre-game** (`src/runtime/update_ui.c:55-113`). It first takes `lobby_build_id()`, the online build identity: an
-  FNV-1a hash of the exe file (`src/net/lobby.c:93-114`), taken before an update can replace the file. It starts the
-  check and waits up to 4 s. A newer version gets a Yes/No box; Yes opens a 520x170 window with MB, percent and time
-  left, where closing cancels and keeps the old files. Then it restarts, or warns and starts the game as it is.
-- **Check** (`src/runtime/update.c:152-180,296-313`). It first deletes the `.old` files listed in `update/old.txt`,
-  retrying every 2 s for 30 s. The URL is `TM2PC_UPDATE_URL`, else `[update] url` when `check = on` and
-  `RECOMPLAUNCHER` is not set. A WinHTTP GET (automatic proxy, UA `TM2PC-Updater/v1.1.11`, at most 1 MiB, TLS only for
-  `https`) is scraped with `strstr` for `tag_name` and the first `browser_download_url` ending in `.zip`
-  (`src/runtime/update.c:67-82,90-149`). `version_newer` compares four numeric parts and ignores suffixes
+- **Pre-game** (`src/runtime/update_ui.c:55-113`). It first takes `lobby_build_id()`, the online build identity (an
+  FNV-1a hash of the exe file, `src/net/lobby.c:93-114`), before an update can replace the file. It waits up to 4 s for
+  the check. A newer version gets a Yes/No box; Yes opens a progress window, where closing cancels and keeps the old
+  files. Then it restarts, or warns and starts the game as it is.
+- **Check** (`src/runtime/update.c:152-180,296-313`). It first deletes the `.old` files listed in `update/old.txt`.
+  The URL is `TM2PC_UPDATE_URL`, else `[update] url` when `check = on` and `RECOMPLAUNCHER` is unset. A WinHTTP GET (UA
+  `TM2PC-Updater/v1.1.11`, at most 1 MiB, TLS only for `https`) is scraped with `strstr` for `tag_name` and the first
+  `browser_download_url` ending in `.zip` (`src/runtime/update.c:67-149`). `version_newer` compares four numeric parts
   (`src/runtime/update.c:30-41`).
 - **Install** (`src/runtime/update.c:191-262`). It downloads to `update/<tag>.zip` and strips a common top folder.
   Each file is extracted to `NAME.new` (miniz checks each entry's CRC-32: `third_party/miniz/miniz.c:4877-4886`), the
@@ -166,36 +159,32 @@ both paths in `[game]` (`src/runtime/setup.c:155-162,390-395`). `setup_prepare` 
 plus `recomplauncher.json` and the mod guides, under one folder `OpenTM2-<ver>/` (`tools/release/pack_release.py:17-43`).
 The uploaded v1.1.11 zip matches exactly: 21 files, and the manifest is byte-identical to the source's. Releases are
 created by hand: the tag is exactly the version and the zip is attached (`docs/RELEASE.md:36-40`). `.github/` holds
-only issue templates, so there is no CI. The manifest declares the following (`recomplauncher.json:1-42`):
-
-- the PS1 disc (`kind: iso`, checked by `iso9660: SCUS_943.06`);
-- an optional `pc` input (`iso/cue/mdf/mds/img/ccd/bin` or a folder);
-- start `OpenTM2.exe --game={game}`;
-- prepare `--prepare --game={game} --pc={input:pc}` (600 s timeout, done when `ui/setup.txt` exists, `version "3"` =
-  `UI_BUILD_VERSION`);
-- saves `profiles/`, `OpenTM2.ini` and `tm2pc.ini`; Windows 10 or later.
+only issue templates, so there is no CI. The manifest (`recomplauncher.json:1-42`) declares the PS1 disc (`kind:
+iso`, checked by `iso9660: SCUS_943.06`) and an optional `pc` input (an image or a folder). It starts
+`OpenTM2.exe --game={game}` and prepares with `--prepare --game={game} --pc={input:pc}` (600 s timeout; done when
+`ui/setup.txt` exists; `version "3"` = `UI_BUILD_VERSION`). Its saves are `profiles/`, `OpenTM2.ini` and `tm2pc.ini`,
+and it needs Windows 10 or later.
 
 ## Features and behaviour
 
 | Feature | What it does | Where | Maturity |
 |---|---|---|---|
-| Patch-queue build | Resets PSY-Z/SDL and applies ordered patches at every configure | `CMakeLists.txt:24-63` | shipped |
-| MIPS-to-C codegen step | 16 generated C files from the PS1 exe, with overrides and rebasing | `CMakeLists.txt:66-106` | shipped |
-| Deterministic float flags | `-O3 -ffp-contract=off -flto=thin`, no fast-math | `CMakeLists.txt:220-226` | shipped |
-| Legacy launcher | `tm2pc.exe` starts `OpenTM2.exe` and returns its exit code | `src/runtime/stub_main.c:8-32` | shipped |
-| Log routing and rotation | Console, `OpenTM2.log` + `-prev`, `-setup` | `src/main.c:591-621` | shipped |
-| Crash report | Exception code, exe offsets, stack return addresses | `src/main.c:42-59` | shipped |
+| Patch-queue build | Ordered PSY-Z/SDL patches applied at each configure | `CMakeLists.txt:24-63` | shipped |
+| Codegen step | 16 C files from the PS1 exe | `CMakeLists.txt:66-106` | shipped |
+| Deterministic floats | `-ffp-contract=off`, no fast-math | `CMakeLists.txt:220-226` | shipped |
+| Legacy launcher | `tm2pc.exe` starts `OpenTM2.exe` | `src/runtime/stub_main.c:8-32` | shipped |
+| Logs | Console or `OpenTM2.log` (+`-prev`, `-setup`) | `src/main.c:591-621` | shipped |
+| Crash report | Exe offsets and stack return addresses | `src/main.c:42-59` | shipped |
 | Freeze watchdog | 10 s without a frame: logs guest registers | `src/main.c:623-644` | shipped |
-| Disc validation | `.cue`/`.bin` presence, retail exe size, fingerprint, plain messages | `src/main.c:482-546` | shipped |
-| Self-documenting INI | 12 sections, comments, migration, partial rewrite | `src/settings.c:423-562` | shipped |
-| First-run setup | Builds `ui/` from the player's discs; drag-and-drop; validation | `src/runtime/setup.c:274-397` | shipped |
-| Headless setup | `--prepare` with machine-readable progress | `src/runtime/setup.c:399-441` | shipped |
-| Auto-updater | GitHub latest, ask, download, swap, rollback, restart | `src/runtime/update.c`, `update_ui.c` | shipped |
-| Update test | Local fake GitHub server, checks protected files | `tools/test/update_test.py:28-113` | shipped |
-| Release packer | Versioned zip with exact contents | `tools/release/pack_release.py:20-44` | shipped |
-| RecompLauncher support | Manifest; no self-update under the launcher | `recomplauncher.json`; `src/runtime/update.c:304-306` | shipped |
-| Test harness | Tapes, frame limits, headless, state hashes, screenshots, bench | `src/main.c:158-470,672-743` | shipped |
-| Online build identity | Hash of the exe file (taken before updates) | `src/runtime/update_ui.c:57-61` | shipped |
+| Disc validation | Files present, exe size, fingerprint | `src/main.c:482-546` | shipped |
+| Self-documenting INI | 12 sections, migration, section rewrite | `src/settings.c:423-562` | shipped |
+| First-run setup | `ui/` from the player's discs | `src/runtime/setup.c:274-397` | shipped |
+| Headless setup | `--prepare` with progress lines | `src/runtime/setup.c:399-441` | shipped |
+| Auto-updater | Check, ask, download, swap, rollback, restart | `src/runtime/update.c`, `update_ui.c` | shipped |
+| Update and pack tools | Local fake-server test; versioned zip | `tools/test/update_test.py`; `tools/release/pack_release.py` | shipped |
+| RecompLauncher support | Manifest; no self-update under it | `recomplauncher.json`; `src/runtime/update.c:304-306` | shipped |
+| Test harness | Tapes, frame limits, state hashes, shots | `src/main.c:158-470,672-743` | shipped |
+| Online build identity | Hash of the exe file | `src/runtime/update_ui.c:57-61` | shipped |
 
 **Command-line flags** (`src/main.c:661-742`):
 
@@ -259,26 +248,23 @@ All addresses are PS1 `SCUS-94306` (retail layout); none are PC-exe addresses.
 - **Updater trust.** Trust rests only on TLS and the GitHub account: there is no hash or signature check, and both
   release exes are unsigned (their PE certificate tables are empty). An `http://` URL from the INI or the environment
   is accepted, with no TLS.
-- **Updater rough edges.** The tag name goes into a file path unsanitised (`src/runtime/update.c:197`); GitHub's ref
-  rules make this safe, a custom server would not. The first `.zip` asset wins (`src/runtime/update.c:160-164`). After
-  a failure, a `NAME.new` can be left behind, the zip stays in `update/`, and files added before the failure are not
-  removed (`src/runtime/update.c:205,234,242-251`). The protected list matches strings; Windows name normalisation
-  (trailing dots, 8.3 names) is not considered. This only matters with an untrusted publisher, and such a publisher
-  could ship a malicious exe anyway.
-- **Launcher after an update.** `tm2pc.exe` waits on the old `OpenTM2.exe`, so after an update restart the launcher
-  exits while the new game keeps running (`src/runtime/stub_main.c:26`).
-- **Build-type order.** The `-O3/LTO` check runs before the default build type is set (`CMakeLists.txt:223-229`). The
-  README's plain build (`README.md:56`) gets neither on its first configure (a reading of CMake semantics, not tested).
-- **Destructive configure.** Every configure discards local edits in the PSY-Z and SDL submodules (by design).
-- **Doc drift.** The pre-v1.0.25 names survive: `tm2pc.ini/.exe/.log` in `docs/RELEASE.md:6,24,37,45`, the bug template
-  (`.github/ISSUE_TEMPLATE/bug_report.yml:66-67`), and the `settings.c`/`update.h` headers. `update.h:3` says releases
-  carry `ui/`, but they never do. The draw-distance comments disagree (`src/settings.h:52` says 6000/8000,
-  `src/settings.c:234` says 16000/32000): both are right, for different builds.
+- **Updater rough edges.** The tag name goes into a file path unsanitised (`src/runtime/update.c:197`), which is safe
+  under GitHub's ref rules but not with a custom server. The first `.zip` asset wins (`src/runtime/update.c:160-164`).
+  A failure can leave a `NAME.new`, the zip, and newly added files behind (`src/runtime/update.c:205,234,242-251`). The
+  protected list ignores Windows name normalisation (trailing dots, 8.3 names), which matters only with an untrusted
+  publisher, and such a publisher could ship a malicious exe anyway.
+- **Launcher.** After an update restart, `tm2pc.exe` exits while the new game runs (`src/runtime/stub_main.c:26`).
+- **Build-type order.** The `-O3/LTO` check runs before the default build type is set (`CMakeLists.txt:223-229`), so the
+  README's plain build (`README.md:56`) misses both on its first configure (a reading of CMake semantics, not tested).
+  Every configure also discards local edits in the PSY-Z and SDL submodules, by design.
+- **Doc drift.** The pre-v1.0.25 `tm2pc.*` names survive in `docs/RELEASE.md:6,24,37,45`,
+  `.github/ISSUE_TEMPLATE/bug_report.yml:66-67` and the `settings`/`update.h` headers. `update.h:3` says releases carry
+  `ui/` (they never do). The draw-distance comments disagree (`src/settings.h:52` vs `src/settings.c:234`); each is right
+  for a different build.
 - **INI quirks.** `split` defaults to "arena" but reads back as side_by_side (`src/settings.c:82,236`).
-  `hud_message_text` is global yet written into each profile's `[hud]`. Lines over 1024 characters split
-  (`docs/HARDENING.md:72`). `settings_save_section` removes the file before the rename.
-- **Not reproducible from this archive.** The submodule commits (PSY-Z, SDL, TM2-Decomp) are not recorded, and the
-  hybrid build needs the decomp's own toolchain.
+  `hud_message_text` is global yet written into each profile's `[hud]`. Lines over 1024 characters split, and the
+  section rewrite removes the file before the rename.
+- **Reproducibility.** The archive records no submodule commits, and the hybrid build needs the decomp's toolchain.
 
 **Third-party inventory.**
 
@@ -297,15 +283,9 @@ third-party code, the Flexure atlas, the logo, Averia Serif Libre (SIL OFL) and 
 The Flexure atlas may be used only in this port and its derivatives while they stay free; it may not be extracted, and
 no Flexure font file may be added (`assets/fonts/Flexure-NOTICE.txt:4-14`; `.gitignore:20-22`).
 
-**HARDENING (`docs/HARDENING.md`).** The audit is dated 2026-10-15 and its items are marked open unless noted, but
-none is marked fixed, even though later code clearly handles several (16 cars, online rules). Its parts:
-
-- crash risks #1-8 (unbounded arrays, slot masks `& 15`);
-- bugs #27-28;
-- state outside game memory, which rollback misses, #9-15;
-- nondeterminism #16-26;
-- mod limits #29-39;
-- minor items #40-47.
+**HARDENING (`docs/HARDENING.md`).** The audit is dated 2026-10-15 and covers crash risks #1-8, bugs #27-28, state
+outside game memory #9-15, nondeterminism #16-26, mod limits #29-39 and minor items #40-47. No item is marked fixed,
+although later code clearly handles several (16 cars, online rules), so the statuses are stale.
 
 ## Relevance to the TM2 PC mod
 
@@ -341,16 +321,11 @@ none is marked fixed, even though later code clearly handles several (16 cars, o
 - **D3 fullscreen, D6 text size (technique, low).** Window/borderless/exclusive with an F4 toggle, `display_mode`
   WxH@Hz and a borderless default are a reference design. `hud_size` is clamped to 50-150 %.
 - **Release process (tooling; H13, QUESTIONS D2).** The mod ships a patched game exe; OpenTM2 ships none and builds from
-  the player's copy. Patterns to copy:
-  - validate the original `TM2.EXE` by size and hash, with plain messages;
-  - patch locally and protect the user's files;
-  - swap files as `.new`/`.old` with rollback;
-  - keep one version string, embedded and logged first;
-  - use a pack script and a local fake-server updater test.
-  Improve on OpenTM2 by publishing SHA-256 sums.
-- **Adopt or contribute (H12).** OpenTM2 already does auto-updates, launcher installs, issue templates with required
-  logs and symbolised crash offsets. The fixes to offer upstream are the build-type order, the stale names, and the
-  tag-path and leftover-file cleanups.
+  the player's copy. Patterns to copy: validate the original `TM2.EXE` (size and hash), patch locally, protect user
+  files, swap with `.new`/`.old` and rollback, keep one version string that is logged first, and test with a pack
+  script and a local fake server. Improve on OpenTM2 by publishing SHA-256 sums.
+- **Adopt or contribute (H12).** OpenTM2 already has auto-updates, launcher installs, issue templates that require a
+  log, and symbolised crash offsets. Fixes worth offering upstream are listed in the checklist.
 
 ## Open questions
 

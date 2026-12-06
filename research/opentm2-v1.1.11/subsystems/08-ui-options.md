@@ -1,6 +1,6 @@
 # Options pages, shell screens and in-battle menus (OpenTM2 v1.1.11 subsystem notes)
 
-> Scope: OpenTM2's whole front end. Files covered: `src/ui/options.c` (read in large part; the unread parts are listed under Files), `docs/OPTIONS.md` and `docs/MENUS_PLAN.md` (both read in full). Context lines come from `src/ui/menu_fiber.{c,h}`, `src/settings.{c,h}`, `src/overrides.json`, `src/runtime/hle.c`, `src/controls/bindings.c`, `src/mods/mods.c` and `src/vplus/{vplus.c,replay.c,fixes.c}`. Addresses are PS1 (USA) RAM addresses.
+> Scope: OpenTM2's whole front end. Files covered: `src/ui/options.c` (read in large part; the unread parts are listed under Files), `docs/OPTIONS.md` and `docs/MENUS_PLAN.md` (both read in full). Context lines come from `src/ui/menu_fiber.{c,h}`, `src/settings.{c,h}`, `src/overrides.json`, `src/runtime/hle.c`, `src/controls/bindings.c`, `src/mods/mods.c`, `src/vplus/{vplus.c,replay.c,fixes.c}`, `src/profile/profile.c`, `src/net/game_tm2.c` and `docs/HYBRID.md`. Addresses are PS1 (USA) RAM addresses.
 
 ## Summary
 
@@ -41,7 +41,7 @@ For the TM2 PC mod it is a source of design ideas and knowledge, not of code: ev
 
 1. Returns at once if the quit prompt is open.
 2. If the fiber is open, runs `mf_frame` and the scoreboard, and returns.
-3. Releases the held page picture.
+3. Releases the held page picture once its time is up.
 4. Runs `scoreboard_frame` and the car select hooks.
 5. Handles F1. Online during a battle it calls `mf_open`. Otherwise it calls `run(PAGE_MAIN)` synchronously, so the game stops.
 
@@ -286,25 +286,25 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 | Roadmap ID | What this slice offers | Mode |
 |---|---|---|
 | N1 | `dark_edge`, an unlit ring in (14,14,16) around lit text, readable over anything. Results and pause screens redrawn sharp in the game's own fonts | technique-port |
-| D2 | The game's menu font colours (above). OpenTM2 never tints the game's 2D text: it draws the letters itself | knowledge |
+| D2 | The game's menu font colours (above). OpenTM2's menus draw the letters themselves, but in battle it does tint the game's own font: fontSetColor `80114284` sets the RGB at +4 of the font's 20-byte sprite template at `80187238` (`src/vplus/fixes.c:259-271, 4207-4211`), a rosetta target for the PC front end's text colour | knowledge |
 | D6 | HUD size stops at 150%. Locked rows explain why and play a "denied" sound, a pattern for hiding or locking 200% | knowledge |
 | D3, F3 | Online nothing pauses: menus run beside the match and the quit prompt never stops it. Window and display mode are separate options | technique-port |
 | F4 | Draw distance is forced to Farthest online because "every player's must be the same" (`:5672`). Lead: check whether the PC exe's camera or draw distance feeds lockstep state | knowledge |
-| N12, F1 | PLAYERS list (mute, kick vote, make host, friend request), back-to-lobby vote, chat, a QUIT that hands the car to a computer driver, "Connection lost". Inputs for the mod's online Esc menu, HOST LEFT page and host migration | knowledge |
+| F1 | PLAYERS list (mute, kick vote, make host, friend request), back-to-lobby vote, chat, a QUIT that hands the car to a computer driver, "Connection lost". Inputs for host migration and the HOST LEFT page. The online Esc menu items have no roadmap ID, and the mod keeps that menu to RESUME and LEAVE MATCH by decision | knowledge |
 | N13, F2 | Difficulty at block +36 (0-2) via `801377E4`; the Easy rules; per-match difficulty; CPU logic. Rosetta targets for a 1-10 scale | knowledge |
 | N14 | The scripted-press model (3 on, 9 off, from VBlank 600), page BMP dumps, and the Stats counters as a metrics list | tooling |
 | N15-N18 | Level numbering, car room per arena, `boss_room`, the hazard and destructible lists, Survival's 10 rounds | knowledge |
-| N5, N6 | Team colours red (228,24,36), blue (50,110,235), green (50,190,70), yellow (238,190,60); enemy markers in radar colour | knowledge |
+| N5 | Team colours red (228,24,36), blue (50,110,235), green (50,190,70), yellow (238,190,60); enemy markers in radar colour | knowledge |
 | D7-D10, F6, F9 | The Mods page model, and a scene-graph walk for recolouring (PC layout unverified) | knowledge |
-| D5 | A naming grid: 10 columns plus SHIFT, DELETE, DONE | technique-port |
-| N4 | `ui_net_menu_holds` keeps a car still while its player is in a menu | knowledge |
+| D5 | A naming grid: 10 columns plus SHIFT, DELETE, DONE; useful only if names are to be typed in the game, since D5 takes them from the owner's list | technique-port |
+| none | `ui_net_menu_holds` keeps a player's car still while that player is in a menu, by feeding it a neutral pad (`src/net/game_tm2.c:1714`). It does not stop computer cars, so it is no model for N4's AI freeze rows | knowledge |
 
 ### UX to borrow, compared with the mod's pages
 
 - **DEBUG:** OpenTM2 has no debug page (tests use environment variables), but each change gets one switch under an Original / Vanilla Plus / Custom preset that reads Custom when mixed. Idea: a description line and a preset row on DEBUG pages.
 - **COLORS, GLOW FX:** no equivalent; the mod leads here.
 - **TEXT SIZE:** one HUD size per profile with a live 1-4 player preview; pages scale to the window.
-- **Online Esc menu:** borrow the QUIT confirm with NO first, PLAYERS, TEXT CHAT, the car held still and the computer takeover.
+- **Online Esc menu:** the mod keeps it to RESUME and LEAVE MATCH by decision. If that is reopened, borrow the QUIT confirm with NO first, PLAYERS, TEXT CHAT, the car held still and the computer takeover.
 - **Name tags:** separate health and name switches (players, all cars, off); drawing is in `11-vplus-features-routes-hud.md`.
 
 **Patterns for any page:** a two-line description under each row; a legend that matches the controller type; hold-to-delete; saving only the changed sections, with comments in the INI; cursor and denied sounds from the game's own samples.
@@ -313,7 +313,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 
 1. Does the PC exe keep a block like `0x8016475C` and setters like `801377E4`? These are rosetta targets for N13 and F2.
 2. Why must draw distance match online? Does game logic read `D_80180DA8`, and does that bear on F4?
-3. Is the inferred car order also the PC game's internal car index?
+3. Is the PS1 car order (0-14) also the PC game's internal car index?
 4. Do the PC front end's fonts and pause colours match the PS1's, which bears on D2?
 5. What HUD defaults does a new profile get?
 6. Is anything in the unread network code (2680-4020, 4440-5015) relevant to F1?
@@ -321,12 +321,12 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 
 ## Task checklist for a future session
 
-- [ ] Read `src/ui/options.c:2680-4020` and `4440-5015` (browser, votes, playlists) and add the behaviour relevant to F1 and N12.
+- [ ] Read `src/ui/options.c:2680-4020` and `4440-5015` (browser, votes, playlists) and add the behaviour relevant to F1.
 - [ ] Read `:6330-8920` (legend, descriptions, HUD preview drawing) and note the sizes useful for N1 and D6.
 - [ ] Rosetta: find the PC equivalents of `8012CE7C` (password decode), `801377E4` (difficulty setter) and the +36 byte. Record them under `research/opentm2-v1.1.11/rosetta/`.
 - [ ] Rosetta: locate the PC pause menu and compare its font ids and colours with `compose_pause` (D2).
 - [ ] Prototype the `dark_edge` ring in the mod's HUD text path and compare it with the current letter edge (N1).
-- [ ] Draft the mod's online Esc menu r2: QUIT confirm with NO first, a PLAYERS page, the car held still, a computer driver taking over (N12, F1).
+- [ ] If the owner reopens the RESUME / LEAVE MATCH-only online menu, draft an r2: QUIT confirm with NO first, a PLAYERS page, the car held still, a computer driver taking over (no roadmap ID; the takeover bears on F1).
 - [ ] Decide on 200% text size using OpenTM2's lock-with-reason pattern (D6).
 - [ ] Check whether the PC exe's camera or draw distance enters the online state (F4 lead).
 - [ ] Add a scripted-press runner with OpenTM2's timings, and per-page screenshots, to the mod's PowerShell kit (N14).

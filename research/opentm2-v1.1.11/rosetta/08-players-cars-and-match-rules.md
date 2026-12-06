@@ -175,7 +175,7 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 - **Why it matches.** OpenTM2 names the PS1 tables `carPairVectors` and pairs them "15 x 15 slots"; its 16-car variant
   widens the row to 64 (`src/runtime/runtime.h:146`). The PC rows are 15 entries of 12 bytes (vectors) and of 4
   bytes, indexed by slot. What each table holds was not traced.
-- **Small and contained.** The relocations show 35 references to `0x50C2C8`-`0x50DD2C`, all in the car module, and the
+- **Small and contained.** The relocations show 35 references into `0x50C2C8`-`0x50DD28`, all in the car module, and the
   row strides appear as immediates in only 6 instructions (two `0xB4`, three `0x3C`, one `0x1E`).
 
 ### F5. Car ids and record headers
@@ -248,7 +248,7 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 00458ae8  mov edx, 0x1a4                      ; ... player 2 died: event 3 after 420 (or 210)
 00458b0c  mov edx, 0x1a4                      ; other modes: event 1 after 420 (or 210)
 00458b18  cmp ebx, 7                          ; mode 7: the host re-deals start points (0x4327FC)
-00458b38  ...                                 ; modes 5-6: count the players alive into 0x50E0B4
+00458b38  ...                                 ; modes 5-6: count the players alive into 0x50E0B0
 00458b75  mov eax, 8                          ; fewer than 2 alive: event 8 after 420
 00458b85  call 0x46ca68                       ; schedule (AL = event, EDX = delay)
 ...
@@ -549,8 +549,9 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   `0x4E685F`, then the weapon list `0x4E6860` (pilot 05 F9).
 - **Stock: one local player.** The level start makes view 0 only. The split mode `0x520E90`, the PC's
   `viewSplitScreenMode`, is never set (pilot 05 F15). The stock data has one keyboard map and one joystick map
-  ("InputKeyboardMap", "InputJoystickMap") and no "PLAYER 2" text. Mode 4 survives in the death code (F7) and in the
-  sound code, where it turns off distance attenuation (`0x45B69E: cmp dword ptr [0x502fa4], 4`).
+  ("InputKeyboardMap", "InputJoystickMap") and no "PLAYER 2" text. Mode 4 survives in the death code (F7) and in a
+  car sound routine, where it replaces two listener-based values (`0x46F988`, `0x46F990`) with 0
+  (`0x45B69E: cmp dword ptr [0x502fa4], 4`), as a game with two listeners would.
 - **The TM2 PC mod's two-player mode** already uses the second slot of every one of these arrays: flag `0x129C001`,
   set at match start by `0xE19400` when settings `+1` is 2 and the game is not networked; view 1 at `0xE1E100`; its
   own player-2 key table (the kit notes `0xE19800`). Its option `0x129C000` = 1 removes the computer cars
