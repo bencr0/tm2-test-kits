@@ -50,7 +50,7 @@ argument shapes. New scripts: `audio_iatcalls.py`, `audio_vcalls.py`, `audio_cal
 | F11 | `soundPlay(code, port, pan, volume)` `800D3334`, `soundStop` `800D3464`, `soundUpdate` `800D34C0`, `soundFlush` `800D34E8`, player loops `800D3244`/`800D328C` (`src/vplus/fixes.c:609,657,1148-1149`, `src/vplus/four.c:332,349`) | `soundPlay` `0x46F8B0` (EAX code, EDX distance, EBX pan, ECX volume); `soundStop` `0x46F918`; update `0x46F94C`; flush `0x46F958`; player loops `0x46F840`/`0x46F860`; instance loops `0x46F878`/`0x46F898` | The same argument order in Watcom's registers; OpenTM2's `soundPlay(0x18, 0, 0, 99)` then update and flush appears as-is (`0x45EEFC`-`0x45EF33`); the code indexes the program table (`code * 12` at `0x4BB9C4`) | high |
 | F12 | `carDestroyed`: sound 25 (male) at distance / 3 and volume 47, sound 26 (female) at distance / 2 and volume 99, by car type (`src/vplus/fixes.c:634-643`) | `0x45A51D`-`0x45A572` | Types `0x30`, `0x60`, `0xA0` get `0x1A` at distance / 2; the others get `0x19` at distance / 3. Both use volume 99, not 47 | high |
 | F13 | Mr. Slam's lift is sound 57, started by `weaponSlamSwingUpdate` each frame the claw closes (`src/vplus/fixes.c:620`) | Code `0x39` (57) in the per-frame routine `0x430BB4` (and `0x4316B4`); special sounds in the fire switch `0x4401FC` | Special sound = `2 * (type >> 4) + 33` for every case pilot 03 located; for Mr. Slam (`0xC0`) that is 57. Mr. Slam's fire case arms the state block that gates `0x430BB4` | high |
-| F14 | A car's engine is a looping sample whose pitch follows the engine's revs (`src/vplus/mod_sounds.c:6-9`) | Per-car sound update `0x45B5F0`; code tree `0x45B7EC`-`0x45B923` | Engine code = `2 * (type >> 4) + 32` (Sweet Tooth `0x3C`, Minion `0x41`, Dark Tooth none); pitch = speed x 100 / stats `+0xB4`, at most 99, passed in the volume slot; the play routine uses it as pitch for exactly these codes | medium |
+| F14 | A car's engine is a looping sample whose pitch follows the engine's revs (`src/vplus/mod_sounds.c:6-10`) | Per-car sound update `0x45B5F0`; code tree `0x45B7EC`-`0x45B923` | Engine code = `2 * (type >> 4) + 32` (Sweet Tooth `0x3C`, Minion `0x41`, Dark Tooth none); pitch = speed x 100 / stats `+0xB4`, at most 99, passed in the volume slot; the play routine uses it as pitch for exactly these codes | medium |
 | F15 | Player loops 0 (turbo) and 32 (exhaust flame, burn and lava loop) (`src/vplus/four.c:336`) | Turbo loop type 0 in `0x4168E4`; machine-gun loop type 9 in gun fire (`0x443D80`); loop `0x20` in `0x45B5F0` | `0x472F8C` sets a flag byte for types 0, 9 and `0x20`; type 9 becomes code `0x11` for the second player | medium |
 | F16 | (PC only; OpenTM2 calls the battle path "placed by the listener", `src/ui/options.c:7608`) | Listener `0x4B8010`; distance cut-off `0xC85040` = 2250; positional play `0x4B9168` | Volume = v x 127 / 99 x (2250 - d) / 2250; pan = asin(x / d) x 255 / pi; DirectSound volume = 2000 x ln(v / 127); piecewise-linear pan | high (code) |
 | F17 | (PC only) OpenTM2 has its own music, effects and movie volumes (`src/runtime/cd_audio.c:450-457`) | Audio dialog (`shelldb3\audio_bg.pcx`); mixer code `0x485FD4`-`0x4897F0`; registry `UserVolume`, `SoundCardID`, `GameVolume` | Sets the Windows mixer's speakers volume, bass and treble, the CD-audio line (`0x1005`) and the wave-out line (`0x1008`); plays CD track 5 as a preview | medium |
@@ -230,8 +230,11 @@ may start its alternation on the other song (not checked).
 
 - **The same bug in both games.** OpenTM2 writes the PlayStation's clamp out with the same flaw: "as the game: the
   upper clamp is overwritten by the lower one" (`src/ui/options.c:10831`). The PC's `0x46F9A8` (it stores into
-  `0xC8508C`) has it too, as do five inline copies (`0x46FCF4`, `0x46FD90`, `0x46FE0F`, `0x478D82`, `0x478E50`). A
-  bug that survives in two compilers' output points to one C source.
+  `0xC8508C`) has it too, as do nine inline copies (`0x46FCF4`, `0x46FD90`, `0x46FE0F`, `0x473FED`, `0x474377`,
+  `0x47445A`, `0x474F39`, `0x478D82`, `0x478E50`). At `0x475E60`, where the value is the constant 0, the compiler kept
+  both stores: `0xC85098` first gets the upper-clamped value, then the lower-clamped original overwrites it
+  (`0x475E79`, `0x475E87`), which is OpenTM2's wording exactly. A bug that survives in two compilers' output points to
+  one C source.
 - **Which PS1 variable is which.** `0xC85098` plays the role of `VOL_SERIAL`: it feeds the fade, as `VOL_SERIAL`
   feeds the PlayStation's `800D3A44` in F4. The settings block saves `0xC85098` at `+0x32` (`0x624EDA`) and
   `0xC8508C` at `+0x33` (`0x624EDB`) (`0x47474D`-`0x474760`, `0x4772D4`-`0x4772EF`). So `0xC8508C` is probably the
@@ -306,7 +309,8 @@ distance cut-off (F16) and jumps to `0x4B90D0`, which runs the set-up and then s
 `0xC850E0` whatever the result. Every sound call checks that level (`0x4B9150`). The message "DirectSound could not be
 initialized. The game will continue without sound effects." (index 21) has no caller. The wrappers for each
 `IDirectSoundBuffer` method sit at `0x4B9780`-`0x4B9A44`. `SetPan` (`0x4B99F8`) negates the pan when the object's
-`+0x1C` flag is set, so a swapped-stereo option exists, but nothing sets it.
+`+0x1C` flag (`0xC85108`) is set, so a swapped-stereo option exists, but no original code sets it (only the
+constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC8D`).
 
 ### F10. The sound bank `GRY\UA2C.GRY`
 
@@ -454,7 +458,7 @@ at distance 0 and volume 99 (your own car); the other is positional. With the ca
   special way: volume 99, with the caller's "volume" passed on as the pitch (`0x472EEA`-`0x472F3C`). The pitch is
   applied when the sound starts (request flag `0x10`, `0x4BA890`); no running sound is changed (F11).
 - **What is not traced.** How often the engine is restarted to follow the revs. OpenTM2's engine for the PlayStation
-  is a looping sample whose pitch follows the revs (`src/vplus/mod_sounds.c:6-9`), but OpenTM2 gives no engine code
+  is a looping sample whose pitch follows the revs (`src/vplus/mod_sounds.c:6-10`), but OpenTM2 gives no engine code
   numbers, so the PS1 link is only the behaviour (medium).
 - **Other sounds in the same routine.** Codes 1 and 7 on event flags, `0x15` while a human's flag `+0xE` is set, and
   `0x20` on flags `+0x1A`/`+0x22`.

@@ -207,7 +207,7 @@ and it needs Windows 10 or later.
 | `[update]` | `check` (on), `url` (`api.github.com/repos/Tokatta007/OpenTM2/releases/latest`) | `src/settings.c:369-381`; `src/settings.h:114` |
 | `[profile]` | `name` (last profile) | `src/profile/profile.c:327-337` |
 | `[gameplay]` | `difficulty` (medium; easy/medium/hard), `world_map` (on) | `src/settings.c:290-323` |
-| `[video]` | `resolution` (auto, 1-8), `dithering` (auto), `textures` (sharpest/playstation), `menu_sides` (extension/blur/black), `frame_rate` (60; original/60/uncapped), `wobble` (none; ps1/smooth), `hidden_surfaces` (depth/ps1), `window` (borderless; window/exclusive, F4), `renderer` (direct3d12/vulkan), `display_mode` (desktop or WxH@Hz), `widescreen` (on), `draw_distance` (farthest; original/far), `split`, plus 22 `hud_*` keys (`hud_style` tm2/black/2012, `hud_size` 50-150, `hud_enemy_markers` off, `hud_marker_names` players/all/off, `hud_lock_on` off, ...) | `src/settings.c:68-148,195-286` |
+| `[video]` | `resolution` (auto, 1-8), `dithering` (auto), `textures` (sharpest/playstation), `menu_sides` (extension/blur/black), `frame_rate` (60; original/60/uncapped), `wobble` (none; ps1/smooth), `hidden_surfaces` (depth/ps1), `window` (borderless; window/exclusive, F4), `renderer` (direct3d12/vulkan), `display_mode` (desktop or WxH@Hz), `widescreen` (on), `draw_distance` (farthest; original/far), `split`, plus 22 `hud_*` keys (e.g. `hud_style` tm2/black/2012, `hud_size` 50-150) | `src/settings.c:68-148,195-286` |
 | `[audio]` | `music`/`effects`/`videos` (100), `menu_sounds` (on), `level_songs` (on), `voice_mode` (push_to_talk), `voice_volume` (100, up to 200), `mic_gate` (6, 1-10), `microphone` (default), `mic_auto_level` (on) | `src/settings.c:290,382-418` |
 | `[controls]` | `keypad2` (standard; run_n_gun/control_freak/deadly_force) plus key bindings | `src/settings.c:325-338` |
 | `[vanilla_plus]` | `preset` plus one key per change | `src/vplus/vplus.c:237-285` |
@@ -289,43 +289,39 @@ although later code clearly handles several (16 cars, online rules), so the stat
 
 ## Relevance to the TM2 PC mod
 
-- **N12 two-PC online test (technique-port, S).** Copy two ideas: `lobby_build_id` (a hash of the whole exe) and the
-  disc fingerprint (paths and sizes). Print a build hash of the patched exe and a data fingerprint (`LEVELDB\`,
-  `SHELLDB1\`, `*.DPC/*.TPC`, `SINTAB.DAT`) in the diagnostic kit, and possibly on the online Esc page. DirectPlay never
-  checks that both PCs run the same build. `docs/HARDENING.md:44-56` is a ready checklist of desync sources to test.
-- **F3/F4 freezes online (knowledge + technique, M, medium/low confidence).** Port the freeze watchdog externally: the
-  PowerShell kit reads a frame counter each second, logs `FROZEN` after 10 s and takes a dump. Copy the pacer's
-  "resync, don't catch up" rule after a stall (`src/main.c:442-443`), which matters for Alt-Tab. Hypothesis for F4:
-  retail code runs simulation that depends on the view (HARDENING #18-19), and OpenTM2 had to force the draw distance
-  online, so a far camera on one PC may change game state on that PC only. Test it with per-frame car-state hashes on
-  both PCs.
-- **N4 opponent AI freeze (knowledge, M).** The wrap points AiCarDrive, AiMovementUpdate, AiFireDecide and
-  AiCarShouldUpdate are where OpenTM2 gates AI. Find their PC equivalents through the rosetta work (H03) and gate those
-  for "freeze" and "no driving".
-- **N13/F2 difficulty (knowledge + technique).** The game's own difficulty is a single byte (easy/medium/hard) at
-  settings block +36, written only after the title screen has run. AiUpdateMood, AiShouldChaseDirect and AiFireDecide
-  are where aggression and fire decisions live. A 1-10 scale can sit in an INI key in the same style (H02).
-- **N14 bot driver (technique-port, M-L).** The tape design (one 16-bit pad word per game step or VBlank, player 2 in
-  the high half), the pad bit layout, the tick counter, `humanCarTotal`, the car-record range and the per-frame state
-  hash give a blueprint. Put a tape reader and a hash logger in the exe; it is faster and more deterministic than
-  sending keys (H08, H10). Whether the PC exe keeps a PS1-style pad word is unverified.
+- **N12 two-PC online test (technique-port, S).** Copy `lobby_build_id` (a hash of the whole exe) and the disc
+  fingerprint (paths and sizes). Print a patched-exe hash and a data fingerprint (`LEVELDB\`, `SHELLDB1\`,
+  `*.DPC/*.TPC`, `SINTAB.DAT`) in the diagnostic kit, possibly also on the online Esc page, because DirectPlay never
+  checks builds. `docs/HARDENING.md:44-56` doubles as a checklist of desync sources.
+- **F3/F4 freezes online (knowledge + technique, M, medium/low confidence).** An external freeze watchdog: the
+  PowerShell kit reads a frame counter, logs `FROZEN` after 10 s and takes a dump. Also copy the pacer's "resync,
+  don't catch up" rule after a stall (`src/main.c:442-443`), which matters for Alt-Tab. Hypothesis for F4: retail
+  simulation depends on the view (HARDENING #18-19), and OpenTM2 forces one draw distance online, so a far camera may
+  change one PC's game state. Test it with per-frame car-state hashes.
+- **N4 AI freeze (knowledge, M).** OpenTM2 gates AI at AiCarDrive, AiMovementUpdate, AiFireDecide and
+  AiCarShouldUpdate; find the PC equivalents (H03) and gate those.
+- **N13/F2 difficulty (knowledge + technique).** The game's difficulty is one byte (easy/medium/hard) at settings
+  block +36, written after the title screen. AiUpdateMood, AiShouldChaseDirect and AiFireDecide hold aggression and
+  fire decisions. A 1-10 INI key can follow `[gameplay]` (H02).
+- **N14 bot driver (technique-port, M-L).** The tape format (a 16-bit pad word per step or VBlank, player 2 high), the
+  pad bits, the tick counter, `humanCarTotal`, the car-record range and the state hash are a blueprint. An in-exe tape
+  reader and hash logger would beat sending keys (H08, H10); whether the PC exe keeps a PS1-style pad word is unverified.
 - **N15/N17/N18 levels and AI paths (knowledge).** Rosetta targets: AiFollowRouteTarget, AiNearSectionEdge,
-  StartNodePick, the level file-name helpers and the world fall/warp functions. Mind the limits: 15 start points,
-  pickups 32/50, 3 hills, 8+3 arenas (H04).
-- **N16, D9/F6 cars (knowledge).** The car-type nibble (`type >> 4`, 16 types), 14 characters, 15/12 opponent slots and
-  the 9/11/13 loop caps are probably shared with the PC code, and they are the ceilings for new car slots (H05).
-- **N5 radar colours (knowledge, low-medium).** The per-player radar record (880 B) and the radar arrow prims/sprites
-  are search targets for the PC radar drawing.
-- **N1, D2, D10 menus (knowledge).** FIRST_RUN_SETUP lists which shell pictures the PC version has (`SHELLDB`, the car
-  info screens, `CARCARDS` on PC only), and that the PC menu art is twice the PS1's resolution (note 07 has the formats).
-- **D3 fullscreen, D6 text size (technique, low).** Window/borderless/exclusive with an F4 toggle, `display_mode`
-  WxH@Hz and a borderless default are a reference design. `hud_size` is clamped to 50-150 %.
-- **Release process (tooling; H13, QUESTIONS D2).** The mod ships a patched game exe; OpenTM2 ships none and builds from
-  the player's copy. Patterns to copy: validate the original `TM2.EXE` (size and hash), patch locally, protect user
-  files, swap with `.new`/`.old` and rollback, keep one version string that is logged first, and test with a pack
-  script and a local fake server. Improve on OpenTM2 by publishing SHA-256 sums.
-- **Adopt or contribute (H12).** OpenTM2 already has auto-updates, launcher installs, issue templates that require a
-  log, and symbolised crash offsets. Fixes worth offering upstream are listed in the checklist.
+  StartNodePick, the level file-name helpers and the fall/warp functions. Limits: 15 start points, pickups 32/50,
+  3 hills, 8+3 arenas (H04).
+- **N16, D9/F6 cars (knowledge).** The car-type nibble (16 types), 14 characters, 15/12 opponent slots and the loop
+  caps are likely ceilings for new car slots in the PC code too (they come from an audit of the port's C; H05).
+- **N5 radar colours (knowledge, low-medium).** The per-player radar record (880 B) and radar arrow prims are search
+  targets.
+- **N1, D2, D10 menus (knowledge).** The shell pictures the PC version has (`SHELLDB`, the car info screens,
+  `CARCARDS`) are at twice the PS1 resolution (formats: note 07).
+- **D3, D6 (technique, low).** Window/borderless/exclusive with an F4 toggle and a borderless default; `hud_size` is
+  clamped to 50-150 %.
+- **Release process (tooling; H13, QUESTIONS D2).** OpenTM2 ships no game files. Copy its patterns: validate the
+  original `TM2.EXE` (size and hash), patch locally, protect user files, swap with rollback, log one version string
+  first, and test with a pack script and a local fake server. Add SHA-256 sums.
+- **Adopt or contribute (H12).** OpenTM2 has auto-updates, launcher installs, log-required issue templates and
+  symbolised crash offsets; the upstream fixes are in the checklist.
 
 ## Open questions
 
