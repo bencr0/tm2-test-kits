@@ -3,19 +3,20 @@
 **Verdict: the PC exe handles levels the PlayStation way. OpenTM2's level formats, limits and route tools carry over
 to the PC game. The TM2 PC mod already loads its lab levels this way, so a prototype level (N17) can be tried by
 dropping in files, within limits: exactly 58 route points and 8 surfaces (fixed in the mod's code), safe places for
-Holland's 15 start points (point numbers up to 47), and full-size files.** The exe loads the same `TERRAIN\<stem>.PTS/.GRP/.RMP` files for the
-same 11 arenas, through one level switch whose default is Holland (`0x4576A8`). Each arena's loader holds its counts
-in code and copies a fixed 3360, 6036 or 6300 bytes into fixed buffers. The section lookup (`0x42CBA8`) matches
-OpenTM2's replica line for line. The computer cars' route walk (`0x4334C8`) contains the walk OpenTM2 simulates (chase
-or route, the exit-point rule, the link pick); its moods 2 and 3, its has-drop filter and Dark Tooth's teleporter tests
-were read from the PC code alone. Holland is the arena OpenTM2 gives full numbers for, and it matches in every value
-checked: 58 route points, the same 15 start points, 7 sections, 8 surfaces, the sky colour, the hidden health spot,
-both teleporters and the computer cars' teleporter exits. The one difference is the teleporters' landing height: 544
-on the PC, 520 in OpenTM2. The exe also holds every arena's teleporters, teleporter exits, health-spot square, fall
-heights and level events in code. The mod's lab levels (level 9 and levels 13-20) load `TERRAIN\LABn.*` through a copy
-of Holland's loader, but the mod does not wrap the level getter. Every other per-level rule sees the raw level, so a lab
-level has no teleporters, no computer-car exits and no level events, and it gets the default health spot. A reader for
-the files (`terrain_dump.py`) is ready, but it is untested on real game files.
+Holland's 15 start points (point numbers up to 47), and full-size files.** The exe loads the same
+`TERRAIN\<stem>.PTS/.GRP/.RMP` files for the same 11 arenas, through one level switch whose default is Holland
+(`0x4576A8`). Each arena's loader holds its counts in code and copies a fixed 3360, 6036 or 6300 bytes into fixed
+buffers. The section lookup (`0x42CBA8`) matches OpenTM2's replica line for line. The computer cars' route walk
+(`0x4334C8`) contains the walk OpenTM2 simulates (chase or route, the exit-point rule, the link pick); its moods 2 and
+3, its has-drop filter and Dark Tooth's teleporter tests were read from the PC code alone. Holland is the arena OpenTM2
+gives full numbers for, and it matches in every value checked: 58 route points, the same 15 start points, 7 sections, 8
+surfaces, the sky colour, the hidden health spot, both teleporters and the computer cars' teleporter exits. The one
+difference is the teleporters' landing height: 544 on the PC, 520 in OpenTM2. The exe also holds every arena's
+teleporters, teleporter exits, health-spot square, fall heights and level events in code. The mod's lab levels (level 9
+and levels 13-20) load `TERRAIN\LABn.*` through a copy of Holland's loader, but the mod does not wrap the level getter.
+Every other per-level rule sees the raw level, so a lab level has no teleporters, no computer-car exits and no level
+events, and it gets the default health spot. A reader for the files (`terrain_dump.py`) is ready, but it is untested on
+real game files.
 
 This was a desk check made on 2026-12-06, the fourth Rosetta pilot. The exe was disassembled, never run, and nothing
 was patched. OpenTM2's source was read as data; nothing from it was built or run. The in-game checks are listed
@@ -132,7 +133,8 @@ their name from the mod: `0x43B685`, `0x43BADD` and `0x43C525` jump to `0xE16100
 
 ```
 00457a1e  call 0x49527c
-00457a23  jmp 0xe1a840                    ; the mod's lab-level hook (one of four); the displaced "dec al; cmp al, 0xb" is at 0xE1A72C
+00457a23  jmp 0xe1a840                    ; the mod's lab-level hook (one of four);
+                                          ; the displaced "dec al; cmp al, 0xb" is at 0xE1A72C
 00457a2a  ja 0x45795c                     ; level 0 or above 12: Holland's case
 00457a30  and eax, 0xff
 00457a35  jmp dword ptr cs:[eax*4 + 0x457678]
@@ -1002,8 +1004,8 @@ The mod hooks the switch (one of its four hooks in `arenaSetup`, F2): `0x457A23`
       lab GRP can have any number of sections up to 35 if its byte at `+0x1790` is right.
     - The route point count and the surface count are read. A prototype must match 58 and 8, or the mod must take
       them from the files or a config, as OpenTM2's `arena.ini` does.
-  - **The start list** is Holland's (points 0-47). So a lab route needs at least 48 points, with those numbers in safe
-    places.
+  - **The start list** is Holland's (points 0-47). So those 15 point numbers must be safe places on a lab route, and a
+    route whose count comes from its file needs at least 48 points.
   - **Pad every file to its full size** (3360, 6036 and 6300 bytes). The loaders always copy the full size out of a
     shared scratch buffer. Unless the reader clears that buffer (not checked), a short file leaves old bytes in the
     tail. OpenTM2 clears its buffers first (`mod_arena.c:257,261,265`).

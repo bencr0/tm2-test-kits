@@ -704,7 +704,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   - **Alpha.** The vertex colour alpha is `0xFF` for most polygons (F13), so a back buffer with alpha would mostly
     hold 1.0. This agrees with the owner's observation, but the back buffer's format was not checked.
 - **F4, draw-path caps that could stall a far view.**
-  - **None of the PS1 caps exists on the PC** (no 280 entries, no `0x17CF0` buffer, no GTE saturation).
+  - **The PS1 caps were not found in the PC exe** (no 280 entries, no `0x17CF0` buffer, no GTE saturation). Freezes
+    from caps look unlikely, but they are not ruled out: the callers' list sizes were not traced.
   - **The far plane** `[0x4E82B4]` (300, 500 or 65536 by the detail option) is the PC's draw-distance limit (F16).
     It culls; it does not stall.
   - **The table's range** ends at slot 4094 (about 40,896 key units, F9). Farther polygons all land in slot 4094,

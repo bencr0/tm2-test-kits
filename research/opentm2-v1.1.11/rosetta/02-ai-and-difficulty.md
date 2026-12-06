@@ -6,7 +6,7 @@ PlayStation game. It rolls the mood with the same rule and keeps it at the same 
 clock, `+0x12` time). It applies the same rules on the same levels: Paris (3), New York (5), Antarctica (6) and Hong Kong (8).
 The difficulty setting is byte `+0x28` of the settings block at `0x624EA8`, so it lives at `0x624ED0` (0 Easy, 1 Medium,
 2 Hard). When a match starts, the game copies it to `0x502F98`. The owner's test kit already reads both bytes; this
-pilot shows where they come from and what they drive. From `0x502F98` the difficulty drives three things.
+pilot shows where they come from and what they drive. From `0x502F98` the difficulty drives three main things, plus a few smaller branches (F16).
 First, a performance percent (75, 120 or 140) that scales every computer car's acceleration, steering and route
 speed. OpenTM2 does not document this one.
 Second, the fire interval: it has the PlayStation's shape `(base - 4*level) >> difficulty`, but the base is 300 instead of
