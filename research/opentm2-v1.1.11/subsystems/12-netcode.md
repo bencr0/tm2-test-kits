@@ -127,11 +127,11 @@ for (int pass = 0; pass < 2 && next < 0; pass++)
 if (next < 0) next = s->node;
 ```
 
-- **Taking over.** The new host gathers inputs for 400 ms and winds every peer's known step back by 16, then ends the old host's slots (`src/net/session.c:657-666,923-925`). The others send every slot to it for 800 ms (`src/net/session.c:667-673,1058`). A host quitting on purpose names its successor (`src/net/session.c:1164-1170`).
+- **Taking over.** The new host gathers inputs for 400 ms and winds every peer's known step back by 16, then ends the old host's slots (`src/net/session.c:657-666,923-925`). The others send every slot to it for 800 ms (`src/net/session.c:667-673,1058`). In the lobby (not during a match), the host's "Make host" names a successor and then rejoins it as a player (`src/net/lobby.c:649-657`, `src/net/session.c:1164-1170`, `src/ui/options.c:4421-4424`).
 - **Cut-off rule.** A new host that has heard nobody since the old host went quiet decides that it was the one cut off, and leaves (`src/net/session.c:897-921`).
 - **Timeouts.** 5 s of silence means gone; 2 s had dropped a PC that stalled. The limit is 20 s while loading, awaiting a state or watching a kill cam (`src/net/session.h:18-24`, `src/net/session.c:884-893`).
 - **Forgiveness.** After its own stall of over 1 s, a machine forgives the others' silence (`src/net/game_tm2.c:1411`, `src/net/session.c:1321-1325`). While not stepping, it keeps sending with an away reason (`src/net/game_tm2.c:1955`).
-- **Leavers.** A leaver's car is taken over by a computer driver (`portHumanHandOver`), and returned if the player rejoins (`src/net/game_tm2.c:1201-1253`, `docs/ONLINE_PLAN.md:230-245`).
+- **Leavers.** A leaver who held a CPU/OPEN spot has the car taken over by a computer driver (`portHumanHandOver`), returned if the player rejoins; not in Survival or a co-op tournament, nor for a car that is down, and other leavers' cars leave the match (`src/net/game_tm2.c:1201-1253`, `src/ui/options.c:3743-3746`, `src/vplus/fixes.c:7800-7808`, `docs/ONLINE_PLAN.md:230-245`).
 - **Caveat.** The playlist and bans stay with the old host (`docs/ONLINE_PLAN.md:225-226`).
 
 ### Lobby, NAT traversal, friends, Discord, voice
