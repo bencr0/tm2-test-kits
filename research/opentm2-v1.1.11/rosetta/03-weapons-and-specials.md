@@ -719,7 +719,7 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
 | Recharges: Hammerhead 35 s, Outlaw 2 45 s, Mr. Grimm 60 s, Thumper 75 s, Twister and Minion 30 s (`:126`-`:176`) | the `+0x2C` immediates in the init tree, best through a tail hook (above) |
 | Grasshopper's free energy jump (`:166`) | `0x4437B3` and `0x4437EC` (`0x168`) |
 | Ricochet safe launch (`:112`) | `0x44AF97` and `0x44B9C5`, or a distance test in the update |
-| Freezing again: half as long each time (`:111`) | the 300-tick writes `0x412839` (player) and `0x412A6F` (computer car), next to the mod's hook at `0x412832`; stats `+0x1A` still above 0 means the car is frozen |
+| Freezing again: half as long each time (`:111`) | the 300-tick writes `0x412839` (player) and `0x412A6F` (computer car), next to the mod's hook at `0x412832`; the frozen flag, state `+0x0D`, tells whether the car is still frozen |
 | LA quake finale (`docs/VANILLA_PLUS.md:36`) | `0x411919`-`0x41194B`: keep the end time in a word |
 
 ## Next steps
@@ -734,6 +734,8 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
   - [ ] The projectile pool at `0x4F11DC` while firing a fire and a homing missile: type, life and damage at `+0x02`,
         `+0x04`, `+0x0A`.
   - [ ] A bullet record at `0x4F0910` (life at `+0x28`): 15 for a player.
+  - [ ] A player's car hit by a freeze missile: car `+0x152` counting down from 300, car `+0x154` = 1 and car `+0xA7`
+        = 1; then caught by Twister's tornado or Mr. Slam's claw: 60 ticks, with car `+0xB0` or `+0xB7` set.
   - [ ] Los Angeles event records 1 and 2 (`0x4F0420 + 0xC4 × k`): bytes `+1`, `+2`, `+6`, `+7` and word `+0xA`
         during a quake, to see the finale skipped when the time passes 107.
   - [ ] The ricochet pool (`0x4FF8D0`, 48 bytes a slot): owner, life and damage while a bomb rolls.
