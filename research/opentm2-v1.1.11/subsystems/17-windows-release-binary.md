@@ -34,13 +34,13 @@ The release zip holds 21 files (the 70 MB game `OpenTM2.exe`, a 146 KB `tm2pc.ex
   - `tm2pc.exe`: `14a72230db976bac19ae645c20784af57f2c958f411ccfbcc8a843150af5b0fd`.
 - **Packing.** The packer ships `OpenTM2.exe`, `tm2pc.exe`, `fonts` and `art` from `build/port` (`tools/release/pack_release.py:17`). It adds the root `recomplauncher.json` (`:37`) and the guides from `assets/mods` (`:39-43`) under the top folder `OpenTM2-v1.1.11/` (`:27`).
 - **Dates.** Entry dates are 2026-12-05 for `OpenTM2.exe`, fonts and art, and 2026-11-28 for `tm2pc.exe` and the manifest. The launcher's PE timestamp (0x6B0B5B5F, 2026-11-28 22:53 UTC) agrees: it was not relinked for v1.1.11.
-- **Identical to source.** All 18 non-executable files hash identically to the source's `assets/` and the root manifest. Both executables' icon resources rebuild byte-exactly into `assets/icon/opentm2.ico` (7 PNGs, 256-16 px; `assets/icon/opentm2.rc:3`).
+- **Identical to source.** All 19 non-executable files hash identically to the source's `assets/` and the root manifest. Both executables' icon resources rebuild byte-exactly into `assets/icon/opentm2.ico` (7 PNGs, 256-16 px; `assets/icon/opentm2.rc:3`).
 - **Stale doc.** `docs/RELEASE.md:37-39,44-46,52-53` still says a release carries only `tm2pc.exe` and that prepare runs through it. The packer and manifest use `OpenTM2.exe` (`recomplauncher.json:23,27`).
 
 ### tm2pc.exe
 
 - **Header.** PE32+, GUI, 15 sections, LLD, entry RVA 0x1000. DllCharacteristics 0x8160 means high-entropy ASLR, NX and terminal-server aware, with no CFG.
-- **Signing and symbols.** Unsigned, no exports, 231 COFF symbols, DWARF for one unit (`stub_main.c`).
+- **Signing and symbols.** Unsigned, no exports, 231 COFF symbols, DWARF for 34 units (`stub_main.c` plus 33 llvm-mingw CRT units).
 - **Imports.** 17 from KERNEL32, MessageBoxA from USER32, and UCRT.
 
 The disassembly of WinMain (0x140001440) follows the source step by step:
@@ -79,7 +79,7 @@ WaitForSingleObject(pi.hProcess, INFINITE);
 - **Debug directory.** One RSDS record (`7B01C3A49E3C117A` + "LLD PDB.", age 1, empty PDB name). The debug data is the embedded DWARF.
 - **Load config.** GuardFlags 0x100: CFG-instrumented CRT objects, but no function table and no GUARD_CF bit, so CFG is not enforced. SecurityCookie 0.
 - **Signature, version, manifest.** No Authenticode, exports, RT_VERSION, manifest or Rich header. Resources are 7 RT_ICON plus one RT_GROUP_ICON.
-- **Toolchain.** All 1,149 DWARF units name "clang version 22.1.8 (llvm-project ca7933e47d3a…)". 1,080 units have comp_dir `D:/Games/TM2-PC-Port/build/port`, and 69 are llvm-mingw's CRT from its public CI. Units include `gen/addrmap.c`, `gen/dispatch.c`, `gen/exe_image.c`, `gen/funcs_00..15.c`, every CMake source, SDL3 (218), opus, PSY-Z (10) and miniz. The flags match `CMakeLists.txt:220-229`. Banners: "SDL-3.4.16-release-3.4.16" and "libopus 1.5.2".
+- **Toolchain.** All 1,149 DWARF units name "clang version 22.1.8 (llvm-project ca7933e47d3a…)". 1,080 units have a local Windows build folder ending in `build/port` as comp_dir, and 69 are llvm-mingw's CRT from its public CI. Units include `gen/addrmap.c`, `gen/dispatch.c`, `gen/exe_image.c`, `gen/funcs_00..15.c`, every CMake source, SDL3 (218), opus, PSY-Z (10) and miniz. The flags match `CMakeLists.txt:220-229`. Banners: "SDL-3.4.16-release-3.4.16" and "libopus 1.5.2".
 
 ### Imports (25 DLLs, 564 functions)
 
@@ -122,7 +122,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
   This is why guest RAM is a 16 MB calloc (`src/main.c:832`).
 - **Names.**
   - `rc_port_symbols`, 469 entries looked up at run time, for example `portBalanceCarStats` 0x80989FDC, `portSpecialAiTables` 0x8097AFD4, `sessionPortHumanCars` 0x80208930.
-  - `rc_port_functions`, 567 names: `portCar*`, `portSpecial*`, `portBalance*` (~60), `portRollback*` (~30), `portHuman{HandOver,Leave,Return,Rejoin}`, `portDropIn*`, `portFarLod*`, `portHidden*`, `portAiAim`, `worldRadarAiAll`.
+  - `rc_port_functions`, 567 names: `portCar*`, `portSpecial*`, `portBalance*` (~50), `portRollback*` (~30), `portHuman{HandOver,Leave,Return,Rejoin}`, `portDropIn*`, `portFarLod*`, `portHidden*`, `portAiAim`, `worldRadarAiAll`.
 - **Constants.**
   - `rc_layout_id` "66b5b58c44cd".
   - `rc_hud_radar_bytes` 0x430, against 0x370 for 12 blips in retail (`src/runtime/runtime.h:143`). The extra is three 64 B blips (inferred).
@@ -144,7 +144,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
 
 - **Network.**
   - UDP 27520 game/lobby, 27521 LAN (`src/net/net_udp.h:8`), 27522 master/relay (`src/net/master.h:55`).
-  - UPnP maps 27520 via SSDP and IGD:1/2 (`src/net/upnp.c:296`).
+  - UPnP maps the lobby port, 27520 for a host (`src/net/lobby.h:16`, `src/net/lobby.c:892`), via SSDP and IGD:1/2 (`src/net/upnp.c:1-11`).
   - The master protocol re-registers every 4 s, expires a host after 15 s and relays at most 1 MB/s per sender (`src/net/master.h:59-61`).
   - Two default masters are hard-coded (`src/settings.h:102-105`; values deliberately not reproduced).
   - Discord IPC uses `\\.\pipe\discord-ipc-0..9` (`src/net/discord.c:61`). The built-in app id (`:25`) can be overridden by env or INI (`:47-48`).
@@ -155,9 +155,9 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
   - `profiles/` and `profiles/backup/%s.%d.ini`, `music/`, `mods/*/mod.ini`, `replays/*.tm2r`, `photo_*.bmp`.
   - `ui/*.bmp` and `ui/setup.txt` ("version %d / pc %d", `src/assets/uibuild.c:2374-2375`).
   - `update\%s.zip`, `update\old.txt`, `*.new`/`*.old`.
-  - The `--pc` input reads `/SHELLDB1/*.TPC`, `/SHELLDB2/*.TIM`, `/SHELLDB3/*.PCX`, `/LEVELDB/GLACIER.DPC`, `GLACIER.TPC`, `BURB.TPC` and `/BIOS/%sINFO.TIM`.
+  - The `--pc` input reads `/SHELLDB1/*.TPC` and `*.TIM`, `/SHELLDB2/*.TIM`, `/SHELLDB3/*.PCX`, `/LEVELDB/GLACIER.DPC`, all ten arenas' `/LEVELDB/*.TPC` packs (GLACIER and BURB also for menu art; all ten for the PC's sharper arena textures, `src/assets/hd_picks.h`, `src/assets/uibuild.c:2243`) and `/BIOS/%sINFO.TIM`.
 - **INI.**
-  - Thirteen sections (`src/settings.c:426-440`).
+  - Twelve sections (`src/settings.c:427-440`).
   - `[network]` keys: `mod_download_limit` (50 MB), `high_ping_assist`, `discord`, `discord_join`, `discord_app_id`, `masters` (`:340-352`).
   - `[update]` keys: `check` and `url` (`:366-377`).
 - **Flags** (`src/main.c:662-736`).
@@ -199,14 +199,14 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
 | RecompLauncher install | Disc check, optional PC input, prepare step, saves | `recomplauncher.json:1-42` | shipped |
 | First-run asset build | `--prepare` builds `ui/` from the player's discs | `src/assets/uibuild.c:2374-2375` | shipped |
 | Internet play | Master list, hole punching, relay, UPnP | `src/net/master.h:1-61` | shipped |
-| Rollback | Snapshot and hash spans of guest state | `rc_rb_*`; `docs/HARDENING.md:82` | shipped (whole 16 MB snapshots) |
+| Rollback | Snapshot and hash spans of guest state | `rc_rb_*`; `src/net/rb_state.c:228-242` | shipped (snapshots copy only the spans, ~3.1 MB; the "whole 16 MB copies" of `docs/HARDENING.md:82` is stale) |
 | Host handover / drop-in | `portHuman*`, `portDropIn*` | `rc_port_functions` | shipped (not traced) |
 | Discord presence and join | IPC pipe; HKCU URL key when join is on | `src/net/discord.c:25-61,134-153` | shipped |
 | Mods | Characters, skins, arenas; tournaments checked but not loaded | `assets/mods/README.txt:7-11` | partial |
 | Mod downloads | ≤50 MB, allow-list, content checks, FNV-1a 64 fingerprint | `src/mods/mod_files.c:92-141,257` | shipped |
 | Crash and freeze logs | Exe-relative crash offsets; 10 s no-frame watchdog | `src/main.c:42-59,623-669` | shipped |
 | Test harness | Tapes, headless runs, frame limits, state hashes, switches | `src/main.c:271-340,662-736` | shipped (developer use) |
-| Network fault injection | Lag, jitter, loss, spikes, forced relay | `src/net/game_tm2.c:1072-1086` | shipped (test only) |
+| Network fault injection | Lag, jitter, loss, spikes, forced relay | `src/net/game_tm2.c:1072-1086`; `src/net/lobby.c:893` | shipped (test only) |
 | Renderer | SDL_GPU D3D12, or Vulkan by setting or under Wine | `src/main.c:792` | shipped |
 | SDF menu text | Flexure atlas plus Averia | `src/ui/text.c:5-11,91-98` | shipped |
 | 3D-format model converter | "planned" | `assets/mods/skins/_TEMPLATE/GUIDE.txt:82` | plan-only |
@@ -214,7 +214,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
 ## Game knowledge harvested
 
 - **Executables.** Retail: file 737,280 B (`src/main.c:485`), entry 0x8013878C. The port variant needs more than 2 MB of RAM, with data up to about 0x80998280.
-- **Pad word.** Active-low; bit 0 = L2 … bit 7 = Square, bit 8 = Select … bit 15 = Left (`src/main.c:164-166`).
+- **Pad word.** The decoded word that tapes record is the active-low raw pad halfword inverted and byte-swapped, so a set bit means pressed; bit 0 = L2 … bit 7 = Square, bit 8 = Select … bit 15 = Left (`src/main.c:164-166`).
 - **State addresses (PS1 retail).**
   - Tick counter: 0x8017EBF8 (`src/main.c:287`).
   - Car records: 0x80187B10..0x8018D674 (`:297`).
@@ -284,7 +284,7 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
 The binary runs PS1 code and cannot be patched into the PC game.
 
 - **N13 / F2 (knowledge, high).** The AI mood parameters, per-car ranges, three difficulty levels and per-level coded strength form a checklist to find in the PC exe. Use the stock values as search keys: hunt 20 for Outlaw 2 and 100 for Hammerhead and Mr. Slam; attack 80 for Outlaw 2.
-- **N16 (knowledge plus technique-port).** Stat names, stock extremes, the hit box set by the size fields, +20 armor for players, and the mass rule. OpenTM2 overrides stats after the game's per-type setup (`portCarApplyType`, `portBalanceCarStats`), which matches editing the PC exe's per-car stats switch.
+- **N16 (knowledge plus technique-port).** Stat names, stock extremes, the hit box set by the size fields, +20 armor for players, and the mass rule. OpenTM2 lays a mod character's own numbers over its base car's (`portCarProfile`, `src/vplus/mod_cars.c:1-3,13-16`; `portCarApplyType` and `portBalanceCarStats` are only names here, their bodies are in the missing decomp). The same override-after-setup pattern would leave the PC exe's per-car stats switch intact.
 - **N17 / N18 / N15 (knowledge, high).** File roles, object numbers, memory budget, route limits, lane bytes, section tables and coded events. This is a ready checklist for the level study and the test levels.
 - **F9 / D9-F6 / D10 / D7-D8 (knowledge; MIT code reuse).**
   - The `.TPC`/`.DPC` notes and the RGB555 swap are a starting spec for a PC model and texture writer.
@@ -296,7 +296,7 @@ The binary runs PS1 code and cannot be patched into the PC game.
 - **F4 (knowledge, low-medium).** OpenTM2 logs per-view packet-buffer peaks and has a far-LOD system. Packet-buffer overflow in the far view is a hypothesis to test on PC.
 - **N1 / D2 (technique-port).** A signed-distance glyph atlas gives letter edges and color on any screen. Build one from an OFL font; Flexure is off-limits.
 - **N5 (knowledge, low).** Radar color is per car (`radar_color`, `assets/mods/characters/_TEMPLATE/GUIDE.txt:127`), and the radar record is 0x370 B for 12 blips.
-- **D11 and D3 / F3 (knowledge, low).** OpenTM2 has a fine-sort switch (`TM2PC_NO_FINE_SORT`) and runs menus on fibers, so the game loop never blocks. That principle applies to the Alt-Tab freeze.
+- **D11 and D3 / F3 (knowledge, low).** OpenTM2 has a fine-sort switch (`TM2PC_NO_FINE_SORT`) and runs its Options pages on fibers beside a running online match, so the game loop never waits on a menu (`src/ui/menu_fiber.c:1-5`). That principle applies to the Alt-Tab freeze.
 - **N4, N6-N10, D1, D5, D6, F5.** Nothing material from this slice.
 - **Already built in the TM2 PC mod.** COLORS, TEXT SIZE, name tags and the online Esc menu have OpenTM2 counterparts, such as the HUD styles at `src/ui/options.c:1131`. They are comparison points only.
 
