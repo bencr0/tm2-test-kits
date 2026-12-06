@@ -4,17 +4,17 @@
 
 ## Summary
 
-All of OpenTM2's menus live in one 20,144-line C file. It replaces the game's Options screen and, through `wrap:` entries in `overrides.json`, wraps 24 shell functions: title, 1 and 2 Player menus, car, level and opponent select, pause, session runner, message screens and main loop. Without live input (tests, tapes) the game's own screens run.
+Nearly all of OpenTM2's menus live in one 20,144-line C file (the pre-game setup and update windows are in `src/runtime/setup.c` and `update_ui.c`). It replaces the game's Options screen and, through `wrap:` entries in `overrides.json`, wraps 24 shell functions: title, 1 and 2 Player menus, car, level and opponent select, pause, session runner, message screens and main loop. Without live input (tests, tapes) the game's own screens run.
 
 The pages are data-driven. `build(page)` fills an array of `Row` structs that carry get and set callbacks. `run()` is a 60 Hz loop that composes the page on the CPU at window resolution and shows it through PSY-Z's 24-bit display, with the game stopped. When the pages close, only the INI sections that changed are rewritten.
 
-In battle, the scoreboard, banners, online menu, votes and quit prompt are drawn as overlays of opaque rectangles with a dark edge around the letters. Each is redrawn only when a hash of its data changes, and at most 4 times a second.
+In battle, the scoreboard, banners, online menu, votes and quit prompt are drawn as overlays, mostly opaque rectangles; the win banner's words go straight on the game with a dark edge around the letters. The scoreboard and the online menu are redrawn only when a hash of their data changes, the scoreboard at most 4 times a second; the others only when what they show changes.
 
 Online nothing pauses. Start opens a menu over the running match, and the Options pages run in a Windows fiber that gets one frame per game VBlank.
 
 The file also holds much PS1 knowledge: the session block at `0x8016475C` and its setters, the password format, pause fonts and colours, sound ids, and arena and car tables.
 
-For the TM2 PC mod it is a source of design ideas and knowledge, not of code: everything depends on the recompiled runtime, SDL and PSY-Z. The docs have drifted from the code in eight places.
+For the TM2 PC mod it is a source of design ideas and knowledge, not of code: everything depends on the recompiled runtime, SDL and PSY-Z. The docs have drifted from the code in at least eight places.
 
 ## Files
 
@@ -55,7 +55,7 @@ For the TM2 PC mod it is a source of design ideas and knowledge, not of code: ev
 
 ### 2. Page and row model
 
-**Pages.** There are 63 pages in `PageId` (`:391-400`); titles and parents are at `:401-419`. Three pseudo-pages are defined at `:420`:
+**Pages.** There are 63 pages in `PageId` (`:391-400`); titles and parents are at `:401-419`. Three pseudo-pages are defined at `:421`:
 
 - `PAGE_NONE` (-1): plays the "denied" sound;
 - `PAGE_MOVIES` (-2);
@@ -80,7 +80,7 @@ For the TM2 PC mod it is a source of design ideas and knowledge, not of code: ev
 
 **Layout.** Pages are laid out on the game's 640x480 screen. A `View` {s, ox, oy} scales that to the window height and centres it (`:6236-6260`). Constants (`:90-117`): title at y 34, list at y 104-378, items 28 px tall and 36 apart, legend at (60,421) sized 520x27, descriptions of 2 lines at most.
 
-**Colours** (`:121-133`): white labels, orange values and a copper highlight bar.
+**Colours** (`:114-117`): white labels, orange values and a copper highlight bar.
 
 **Wide windows.** The sides are glass extended, a blurred copy, or black (`:6259-6311`). The canvas is capped at 2560x1440 (`:9605-9616`).
 

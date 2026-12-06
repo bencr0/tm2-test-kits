@@ -6,7 +6,7 @@
 
 Vanilla Plus is OpenTM2's registry of 52 switchable changes to the PS1 game (USA SCUS-94306) (`src/vplus/vplus.h:15-82`, `src/vplus/vplus.c:42-153`). There are two presets: Vanilla Plus, the default, which turns on all but three changes, and Original, which turns them all off. Online play forces every balance rule on (`src/vplus/vplus.c:175-189`, `src/vplus/vplus.c:305-307`). The work is split between two layers:
 - host wraps of game functions (56 of the 85 `vp_` hooks are in `fixes.c`);
-- rules inside the decomp-built game C, which the host only switches through three bit words (`src/vplus/four.c:205-212`).
+- rules inside the decomp-built game C, which the host only switches through three bit words (`src/vplus/four.c:205-219`).
 
 The code behind most balance bits is in the decomp sources, an empty submodule here, so those rules are visible only as descriptions and retail numbers. For the TM2 PC mod the main value is AI knowledge:
 - a per-car AI personality in the stats block;
@@ -46,16 +46,16 @@ All addresses are PS1 RAM: the knowledge carries over to the TM2 PC mod, the cod
 - `vp_balance_word2` (`src/vplus/vplus.c:317-340`), written to `portBalance2`;
 - `vp_visual_word` (`src/vplus/vplus.c:355-367`), written to `portVisual`.
 
-They are written at match load, and only if `port_sym()` finds the symbol (`src/vplus/four.c:205-212`). The C latches them at round start. From that guard, a build without the symbols would leave the balance switches inert; I inferred this and did not test it. This archive's overlay (`decomp/patches/0001-port-hooks.patch`, 486 lines) mentions `portBalance` only once, for bit 30. The code that reads the other bits is absent.
+They are written at match load, and only if `port_sym()` finds the symbol (`src/vplus/four.c:205-219`). The C latches the balance words at round start and reads `portVisual` live (`src/vplus/vplus.c:289`, `src/vplus/vplus.c:343`). From that guard, a build without the symbols would leave the balance switches inert; I inferred this and did not test it. This archive's overlay (`decomp/patches/0001-port-hooks.patch`, 486 lines) mentions `portBalance` only once, for bit 30. The code that reads the other bits is absent.
 
 **Registry.** `vp_on(id)` is checked at every use (`src/vplus/vplus.c:180-189`).
-- Online it returns the forced rule set, and the kill cam follows the host. `vp_online_rules()` is true in a netplay match or an online replay (`src/vplus/vplus.c:175-179`).
+- Online, `vp_on` itself only makes the kill cam follow the host (`src/vplus/vplus.c:184`). The forced rule set comes from callers that also test `vp_online_rules()`: the balance words and hooks such as `bal_held_shield` and `glacier_fire` (`src/vplus/vplus.c:306-308`, `src/vplus/fixes.c:361`, `src/vplus/fixes.c:1574`). `vp_online_rules()` is true in a netplay match or an online replay (`src/vplus/vplus.c:175-179`).
 - `duplicate_cars` needs a build with car groups (`src/vplus/cars.c:74-79`).
 - Settings live in `tm2pc.ini [vanilla_plus]`: on/1/true and off/0/false; an old on/off for a multi-value key maps to its Vanilla Plus value (`src/vplus/vplus.c:207-285`).
 - Command-line options: `--preset original|vanilla_plus`, `--settings FILE`.
-- Off in the Vanilla Plus preset: `health_heart`, `photo_rewind` and the retired `camera_walls` (`src/vplus/vplus.c:170`).
+- Off in the Vanilla Plus preset: `health_heart`, `photo_rewind` and the retired `camera_walls` (`src/vplus/vplus.c:81`, `src/vplus/vplus.c:90`, `src/vplus/vplus.c:128`, `src/vplus/vplus.c:170`).
 
-**Determinism.** The game runs 20 steps a second. Hooks never use the host's `rand()`. The mood override and the give-up rule use only positions, HP and counters (`src/vplus/fixes.c:2112-2117`, `src/vplus/fixes.c:5437-5442`). Port state is registered with the kill cam and rollback (`src/vplus/fixes.c:8317-8351`). Precise emit is off online, because peers with different Wobble settings went out of sync (`src/vplus/port_config.c:102-123`).
+**Determinism.** The game runs 20 steps a second. Hooks never use the host's `rand()`. The mood override and the give-up rule use only positions, HP and counters (`src/vplus/fixes.c:2112-2117`, `src/vplus/fixes.c:5437-5442`). Port state is registered with the kill cam and rollback (`src/vplus/fixes.c:8317-8351`). The C's precise (subpixel) path is off online, because peers with different Wobble settings went out of sync (`src/vplus/port_config.c:115-123`).
 
 **Balance bits** (`src/vplus/vplus.c:290-340`). pB = `portBalance`, pB2 = `portBalance2`. pB bit 25 is unused.
 
@@ -122,17 +122,17 @@ The switchable changes (`src/vplus/vplus.c:42-153`; I found where each is used b
 | glacier_fire | Antarctica floe fire missile collectible | node 80051B40 moved; `src/vplus/fixes.c:336-371` | shipped, forced on online |
 | passwords_off | Password menu removed | 8012E908 | shipped |
 | bal_held_shield | Shoot, shield and use energy while grabbed (no mines or jump) | wraps 8010388C, 801046FC; `src/vplus/fixes.c:1562-1667` | shipped |
-| 21 portBalance keys | See the bit table and the baseline below | decomp C | shipped; code not in the archive |
+| 22 balance-word keys (20 in portBalance; `bal_pickup_pass` and `bal_ai_lava` only in portBalance2) | See the bit table and the baseline below | decomp C | shipped; code not in the archive |
 
 The always-on host changes:
 
 | Feature | What it does | Where | Maturity |
 |---|---|---|---|
-| Mood override | With no human alive a flee becomes a hunt; never two flees in a row | wraps aiUpdateMood 800E8A84; `src/vplus/fixes.c:5437-5459` | shipped |
+| Mood override | In custom matches and Survival only: with no human alive a flee becomes a hunt; never two flees in a row | wraps aiUpdateMood 800E8A84; `src/vplus/fixes.c:5437-5459` | shipped |
 | Challenge/Survival pack | Every car hunts, backing off only below 30% HP | `src/vplus/fixes.c:3463-3550` | shipped |
 | Give-up rule | After 8 route points without a 10% gain or damage, the target is skipped for 600 VBlanks unless within 1,500 | `src/vplus/fixes.c:2112-2160` | shipped |
 | AI lives | Respawn after 7 s at the farthest start point, with 2 s of shield | `src/vplus/fixes.c:3248-3458` | shipped |
-| AI vs AI | Shots aim at the car's own target, no off-screen throttle, full damage | 80109F94, 8010A2AC, 8011B7D8; `src/profile/feat_hooks.c:282-283`; `decomp/files/src/port/port_ai.c:14-66` | shipped |
+| AI vs AI | Only when computer cars fight each other (teams, spectating, Everyone equal, Juggernaut, Hunted, Gun Game; not Survival): shots aim at the car's own target, no off-screen throttle, full damage | 80109F94, 8010A2AC, 8011B7D8; `src/vplus/fixes.c:4663-4668`; `src/profile/feat_hooks.c:282-283`; `decomp/files/src/port/port_ai.c:14-66` | shipped |
 | Burning wrecks | A dead AI's wreck is judged by the nearest player | wraps 800E75F4; `src/vplus/fixes.c:8418-8440` | shipped |
 | Secret-arena AI | New routes; New York roof rules on Roof Tops | `src/vplus/secret_routes.c:1-146` | shipped |
 | Fire-timer clamp | Levels above 8 read as 7 in aiMovementUpdate | `src/mods/mod_arena.c:272-285`; `src/vplus/secret_routes.c:119-139` | shipped |
@@ -187,7 +187,7 @@ Sources: `src/vplus/fixes.c:2863-2885`, `src/vplus/fixes.c:3607-3622`, `src/vplu
 | 2 | away: the route node farthest from the target, dropping mines |
 | 3 | a random route node |
 
-`src/vplus/fixes.c:5437-5438` calls state 3 "flee", which conflicts with this table. A mood is re-rolled when its clock reaches the duration. A hunt lasts the value at +0x582, which is stats +0x86 (`src/vplus/fixes.c:5456-5458`). The retail pack director keeps about three cars hunting and sends the rest away or roaming (`src/vplus/fixes.c:3467-3468`). Its mechanism is not visible in this archive.
+`src/vplus/fixes.c:5437-5438` calls state 3 "flee", which conflicts with this table. A mood is re-rolled when its clock reaches the duration. A hunt lasts the value at +0x582, which is stats +0x86 (`src/vplus/fixes.c:5456-5458`). The retail pack director keeps about three cars hunting and sends the rest away or roaming (`src/vplus/fixes.c:3469-3470`). Its mechanism is not visible in this archive.
 
 **Personality** (`src/mods/mods.c:175-189`, `assets/mods/characters/_TEMPLATE/GUIDE.txt:144-163`):
 
