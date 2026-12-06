@@ -1,0 +1,603 @@
+# Pilot 07: draw order, car flicker, near polygons and depth in the 1997 PC exe
+
+**Verdict: the PC exe keeps the PlayStation's draw order almost unchanged, so the car-flicker cause carries over
+exactly. The near-polygon cutting does not carry over, and the Direct3D path already has real per-vertex depth that
+is never used.** The PC sorts every polygon into one of 4096 ordering-table slots. There are two tables, swapped each
+frame. The slot comes from the polygon's deepest view-space z, after the mesh entry's shift (`+0x10` of a 32-byte
+entry), through the same piecewise slot formula that OpenTM2 documents, constant for constant (`0x48F798`). The
+Direct3D path draws the table from slot 4095 down to slot 0 (painter's order). Inside one slot, the last primitive
+added is drawn first. So two car parts whose deepest corners fall into the same slot swap order as the car turns,
+which is the PS1's car flicker (D11). The PC does not cut near polygons at screen-space midpoints. It clips every
+polygon in 3D, in floating point, against a near plane at z = 0.1, four side planes and an optional far plane
+(`0x48F59C`). So the tunnel seam (D1) is not a T-junction made by near cutting. Each Direct3D vertex gets
+`sz` = view z and `rhw` = 1/z (`0x491511`, `0x49156A`), but no Z-buffer surface is ever created, and the Z render
+states are set to off (`ZENABLE` 0, `ZWRITEENABLE` 0, `ZFUNC` 4). The PS1 caps were not found in the PC exe: no
+280-entry limit, no 0x17CF0-byte buffer and no 4800 far value. The PC has its own far plane, set by the graphics
+options to 300, 500 or 65536, and a texture distance of 5000, 7500 or 10000.
+
+This was a desk check made on 2026-12-06, the seventh Rosetta pilot. The exe was disassembled, never run, and nothing
+was patched. The in-game checks are listed under [Next steps](#next-steps).
+
+## What was examined
+
+| Item | Value |
+|---|---|
+| File | the x97n test-kit exe, `TM2_V148x97n_windowed.exe` (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
+| Build | Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000`. The only DirectX import is `DDRAW.dll!DirectDrawCreate`; Direct3D is reached through `QueryInterface` |
+| Code read | The renderer layer `0x4B3000`-`0x4B7FFF` (DirectDraw, Direct3D, render states, the table walk and the primitive dispatcher); the libgpu-like wrappers `0x496300`-`0x4968FF`; the model emitter `0x48E9B8`-`0x48F59B` with its helpers `0x48C62C`, `0x48C890`, `0x48F59C`, `0x48F798` and the Direct3D emit `0x491018`; the view draw `0x46A4F8`; the table set-up `0x46CBFC`; the graphics-option handlers from `0x46B9A2` |
+| Method | Static only, with Python, `pefile` and `capstone`: a linear disassembly of `BEGTEXT` and of the mod's code sections, direct-call cross-references, the DirectX interface IDs and their code references, and a list of every COM call `call [reg + offset]` with the values pushed before it. The scripts are in [`tools/`](tools/) (`draw_*.py`) |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `src/vplus/precise.c:1-9,14,17-21,66-79` (near pass, slot of a polygon, finer slots); `src/runtime/gpu.c:322-324,336-337,392` (depth test, slot-to-distance, slot bias); `src/vplus/interp.c:473,655` (ClearOTagR, DrawOTag); `src/vplus/hud_styles.c:649-657` (depth to slot); `src/vplus/port_config.c:178-186` (the game's four tables); `docs/RENDER_PLAN.md:42-54` (far, caps, GTE limits, fog), `:61-63` (near polygons), `:118,143` (far steps, mapping range), `:298-311` (the depth buffer). The TM2-Decomp itself was not attached |
+| Searched for | `cmp` against 70 (`0x46`) and 20 (`0x14`) and the floats 70.0 and 20.0 in `0x488000`-`0x4967FF`; the caps 280 (`0x118`), 198/200 (`0xC6`/`0xC8`) and `0x17CF0`; 4800 (`0x12C0`) and 500 (`0x1F4`) as far values; `DDSCAPS_ZBUFFER` (`0x20000`) and `DDSD_ZBUFFERBITDEPTH` (`0x40`); every reader and writer of the Z-state globals; every `SetRenderState` state id in the stock and mod code |
+
+## Findings
+
+| Id | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
+|---|---|---|---|---|
+| F1 | The PS1 draws through the GPU's ordering table: ClearOTagR of 4096 slots, DrawOTag from the last slot (`src/vplus/interp.c:473,655`) | Direct3D layer `0x4B3000`-`0x4B7FFF`; renderer flag `0xC85008` | HAL device IID `0x4E5594` copied at `0x4B3F4E`; `IDirect3D2` from `QueryInterface` at `0x4B5C8F`; `CreateDevice` at `0x4B5E1C`; the flag is set to 1 at `0x4B3F8D` and read by `0x4B5F60` and `0x4958AC` | high |
+| F2 | The PS1 has no depth buffer; OpenTM2 adds a D32 1/w buffer (`docs/RENDER_PLAN.md:298-303`) | Z states `0xC84F94` (`ZENABLE`), `0xC84F98` (`ZWRITEENABLE`), `0xC84F9C` (`ZFUNC`) | Set once at `0x4B5C34`-`0x4B5C40` to 0, 0 and 4, and sent at `0x4B6015`-`0x4B6048` (`push 7`/`0xe`/`0x17; call [edx+0x5c]`); no other reference in stock or mod code | high |
+| F3 | (as F2) | Surface wrapper `0x4B4828`; viewport set-up `0x4B5E50`-`0x4B5ECA` | The wrapper sets `dwFlags` 1 or 7 (plus `0x20`), never `0x40`; its 9 callers ask for caps `0x800`, `0x4218`, `0x218`, `0x200` and the mod's `0x800`/`0x2800`/`0x6000`, never `0x20000`. The viewport has `dvMinZ` 0, `dvMaxZ` 1.0 | high |
+| F4 | The game's four ordering tables of `0x4000` bytes at `0x801E5A8C` (`src/vplus/port_config.c:178-186`); 4096 slots (`interp.c:473`) | Table structs `0x510E70` and `0x518E80` (`0x8010` bytes each); heads `0x58291C` and `0x58691C`; current table `0x4E7C68` | `+0` heads pointer (4096 x 4 bytes), `+0x4004` tails (inline), `+0x8004` packet start, `+0x8008` cursor, `+0x800C` end (`0x46CBFC`). Swapped each frame at `0x46A66D` (`lea eax, [edx+0x8010]`) | high |
+| F5 | ClearOTagR links each slot to the one below and ends at 0 (`interp.c:473`) | ClearOTagR `0x496718`; forward ClearOTag `0x496774`; chooser `0x4966D8`; addPrim `0x4966CC` (LIFO), `0x496680` (by mode) | `mov [edx+esi], edi` (slot i points to slot i-1), slot 0 = 0, and tails written for every slot; addPrim `mov ebx,[eax]; mov [edx],ebx; mov [eax],edx` puts the new primitive at the head | high |
+| F6 | DrawOTag starts at `OT + 4095*4` (`interp.c:655`): far slots first | DrawOTag `0x49681C`; Direct3D walk `0x4B6780` (entry hooked by the mod: `jmp 0x12C2000`) | `mov esi, 0xfff; lea ecx, [edx+0x3ff8]` and the displaced `lea ebx, [edx+0x3ffc]`: slot 4095 down to 0, each slot's list from its head (last added first). The software walk goes slot 0 up to 4094 | high (Direct3D); medium (software) |
+| F7 | The emitter `800CDC54` takes 32-byte mesh entries with the shift at `+0x10` (`src/vplus/precise.c:17-19`); `a1` = entries, `a2` = count (`precise.c:66-72`) | Emitter `0x48E9B8` (wrapper `0x48E9A8`; callers `0x4A1046`, `0x4A118B`) | `EAX` = table, `EDX` = entries, `EBX` = count, `ECX` = matrices; `add edi, 0x20` per entry (`0x48F571`); `mov eax, [eax+0x10]` then `1 << shift` and `fld1; fdivrp` give 2^-shift (`0x48EB46`); x, y and z are multiplied by it (`0x48F059`) | high |
+| F8 | The slot is the polygon's deepest SZ >> its entry's shift (`precise.c:18`) | Depth key `0x9F7D58`, written at `0x48F2DE`-`0x48F2EA` | The largest z of the clipped polygon (`fld [edx+8]; fcomp [0x9f7d1c]`), stored with `fistp`. Overrides: primitive `+0x1A` bits `0x7FF8` (fixed key from `+0x18`) and an object depth; both set `0x9F7D48` = 1 | high |
+| F9 | Slot = z below 1024; then `(z-1024)>>2 + 1024`, `(z-4096)>>3 + 1792`, `(z-16384)>>5 + 3328`; at most 4094; good to about 40,959 units (`src/runtime/gpu.c:336-337`, `src/vplus/hud_styles.c:653-656`, `docs/RENDER_PLAN.md:50-51`) | Slot function `0x48F798` | The same bands and offsets (`0x400`, `0x1000`, `0x4000`; `sar 2`/`3`/`5`; `+0x400`, `+0x700`, `+0xD00`), clamp `0xFFE`. Keys below 1024 get a per-primitive bias `[0x9F7D50]`; fixed keys are clamped to 1..4094 | high |
+| F10 | (as F8 and F9) | Direct3D slot insert `0x491656`-`0x491677`; 6 callers of `0x48F798` | `mov eax, [0x9f7d58]; call 0x48f798; lea edx, [eax*4]; ... add eax, edx; call 0x4966cc` | high |
+| F11 | Polygons nearer than 70 (20 in split screen) go to `renderNearPolys`, which cuts them at screen-space midpoints from integer coordinates (`src/vplus/precise.c:3-5`, `docs/RENDER_PLAN.md:61-63`) | Clipper `0x48F59C`, called at `0x48F12C`-`0x48F21B` | Sutherland-Hodgman in 3D floats: near z >= 0.1 (vertex `+0x28` = `0x3dcccccd`), x and y within z, far z <= `[0x4E82B4]` when `[0x9F7CFC]` is set; a polygon whose largest z is 1.0 or less is dropped (`0x48F0FF`) | high |
+| F12 | The GTE writes integer screen coordinates; SZ saturates at 65535 (`docs/RENDER_PLAN.md:52-53,57-59`) | Projection `0x48C890` | `fld [eax+8]; fld1; fdivrp` = 1/z stored at `+0x30`; sx = x * `[0x9F7818]` * (1/z) + `[0x9F7810]`, sy likewise with `0x9F781C`/`0x9F7814`; z = 0 is replaced by 1.0 | high |
+| F13 | OpenTM2 keeps float depth per vertex for its depth buffer (`docs/RENDER_PLAN.md:298-303`) | Direct3D vertex fill `0x4914FA`-`0x49162F`; DrawPrimitive `0x4B6968` | 32-byte D3DTLVERTEX: `sx`, `sy`, `sz` = the vertex's scaled view z (`fld [edi+8]; fstp [ecx+8]`), `rhw` = 1/z (`mov ebp,[edi+0x30]; mov [ecx+0xc],ebp`), colour, `tu`, `tv`; drawn as `D3DPT_TRIANGLEFAN` (6) of `D3DVT_TLVERTEX` (3) | high |
+| F14 | The sky and backdrops (slots 4090-4095) and polygons without float depth are drawn in order, without the depth test (`src/runtime/gpu.c:322-324`, `docs/RENDER_PLAN.md:300-302`) | Dispatcher `0x4B67D0` code `0x20`; 2D quad `0x4B64D0` | Code `0x20` (flat triangle) writes `sz` 0.1 (`mov esi, 0x3dcccccd`) and `rhw` 10.0 (`mov edx, 0x41200000`) for every vertex; the 2D quad zeroes its vertices (`sz` 0) and writes `rhw` 1.0 | high |
+| F15 | Each view has its own 3D table; "the HUDs have their own" (`src/vplus/port_config.c:178-180`) | View draw `0x46A4F8` (caller `0x46A6C8`) | One BeginScene (`0x49632C`) and EndScene (`0x49635C`); the table is cleared (`edx = 0x1000`), two renderable lists are emitted into it, then one DrawOTag (`0x46A5DC`). If `[view+0xF8C]` is set, the first list is drawn and the table cleared before the second | medium |
+| F16 | Far = 4800 world units, the mirror's far = 500; there is no fog (`docs/RENDER_PLAN.md:42-44,54`) | Far `0x4E82B4` (set by `0x48E97C`); texture flag `0x4E82B8` and distance `0x4E82BC` | The graphics options set far 300, 500 or 65536 with texture distance 5000, 7500 or 10000 (flag 1, 1, 0); the far value goes into every vertex (`+0x2C`) for the far plane; DGROUP holds 5000.0 before any option is chosen | medium |
+| F17 | One 0x17CF0-byte packet buffer per frame; 280 mesh entries per view; 198/200 matrix slots (`docs/RENDER_PLAN.md:49-50`) | Mod hooks in `0x46CBFC` (`0x46CC01` -> `0xE11200` and three more) | The mod allocates 32 MB, 16 MB per table; its fallback restores `0x520E9C` and `0x551BDC` with `0x30CF0` bytes each (the stock buffers, inferred). The emitters never read the end pointer `+0x800C` | medium |
+
+### F1. The Direct3D renderer and its flag
+
+```
+004b3f4e  mov esi, 0x4e5594        ; IID_IDirect3DHALDevice
+004b3f53  lea edi, [ebp + 0x34]    ; the device GUID in the renderer context
+004b3f56  ...rep movsd
+004b5c8f  push 0x4e5564            ; IID_IDirect3D2
+004b5c94  ...call dword ptr [edx]  ; IDirectDraw2::QueryInterface
+004b5e1c  call dword ptr [ebx + 0x20]   ; IDirect3D2::CreateDevice(&guid, surface, &device)
+004b5f60  mov eax, dword ptr [0xc85008] ; "Direct3D in use" (set to 1 at 0x4B3F8D)
+```
+
+- **Why it matters.** Every draw decision below branches on this flag. `0x4958AC` returns it as a bool, and
+  DrawOTag, DrawPrim, ClearOTag and addPrim test it.
+- **Only the HAL device.** The interface-ID scan (`tools/draw_dxguids.py`) finds code references only to
+  `IDirectDraw2`, `IDirectDrawSurface2`, `IDirect3D2`, `IDirect3DHALDevice` and the two texture IDs. The RGB, ramp
+  and MMX software devices are never asked for. The software renderer is the game's own (F6).
+- **The context.** The renderer object is at `0xC84840`. The device pointer is at context `+0x28`, the viewport at
+  `+0x2C`.
+
+### F2. The Z states are set to off
+
+```
+004b5c03  mov ebp, 4
+004b5c10  xor esi, esi
+004b5c34  mov dword ptr [0xc84f94], esi    ; ZENABLE default = 0
+004b5c3a  mov dword ptr [0xc84f98], esi    ; ZWRITEENABLE default = 0
+004b5c40  mov dword ptr [0xc84f9c], ebp    ; ZFUNC default = 4 (D3DCMP_LESSEQUAL)
+...
+004b6015  mov edi, dword ptr [0xc84f94]
+004b601b  push edi
+004b601f  push 7                            ; D3DRENDERSTATE_ZENABLE
+004b6024  call dword ptr [edx + 0x5c]       ; IDirect3DDevice2::SetRenderState
+004b6027  mov ebp, dword ptr [0xc84f98]
+004b6031  push 0xe                          ; D3DRENDERSTATE_ZWRITEENABLE
+004b6036  call dword ptr [edx + 0x5c]
+004b6039  mov ecx, dword ptr [0xc84f9c]
+004b6043  push 0x17                         ; D3DRENDERSTATE_ZFUNC
+004b6048  call dword ptr [edx + 0x5c]
+```
+
+- **Why it matches.** The state ids are the DirectX 5 enum values (`ZENABLE` 7, `ZWRITEENABLE` 14, `ZFUNC` 23). The
+  defaults come from the init `0x4B5BF0`, which first clears the `0x6C`-byte block at `0xC84F74`.
+- **Nothing turns them on.** These three instructions are the only references to `0xC84F94`, `0xC84F98` and
+  `0xC84F9C` in the stock code and in the mod's sections. The block's base `0xC84F74` is loaded only for the clear.
+- **The other states** sent by the same function `0x4B5FC8`: `SHADEMODE`, `TEXTUREPERSPECTIVE`, `FILLMODE`,
+  `DITHERENABLE`, `SPECULARENABLE`, `ANTIALIAS`, `CULLMODE` = 1 (none), `TEXTUREMAG`/`TEXTUREMIN`,
+  `TEXTUREMAPBLEND`, `BLENDENABLE` and `COLORKEYENABLE` (the last one patched by the mod at `0x4B60E8`).
+  `FOGENABLE` is never set anywhere, in the stock or the mod code (`tools/draw_vtcalls.py`).
+
+### F3. No Z-buffer surface is created
+
+```
+004b4828  ...sub esp, 0x6c                  ; a DDSURFACEDESC on the stack
+004b4865  mov dword ptr [esp + 4], 1        ; dwFlags = DDSD_CAPS
+004b486f  mov ebx, 7                        ;   or DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH
+004b4880  call 0xe1a330                     ; the mod's hook
+004b488a  or byte ptr [esp + 4], 0x20       ;   plus DDSD_BACKBUFFERCOUNT
+004b489d  call dword ptr [esi + 0x18]       ; IDirectDraw2::CreateSurface
+...
+004b491f  or ax, 0x4218                     ; caller: PRIMARY | FLIP | COMPLEX | 3DDEVICE | VIDEOMEMORY
+004b5e7a  mov eax, 0xbf800000               ; viewport dvClipX = -1.0
+004b5ea1  mov ecx, 0x3f800000
+004b5ea7  mov dword ptr [esp + 0x28], edi   ; dvMinZ = 0
+004b5eab  mov dword ptr [esp + 0x2c], ecx   ; dvMaxZ = 1.0
+004b5eb9  call dword ptr [ebx + 0x44]       ; IDirect3DViewport2::SetViewport2
+```
+
+- **Why it matters.** A depth test needs a Z surface attached to the render target. The only `CreateSurface` call in
+  the stock code is in this wrapper. It never sets `DDSD_ZBUFFERBITDEPTH` (`0x40`), and its 9 callers pass the caps
+  `0x800` (system memory, 4 sites), `0x4218`/`0x218` (the flipping primary), `0x200` (the windowed primary), and, for
+  the windowed back buffer, a value from the mod's `0xE1A500`: `0x800`, `0x2800` or `0x6000`. None has
+  `DDSCAPS_ZBUFFER` (`0x20000`).
+- **Searched.** The only `0x20000` immediate in the stock code is an unrelated compare in the emitter
+  (`0x48EC21`). The only one in the mod's code is the size of a 128 KB colour table (`0x12C9EA6`, a 65536-entry
+  16-bit colour lookup).
+
+### F4. Two ordering tables of 4096 slots, swapped every frame
+
+```
+0046cc0b  mov ecx, 0x58291c                 ; heads of table A (16 KB)
+0046cc10  mov esi, 0x58691c                 ; heads of table B (16 KB)
+0046cc1a  mov dword ptr [0x518e74], edx     ; A +0x8004 = packet start (from the mod's 0xE11200)
+0046cc20  mov dword ptr [0x520e84], ebx     ; B +0x8004
+0046cc26  mov dword ptr [0x510e70], ecx     ; A +0 = heads
+0046cc32  mov dword ptr [0x518e80], esi     ; B +0 = heads
+0046cc38  mov dword ptr [0x518e7c], eax     ; A +0x800C = packet end
+0046cc43  mov dword ptr [0x4e7c68], edi     ; current table = A
+...
+0046a66d  cmp eax, edx                      ; the current table is A?
+0046a671  lea eax, [edx + 0x8010]           ;   then B
+0046a679  mov eax, edx                      ;   else A
+```
+
+- **Why it matches.** OpenTM2's PS1 tables are `0x4000` bytes, 4096 slots of 4 bytes (`port_config.c:178-186`,
+  `interp.c:473`). The PC heads arrays are the same size. The PS1 port has four tables (two views, double-buffered);
+  the PC has two, swapped each frame by the scene renderer.
+- **The struct.** `+0` heads pointer; `+0x4004` the tails array (4096 x 4 bytes, inside the struct, used by the
+  software path); `+0x8004` packet start; `+0x8008` packet cursor; `+0x800C` packet end. Total `0x8010` bytes.
+- **What follows the heads.** Other data starts right after table B's heads (`0x58A91C`, and `0x58A944` is one of
+  the test kit's addresses), so the heads arrays cannot grow in place.
+
+### F5. ClearOTagR and the two addPrim versions
+
+```
+00496718  ...                               ; ClearOTagR(table, n)   (n = 0x1000)
+0049673c  lea edi, [esi + ecx]              ; &heads[i-1]
+0049673f  mov dword ptr [edx + esi], edi    ; heads[i] = &heads[i-1]
+0049674b  mov dword ptr [edx + ebx + 0x4004], esi   ; tails[i] = &heads[i]
+00496759  mov dword ptr [edx], 0            ; heads[0] = 0
+...
+004966cc  push ebx                          ; addPrim(slot, packet), Direct3D
+004966cd  mov ebx, dword ptr [eax]
+004966cf  mov dword ptr [edx], ebx          ; packet->next = slot's old head
+004966d1  mov dword ptr [eax], edx          ; slot's head = packet
+```
+
+- **Why it matches.** This is the PS1 library's reverse clear: each slot points to the slot below, and slot 0 ends
+  the chain. OpenTM2 calls ClearOTagR with 4096 (`interp.c:473`).
+- **Which clear.** `0x4966D8` and `0x4966F8` call `0x496718` in Direct3D mode and the forward `0x496774` (slot i
+  points to slot i+1) in software mode. Callers pass `EDX = 0x1000` at `0x46A547`, `0x46A595` and `0x46C825`.
+- **Which insert.** The Direct3D emit calls the head insert `0x4966CC` directly. `0x496680` picks by mode: head
+  insert in Direct3D, tail append through the tails array in software mode.
+- **What this means for D11.** With a head insert, the primitives of one slot are drawn in the reverse of the order
+  they were added.
+
+### F6. DrawOTag: Direct3D draws slot 4095 first
+
+```
+0049681c  ...                               ; DrawOTag(heads)
+00496822  call 0x4958ac                     ; Direct3D in use?
+0049686f  call 0x496380                     ;   yes: 0x496380 -> 0x4B6780
+0049682b  call 0x4961b8                     ;   no: lock, walk slot 0 .. 0xFFE, rasterize 0x4AD874, unlock
+00496852  cmp ecx, 0xfff
+...
+004b6780  jmp 0x12c2000                     ; the mod's hook: pushal; call 0x12C2020; popal; then the
+                                            ; displaced push ebx/ecx/esi/ebp; lea ebx, [edx + 0x3ffc]
+004b678a  mov esi, 0xfff                    ; 4095 slots to go
+004b678f  lea ecx, [edx + 0x3ff8]           ; &heads[4094]: the end marker of slot 4095's list
+004b67a3  mov edx, dword ptr [ebx]
+004b67a5  cmp ecx, edx                      ; reached the next slot's head? then the slot is done
+004b67a9  cmp ebp, edx                      ; reached 0? (ebp = 0) also done
+004b67b7  mov ebx, edx                      ; the next packet
+004b67bd  mov eax, 0xc84840
+004b67c2  call 0x4b67d0                     ; draw it (the primitive dispatcher)
+004b6799  mov ebx, ecx                      ; next slot down
+004b679b  dec esi
+004b679c  sub ecx, 4
+```
+
+- **Why it matches.** OpenTM2 starts DrawOTag at `OT + 4095*4` (`interp.c:655`). The PC walk starts at the same
+  entry and goes down, so the farthest slot is drawn first and slot 0 (nearest) last.
+- **Callers.** DrawOTag `0x49681C` is called by the view draw (`0x46A59A`, `0x46A5DC`, F15).
+- **The software path** walks the forward table from slot 0 (near) up to slot 4094 (far), drawing each slot's list
+  in the order the primitives were added. Near-to-far drawing only works if the software rasterizer `0x4AD874` skips
+  pixels it has already covered. That was not checked (lead).
+- **The mod's hook** at the walk's entry (`0x12C2020`) runs before every Direct3D walk. A change to the walk must keep
+  the displaced instructions at `0x12C2007`-`0x12C2011`.
+
+### F7. The model emitter and the entry shift
+
+```
+0048e9b8  ...                               ; emitter(EAX = table, EDX = entries, EBX = count, ECX = matrices)
+0048eb46  mov eax, dword ptr [eax + 0x10]   ; the entry's shift
+0048eb49  mov dword ptr [0x9f7cc0], eax
+0048eb4e  mov eax, 1
+0048eb53  mov cl, byte ptr [0x9f7cc0]
+0048eb59  shl eax, cl                       ; 1 << shift
+0048eb5f  fild dword ptr [esp + 0x64]
+0048eb63  fld1
+0048eb65  fdivrp st(1)                      ; 1 / (1 << shift)
+0048eb6d  fstp dword ptr [0x9f7d14]
+...
+0048f04e  call 0x48c62c                     ; transform a vertex (float 3x3 matrix + offset)
+0048f059  fld dword ptr [0x9f7d14]
+0048f061  fmul dword ptr [eax]              ; x *= 2^-shift
+0048f06d  fmul dword ptr [eax + 4]          ; y *= 2^-shift
+0048f079  fmul dword ptr [eax + 8]          ; z *= 2^-shift
+...
+0048f571  add edi, 0x20                     ; next 32-byte entry
+0048f58e  mov dword ptr [edx + 0x8008], eax ; store the packet cursor back in the table
+```
+
+- **Why it matches.** OpenTM2 describes the PS1 emitter's entries as 32 bytes with the shift at `+0x10`
+  (`precise.c:17-19`), and reads the entries and the count from `a1` and `a2` (`precise.c:66-72`). The PC emitter has
+  the same entry size, the same shift field, and takes the entries and the count as its second and third arguments.
+- **One difference that matters.** The PS1 shifts only the depth (SZ >> shift). The PC multiplies x, y and z by
+  2^-shift before clipping and projecting. The screen position does not change (x/z is the same), but the near plane,
+  the far plane, the drop test (F11) and the vertex depth (F13) are all in these scaled units. So lowering an entry's
+  shift on the PC, as OpenTM2 does for the car select (`precise.c:66-74`), would also move the clip planes.
+- **Other entry fields.** `+0` mesh (vertices `[mesh+4]`, primitives `[mesh+0xC]`), `+0x14` object, `+0x18` matrix
+  index (`imul eax, edx, 0x30` at `0x48EB02`).
+
+### F8. The depth key is the polygon's deepest z
+
+```
+0048f23b  test word ptr [eax + 0x1a], 0x7ff8   ; a fixed depth in the primitive?
+0048f243  mov eax, dword ptr [eax + 0x18]
+0048f246  add eax, eax
+0048f248  shr eax, 0x14                        ;   key = bits 19-30 of +0x18
+0048f250  mov dword ptr [0x9f7d48], 1          ;   "fixed" flag
+0048f265  mov ebx, dword ptr [ebx + 0x14]      ; else an object-wide fixed depth, if not 0
+0048f281  ...max = 0, min = 32768.0
+0048f29c  fld dword ptr [edx + 8]              ; each vertex of the clipped polygon
+0048f29f  fcomp dword ptr [0x9f7d1c]
+0048f2ad  mov dword ptr [0x9f7d1c], eax        ;   keep the largest z
+0048f2de  push 0x9f7d58
+0048f2e3  fld dword ptr [0x9f7d1c]
+0048f2e9  pop eax
+0048f2ea  fistp dword ptr [eax]                ; key = round(largest z)
+```
+
+- **Why it matches.** OpenTM2: "the emitter's slot is the polygon's deepest SZ >> its mesh entry's shift"
+  (`precise.c:18`). The PC key is the largest scaled z, which is z >> shift in floating point.
+- **Rounding.** The main emitter rounds with the current FPU mode. The two other emitters (`0x489E9F`-`0x489EC2`,
+  `0x48B218`-`0x48B23B`) truncate (helper `0x4979A2` sets the rounding bits) and then `sar eax, cl` by the shift.
+- **The flag `0x9F7D48`** is cleared for each primitive (`0x48ECF9`) and makes the slot function treat the key as a
+  plain slot number (F9).
+
+### F9. The slot function is OpenTM2's piecewise mapping
+
+```
+0048f798  push ebx
+0048f799  mov ebx, dword ptr [0x9f7d48]   ; fixed key?
+0048f7a5  cmp eax, 0xfff                  ;   then clamp to 1..0xFFE
+0048f7c0  cmp eax, 0x400                  ; key < 1024:
+0048f7cb  test byte ptr [0xc846d9], 0x20
+0048f7d4  mov edx, dword ptr [0x9f7d50]   ;   slot = key + bias (at least 1)
+0048f7da  add edx, eax
+0048f7e8  cmp eax, 0x1000                 ; key < 4096:
+0048f7ef  sub eax, 0x400
+0048f7f4  sar eax, 2
+0048f7f7  lea edx, [eax + 0x400]          ;   slot = (key - 1024) / 4 + 1024
+0048f7ff  cmp eax, 0x4000                 ; key < 16384:
+0048f806  sub eax, 0x1000
+0048f80b  sar eax, 3
+0048f80e  lea edx, [eax + 0x700]          ;   slot = (key - 4096) / 8 + 1792
+0048f816  sub eax, 0x4000
+0048f81b  sar eax, 5
+0048f81e  lea edx, [eax + 0xd00]          ; else slot = (key - 16384) / 32 + 3328
+0048f824  cmp edx, 0xfff
+0048f830  mov eax, 0xffe                  ; at most 4094
+```
+
+- **Why it matches.** OpenTM2's forward formula (`hud_styles.c:655-656`) and its slot-to-distance inverse
+  (`gpu.c:336-337`) use exactly these constants: 1024, 4096, 16384; shifts 2, 3, 5; offsets 1024, 1792, 3328; the
+  limit 4094. The last slot, 4094, is reached at a key of about 40,896, which matches OpenTM2's "good to about 40,959
+  units" (`RENDER_PLAN.md:50-51,143`).
+- **One nuance.** In OpenTM2's own model drawing, the bands apply only when its far-distance option is on
+  (`hud_styles.c:654`). The PC applies them always.
+- **The bias.** For keys below 1024, a signed 6-bit value from the primitive word (`shl edx, 0x13; sar edx, 0x1a` at
+  `0x48ED73`) is added, unless bit `0x20` of `0xC846D9` is set. It works like OpenTM2's note that near slots "hold a
+  decal's bias of up to 32 slots" (`gpu.c:333`).
+- **Slot size.** Below 1024 a slot is one key unit. OpenTM2 says a slot is 8 depth units at the world shift 3, and
+  a car takes only about 25 slots (`precise.c:18-19`).
+
+### F10. The slot insert
+
+```
+00491656  mov eax, dword ptr [0x9f7d58]   ; the key
+00491661  call 0x48f798                   ; -> slot
+00491666  lea edx, [eax*4]
+0049166d  mov eax, dword ptr [esp + 0x24] ; the table struct
+00491671  mov eax, dword ptr [eax]        ; its heads
+00491673  add eax, edx                    ; &heads[slot]
+00491675  mov edx, ebx                    ; the packet
+00491677  call 0x4966cc                   ; head insert (F5)
+0049167c  jmp 0x12ab800                   ; the mod's hook (level 8: extra packets)
+```
+
+- **Why it matters.** This is the one place where a Direct3D polygon gets its slot. A fix for D11 goes here or into
+  `0x4966CC`.
+- **The other callers** of `0x48F798` are the software emit paths (`0x48FE48`, `0x49017A`, `0x490224`) and two more
+  sites in `0x491018` (`0x491101`, `0x491271`, lines and special primitives).
+- **The mod's hook** at `0x49167C` adds code-`0x82` packets for a list of primitives when the level id
+  `[0x624EC7]` is 8. Its purpose was not traced.
+
+### F11. 3D clipping replaces near-polygon cutting
+
+```
+0048f0ff  cmp dword ptr [0x9f7d1c], 0x3f800000  ; largest z <= 1.0?
+0048f109  jle 0x48f539                          ;   then drop the polygon
+0048f12c  push 1
+0048f12e  mov ebx, 2                            ; coordinate 2 = z
+0048f133  mov ecx, 0xa                          ; coordinate 10 = vertex +0x28 = 0.1
+0048f14b  call 0x48f59c                         ; keep z - 0.1 >= 0
+0048f16f  xor ecx, ecx                          ; then z - x >= 0 and z + x >= 0,
+0048f1ab  mov ecx, 1                            ;      z - y >= 0 and z + y >= 0
+0048f1fb  cmp dword ptr [0x9f7cfc], 0           ; far plane on for this object?
+0048f206  mov ecx, 2
+0048f20b  mov ebx, 0xb                          ;   keep (vertex +0x2C = far) - z >= 0
+...
+0048f5d4  fld dword ptr [esi]                   ; distance = v[ebx] - v[ecx]  (or + for push -1)
+0048f5d6  fsub dword ptr [ebp]
+0048f6f0  mov dword ptr [edx + 0x28], 0x3dcccccd ; a new vertex gets near = 0.1
+0048f6f7  mov eax, dword ptr [0x4e82b4]          ;   and far = [0x4E82B4]
+```
+
+- **Why it is different.** On the PS1, polygons nearer than 70 (20 in split screen) are cut at screen-space midpoints
+  from integer coordinates (`precise.c:3-5`, `RENDER_PLAN.md:61-63`). The PC has no such pass. It clips each polygon
+  against planes in view space, in floats, before the projection.
+- **No cracks from clipping.** The clipper computes a new vertex from the inside vertex of the cut edge (branches
+  `0x48F680` and `0x48F6B6`). Two neighbouring polygons share the edge's two vertices, so they get the same new vertex.
+  A near clip cannot open a seam between them.
+- **Units.** All planes are in the scaled units of F7. The near plane is z = 0.1 scaled units, and every vertex gets
+  0.1 at `+0x28` (`0x48EDC0`, `0x48EF67`).
+
+### F12. The projection keeps float depth
+
+```
+0048c890  test dword ptr [eax + 8], 0x7fffffff  ; z == 0?
+0048c899  mov dword ptr [eax + 8], 0x3f800000   ;   then use 1.0
+0048c8a0  fld dword ptr [eax + 8]
+0048c8a3  fld1
+0048c8a5  fdivrp st(1)                          ; 1/z
+0048c8a9  fmul dword ptr [0x9f7818]             ; x * scale x
+0048c8b2  fmul dword ptr [0x9f781c]             ; y * scale y
+0048c8ba  fstp dword ptr [eax + 0x30]           ; 1/z kept at +0x30
+0048c8d7  fstp dword ptr [eax + 0x14]           ; sx = x * sx_scale / z + [0x9F7810]
+0048c8da  fstp dword ptr [eax + 0x18]           ; sy = y * sy_scale / z + [0x9F7814]
+```
+
+- **Why it matters.** The PS1 GTE produces integer screen coordinates and saturates SZ at 65535
+  (`RENDER_PLAN.md:52-53,57-59`). The PC computes screen positions and 1/z in floats, with no saturation, so it has
+  neither the wobble nor the GTE's range limit.
+- **The centre.** The test kit's desk test already knows `0x9F7800`/`0x9F7804` as half the render size; the
+  projection adds `0x9F7810`/`0x9F7814`.
+
+### F13. The Direct3D vertex already carries depth
+
+```
+004914fa  mov edx, dword ptr [edi + 0x14]
+004914fd  mov dword ptr [ecx], edx               ; sx
+00491502  mov edx, dword ptr [edi + 0x18]
+00491505  mov dword ptr [ecx + 4], edx           ; sy
+00491511  fld dword ptr [edi + 8]
+00491514  fstp dword ptr [ecx + 8]               ; sz = scaled view z (0.1 .. far), not 0..1
+00491530  fstp dword ptr [ecx + 0x18]            ; tu
+0049155a  fstp dword ptr [ecx + 0x1c]            ; tv
+0049156a  mov ebp, dword ptr [edi + 0x30]
+0049156d  mov dword ptr [ecx + 0xc], ebp         ; rhw = 1/z
+00491579  mov dword ptr [ecx + 0x10], 0x3c000000 ; colour for flag-2 polygons; else rgb | 0xFF000000 (or 0x80000000)
+0049162f  add ecx, 0x20                          ; next 32-byte D3DTLVERTEX
+...
+004b6952  ...push 0; push count; push edi+0x14; push 3; push 6
+004b6968  call dword ptr [ebx + 0x74]            ; DrawPrimitive(TRIANGLEFAN, TLVERTEX, vertices, n, 0)
+```
+
+- **Why it matters.** The layout is the DirectX 5 `D3DTLVERTEX` (sx, sy, sz, rhw, colour, specular, tu, tv). `rhw`
+  is a true 1/z, so textures are perspective-correct. `sz` holds the same scaled z that the slot key uses, not a 0..1
+  value. With the Z states off (F2), Direct3D ignores it.
+- **The packet.** The polygon packet is built at the cursor `[0x9F7D78]`: `+6` vertex count, `+7` code `0x80`
+  (`mov byte ptr [eax+7], 0x80` at `0x491313`), `+8` texture id, `+0xC` blend mode, vertices from `+0x14`.
+  See-through polygons get `or byte ptr [eax+7], 2`.
+- **The dispatcher.** Code `0x80` sets the texture handle from the mod's table (`[eax*8 + 0xE30000]`) and calls
+  DrawPrimitive. All DrawPrimitive calls in the renderer layer use type 6 and vertex type 3, except one line strip
+  (`0x4B78EF`).
+- **Same units for every mesh.** The key and `sz` are the same value, and the painter's order across meshes only
+  works if that value is in common units. So `sz` is as consistent across meshes as the draw order is. OpenTM2 had to
+  undo a PS1 "range pass" that leaves far meshes' depths 2^k too near (`RENDER_PLAN.md:311-313`). On the PC the
+  2^-shift scale is applied before the divide, so that problem should not arise (inference, to check in game).
+
+### F14. 2D primitives with constant depth share the table
+
+```
+004b6a05  mov esi, 0x3dcccccd     ; code 0x20 (flat triangle): sz = 0.1 for all 3 vertices
+004b6a25  mov edx, 0x41200000     ;                            rhw = 10.0
+004b6a79  call dword ptr [edx + 0x74]
+...
+004b657f  mov edi, 0x3f800000     ; the 2D quad 0x4B64D0: rhw = 1.0
+004b6584  mov ebx, 0x80           ; clears its 4 vertices (sz = 0)
+004b676d  call dword ptr [ebx + 0x74]   ; a 4-vertex fan
+```
+
+- **Why it matters.** These primitives go through the same table and the same DrawPrimitive call as the 3D
+  polygons. With a depth buffer on, they would write wrong depths. OpenTM2 draws its sky, backdrops and
+  polygons without float depth in order, without the test (`gpu.c:322-324`, `RENDER_PLAN.md:300-302`). A PC depth
+  buffer needs the same rule: no depth test or write for codes other than `0x80`, and for the 2D quad.
+
+### F15. The view draw: one scene, one or two table walks
+
+```
+0046a53c  call 0x49632c                   ; BeginScene (Direct3D: 0x4B5F94)
+0046a541  mov eax, dword ptr [esi + 0x8004]
+0046a547  mov edx, 0x1000
+0046a54c  mov dword ptr [esi + 0x8008], eax   ; reset the packet cursor
+0046a554  call 0x4966d8                   ; clear the table
+0046a57d  call dword ptr [ebp + 4]        ; each renderable in list [view+0x74] adds its primitives
+0046a58a  cmp dword ptr [edi + 0xf8c], 0  ; split flag:
+0046a59a  call 0x49681c                   ;   DrawOTag, then clear again (0x46A5A1)
+0046a5ca  call dword ptr [ebp + 4]        ; each renderable in list [view+0xB8]
+0046a5dc  call 0x49681c                   ; DrawOTag
+0046a5e1  call 0x49635c                   ; EndScene
+```
+
+- **Why it matters.** Unless the split flag `[view+0xF8C]` is set, both lists are sorted together in one table and
+  drawn in one walk. On the PS1 the HUDs have their own tables (`port_config.c:178-180`). Which list holds what, and
+  where the PC draws its HUD, was not traced.
+
+### F16. The far plane and the texture distance
+
+```
+0048e97c  sub esp, 4                      ; set far (EAX = integer)
+0048e982  fild dword ptr [esp]
+0048e985  fstp dword ptr [0x4e82b4]
+...
+0046b9de  mov eax, 0x12c                  ; graphics option, first value: far = 300
+0046b9e3  call 0x48e97c
+0046b9f7  call 0x48e918                   ;   texture flag [0x4E82B8] = 1
+0046b9fc  push 0x459c4000                 ;   texture distance [0x4E82BC] = 5000.0
+0046ba57  mov eax, 0x1f4                  ; second value: far = 500, flag 1, 7500.0
+0046bad8  mov eax, 0x10000                ; third value: far = 65536, flag 0, 10000.0
+...
+0048ef74  mov edx, dword ptr [0x4e82b4]
+0048ef7a  mov dword ptr [eax + 0x2c], edx ; every vertex gets the far value (the far plane, F11)
+0048f30c  fld dword ptr [0x9f7d2c]        ; nearest z of the polygon
+0048f312  fcomp dword ptr [0x4e82bc]      ; nearer than the texture distance (or flag 0)?
+0048f31d  or byte ptr [0xc846d8], 1       ;   then set polygon flag bit 0
+```
+
+- **What it is.** The graphics options (menu `0xF` in the test kit) set three values at once. The same three
+  handlers appear 5 times (`0x46B9DE` to `0x46C645`, by menu row `0x510DB0`). DGROUP holds far = 5000.0 before any
+  option is chosen.
+- **The far plane.** It is applied per object: `0x48EBBD` turns it off (and the colour fade `0x9F7D28`) for one
+  special object (likely the sky); `0x48EBD9` turns it on for the rest.
+- **Units are open.** The far value is compared with scaled z (F7). 300 x 16 = 4800 (the PS1 retail far) and
+  500 x 16 = 8000 (OpenTM2's far step, `RENDER_PLAN.md:118`); this would fit if scaled z were 1/16 of a PS1 world
+  unit, but it is only a coincidence until checked in game (lead).
+- **Bit 0 of `0xC846D8`** is read by the software emit paths (`0x48F9A4`, `0x4900A3`), so the texture distance looks
+  like a software-renderer detail threshold (lead).
+
+### F17. The packet buffers
+
+```
+00e11212  push 0x2000000                  ; the mod: VirtualAlloc 32 MB
+00e11219  call dword ptr [0xc90790]
+00e11223  mov eax, 0x520e9c               ; on failure: buffer A
+00e1122d  mov dword ptr [0xe11fe4], 0x551bdc   ;            buffer B
+00e11237  mov dword ptr [0xe11fe8], 0x30cf0    ;            size of each
+00e11248  add eax, 0x1000000              ; on success: 16 MB apart,
+00e11252  mov dword ptr [0xe11fe8], 0xff0000   ;            0xFF0000 bytes each
+```
+
+- **Why it matters.** The fallback keeps the original layout: two static buffers of `0x30CF0` bytes (about 195 KB)
+  at `0x520E9C` and `0x551BDC`. That is twice the PS1's `0x17CF0` (`RENDER_PLAN.md:49-50`), which fits the PC's
+  32-byte vertices. This is inferred from the mod's fallback; the stock instructions were replaced by the hooks.
+- **No end check in the emitters.** No instruction in `0x488000`-`0x4967FF` reads the end pointer `+0x800C`. Only
+  `0x451968` checks it before taking `0x60` bytes (it skips the primitive when full). In the stock exe an overflow
+  would write past the buffer. With the mod's 16 MB buffers this is not a practical limit.
+
+## Not found / open
+
+- **No 70/20 near pass.** There is no compare with 70 or 20 and no 70.0 or 20.0 float in the draw code
+  (`0x488000`-`0x4967FF`), and no subdivision function was found. The 3D clipper (F11) is the only near handling.
+- **No PS1 caps.** No `cmp` with 280 (`0x118`) or 198/200 (`0xC6`/`0xC8`) in the emitter or near its callers
+  (`0x4A0000`-`0x4A1FFF`); no `0x17CF0`; no 4800 far value (the `0x12C0` immediates at `0x42979A`, `0x4326E2`,
+  `0x4381E2`, `0x454356`, `0x455AE7` are unrelated). 500 occurs too often to identify a mirror far value. The entry
+  count comes from the caller in `EBX`; the callers' list sizes were not traced.
+- **The units of scaled z.** It depends on the matrices and shifts the walker hands to the emitter. The in-game
+  reads below settle it.
+- **The software renderer's coverage rule.** It walks near to far (F6). Whether `0x4AD874` skips covered pixels was
+  not checked.
+- **The second table's role in the match loop.** The match loop (`0x46C6FC`) resets table A's cursor and clears the
+  table at `[0x4E7C68]` (`0x46C820`-`0x46C837`); the swap is in the scene renderer (`0x46A66D`). How the two paths
+  share the tables was not traced.
+- **The HUD's path.** F15 shows two lists per view; whether the HUD is one of them was not traced.
+- **The mod's level-8 packets** (`0x12AB800`) and its walk hook (`0x12C2020`) were not traced beyond their entry.
+- **Packet `+0x10`.** It looks unused in code-`0x80` packets (vertices start at `+0x14`), but this was not proven.
+- **A stock 1997 exe was not available.** The hooked sites (`0x4B6780`, `0x46CC01`-`0x46CC3D`, `0x491594`,
+  `0x491621`, `0x491632`, `0x49167C`, `0x4B67D0`, `0x48EAE9`, `0x48ED41`, `0x48EFBD`, `0x48F2F6`, `0x48F33F`) must be
+  rechecked there.
+
+## What this means for the roadmap
+
+- **D11, car flicker (the exact-sort fix, estimated at about 200 bytes of code and 128 KB of data).**
+  - **The cause is confirmed on the PC.** The key is the deepest scaled z (F8), one key unit per slot below 1024
+    (F9), and a slot's primitives are drawn newest first (F5, F6). Two car parts whose deepest corners round to the
+    same slot swap order as the car turns, as OpenTM2 describes for the PS1 (`precise.c:17-20`).
+  - **Option A, finer slots.** A table with 4 times the slots needs: the key times 4 before `fistp` at `0x48F2DE`
+    (and in the two other emitters at `0x489EC2` and `0x48B23B`); new bands and clamps in `0x48F798`; `0x4000`
+    instead of `0x1000` at the three clear sites (`0x46A547`, `0x46A595`, `0x46C825`); the walk's `0xFFF`, `0x3FF8`
+    (`0x4B678A`, `0x4B678F`) and the displaced `0x3FFC` in the mod's `0x12C200B`; the software walk's `0xFFF`
+    (`0x496852`). That is about a dozen constants, well within 200 bytes.
+  - **The 128 KB check.** Two tables of 16384 slots need 2 x 64 KB = 128 KB of heads, which matches the estimate.
+    But ClearOTagR also writes a tail for every slot inside the struct (`+0x4004`, F5). So either drop the tails in
+    Direct3D mode (new clear routine), or add 128 KB more for them. The heads cannot grow in place (F4); they must
+    move to new memory, as the mod already did for the packet buffers (F17).
+  - **Option B, an exact sort within a slot.** Replace the head insert at `0x491677` with an insert that keeps each
+    slot's list in descending depth. The packet already holds every vertex's `sz` (`+0x14 + 0x20*i + 8`), so the
+    routine can compute the largest one with no new storage. This needs no new table at all (0 KB). Slot lists are
+    short, so the cost is small. It also fixes ties between any two polygons, not only car parts.
+  - **Avoid OpenTM2's shift trick on the PC.** Lowering an entry's shift (`precise.c:66-74`) moves the PC's near
+    and far planes too (F7). Scale the key instead.
+  - **Chain with the mod.** The mod hooks the walk (`0x4B6780`) and the instruction after the insert (`0x49167C`).
+- **D1, the tunnel road seam.**
+  - **Not a near-cut T-junction on the PC.** The PS1's midpoint cutting does not exist here (F11). The 3D clipper
+    gives shared edges identical new vertices.
+  - **Candidates to test.** Texture bleeding from bilinear filtering (the default is `LINEAR`; the filter toggle is
+    `0x4B611C`, value `[0xC84FA4]`); gaps between meshes that are transformed separately; T-junctions in the level
+    data itself; or the mod's level-8 extra packets (`0x12AB800`), if the tunnel is in level 8.
+- **Depth-buffer graphics wishes ("no depth buffer (painter's order); ReShade receives alpha 1.0 everywhere; world
+  and HUD are drawn in one go").**
+  - **Confirmed: no depth buffer.** Z states off (F2) and no Z surface (F3). So a post-processing injector has no
+    depth to read.
+  - **The depth is already in the vertices** (F13): `rhw` = 1/z and `sz` = z. A Z buffer needs: a Z surface
+    (`DDSCAPS_ZBUFFER`, `DDSD_ZBUFFERBITDEPTH`) attached to the render target before `CreateDevice` (`0x4B5E1C`);
+    `ZENABLE` and `ZWRITEENABLE` = 1 (the defaults at `0x4B5C34` and `0x4B5C3A`; `ZFUNC` is already `LESSEQUAL`);
+    `sz` remapped into 0..1 at `0x491511` (for example 1 - 0.1 * `rhw`, which uses the near plane of F11); and a Z
+    clear at each BeginScene (`0x4B5F94`).
+  - **What OpenTM2 learned** (`RENDER_PLAN.md:298-311`): see-through polygons test but do not write; the sky,
+    backdrops and polygons without depth are drawn in order (on the PC: codes other than `0x80` and the 2D quad,
+    F14); a small depth push per slot keeps decals on their walls (`gpu.c:392`: 0.25 depth units per slot).
+  - **World and HUD in one go.** The view draw sorts its renderables into one table unless the split flag is set
+    (F15). A depth effect needs the HUD drawn after the 3D, or without depth writes.
+  - **Alpha.** The vertex colour alpha is `0xFF` for most polygons (F13), so a back buffer with alpha would mostly
+    hold 1.0. This agrees with the owner's observation, but the back buffer's format was not checked.
+- **F4, draw-path caps that could stall a far view.**
+  - **None of the PS1 caps exists on the PC** (no 280 entries, no `0x17CF0` buffer, no GTE saturation).
+  - **The far plane** `[0x4E82B4]` (300, 500 or 65536 by the detail option) is the PC's draw-distance limit (F16).
+    It culls; it does not stall.
+  - **The table's range** ends at slot 4094 (about 40,896 key units, F9). Farther polygons all land in slot 4094,
+    drawn first in reverse order. Wrong order is possible; a stall is not.
+  - **The packet buffers** are 16 MB each with the mod (F17). The stock size would overflow silently.
+  - **The only possible hang** is a loop in a slot list: the walk (`0x4B6780`) has no guard against a packet linked
+    twice. No cause for that was found (lead).
+
+## Next steps
+
+- [ ] In game (read only): read the renderer flag `0xC85008` (expect 1 with Direct3D) and the Z states `0xC84F94`,
+  `0xC84F98`, `0xC84F9C` (expect 0, 0, 4).
+- [ ] In game (read only): in the graphics options (menu `0xF`), pick each detail value and read the far value
+  `0x4E82B4`, the texture flag `0x4E82B8` and the texture distance `0x4E82BC`; expect (300.0, 1, 5000.0),
+  (500.0, 1, 7500.0) and (65536.0, 0, 10000.0). Note which menu row `0x510DB0` gives which.
+- [ ] In game (read only): during a battle, read the current table `0x4E7C68` on several frames, and the heads
+  pointers `0x510E70` and `0x518E80` (expect `0x58291C` and `0x58691C`). Confirm the A/B swap.
+- [ ] In game (read only): with a car filling the screen, read the last key `0x9F7D58`, the last scale `0x9F7D14`
+  (2^-shift) and the polygon's largest z `0x9F7D1C`. This gives the units of scaled z and the car's shift.
+- [ ] In game (read only): snapshot table A's heads (`0x58291C`, 16 KB) and count the slots whose head is not
+  `&heads[i-1]`. Compare a car's slot count with OpenTM2's "about 25" (`precise.c:19`).
+- [ ] In game: for D1, switch the texture filter in the graphics options and see whether the tunnel seam changes.
+  Read the filter value `0xC84FA4` (expect 2 for linear, 1 for point).
+- [ ] Static: trace the callers `0x4A1046` and `0x4A118B` back to the entry lists, so the entries' `+0x10` shifts can
+  be read in game for cars and for the arena.
+- [ ] Static: confirm that packet `+0x10` is unused in code-`0x80` packets, then prototype Option B (the sorted
+  insert at `0x491677`) as a mod change. Keep the walk hook `0x12C2000` and the insert hook `0x49167C` working.
+- [ ] Static: check whether the software rasterizer `0x4AD874` skips covered pixels (near-to-far walk, F6).
+- [ ] Static: find where the HUD is drawn, and whether it goes through the view's table (F15).
+- [ ] On a stock 1997 exe: recheck the hooked sites listed under "Not found / open", and the original packet-buffer
+  instructions at `0x46CC01`-`0x46CC3D`.
+- [ ] Add the verified addresses to the address map in [`README.md`](README.md) (session lead).
