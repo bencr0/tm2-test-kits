@@ -204,6 +204,8 @@ only in range of its own target", the computer car's control block, the lava and
   - At the anchors every value equals stock: percent 75/120/140, route factor 2/3, 1, 6/5, fire interval
     `(300 - 4L) >> D` (`300 - 4L` is a multiple of 4, so the factors 1, 0.5 and 0.25 are exact), fire-chance term
     0/12/24, and x1 elsewhere. The fixed-80 cars ignore the difficulty in stock, so their offset is 0 at levels 3-7.
+  - Use integer arithmetic, and clamp every result to its field: the fire chance is a byte (keep it 1-100), the
+    personality fields are 16-bit words with OpenTM2's ranges (`src/mods/mods.c:178-189`).
   - Keep the per-car bases, the `3L` term, the level bonuses (`+45` on levels 5 and 6), the mode bonuses and the cap at
     100. They are the per-level AI tables the roadmap asks for. A per-arena override table can come later (Stage 4).
   - The personality changes go through the stats tail hook the mod already has. It runs before the budget is computed
