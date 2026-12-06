@@ -7,8 +7,10 @@ QUESTIONS E1) | Effort: 8-14 h to confirm, design and plan the tests; prototypes
 
 ## Goal
 
-Audio is a blank area in the TM2 PC mod so far: the owner has recorded no audio feature or wish, so this is an offer.
-Turn the audio pilot into a design the owner can say yes or no to:
+The owner has recorded no audio feature or wish, so this is an offer. Audio is not a blank area in the exe, though: the
+x97n exe already has a WAV player with its own DirectSound buffer (the WALL SOUND option), an MCI log, a guard in
+`soundStop` and a patch around movies ([pilot 09](../rosetta/09-audio-and-music.md) F18). Turn the audio pilot into a
+design the owner can say yes or no to:
 
 1. **How music and sound work in the PC exe now,** confirmed in game.
 2. **Music from files instead of CD tracks:** patching the exe's calls versus a separate `winmm` wrapper DLL, compared

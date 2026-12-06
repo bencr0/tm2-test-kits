@@ -95,14 +95,15 @@ No session contacts anyone. The owner sends, files or posts, if they choose to.
       from that base; texture files "TCPM", version `0x43`, count at `+0xC` ([pilot 06](../rosetta/06-car-slots-and-car-files.md)
       F6, F7). Say what is still open: the other fields of the 16-byte `.TPC` header and the meaning of flag bit 4.
       Facts only, no game data.
-- [ ] **PC rules OpenTM2 does not document.** The difficulty's speed and handling percentage, 75/120/140 per difficulty
-      ([pilot 02](../rosetta/02-ai-and-difficulty.md) F3; found in the PC exe, but whether the PlayStation game has it
-      too is unknown, so never call it PC-only); timers counted in 60 Hz ticks, three per PlayStation frame
-      ([pilot 03](../rosetta/03-weapons-and-specials.md) F1); no "can't be seen" AI throttle (pilot 02 F13); a
-      player's bullet lives 15 frames on the PC against 12 (pilot 03 F12). Offer one open difference as a question, not
-      a rule: Holland's teleporter landing height, 544 in the PC exe against 520 in OpenTM2's `clone_arena.py`, either a
-      PC change or a slip in that script ([pilot 04](../rosetta/04-levels-and-routes.md) F9). Mark each as a static
-      finding, not yet checked in game.
+- [ ] **PC-version findings OpenTM2 may want.** The difficulty's speed and handling percentage, 75/120/140 per
+      difficulty ([pilot 02](../rosetta/02-ai-and-difficulty.md) F3; found in the PC exe and not in OpenTM2, but
+      whether the PlayStation game has it too is unknown, so never call it PC-only); timers counted in 60 Hz ticks,
+      three per PlayStation frame ([pilot 03](../rosetta/03-weapons-and-specials.md) F1); no "can't be seen" AI throttle
+      (pilot 02 F13); a computer car's bullet lives 20 frames on the PC, where OpenTM2's longer gun range gives it 19
+      (a player's 15 already matches OpenTM2's; pilot 03 F12, `docs/VANILLA_PLUS.md:62`). Offer one open difference as
+      a question, not a rule: Holland's teleporter landing height, 544 in the PC exe against 520 in OpenTM2's
+      `clone_arena.py`, either a PC change or a slip in that script ([pilot 04](../rosetta/04-levels-and-routes.md)
+      F9). Mark each as a static finding, not yet checked in game.
 - [ ] **Model tools.** With Session B, list which converter code is the owner's to offer (its own code, its
       dependencies, their licences). Describe a model writer for the game's model layout: the PlayStation "DXSP"
       header, whose layout the PC "DCPM" header keeps (pilot 06 F6), and primitives in the PlayStation's own form, which

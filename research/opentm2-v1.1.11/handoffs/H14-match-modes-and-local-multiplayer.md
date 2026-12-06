@@ -56,7 +56,7 @@ one ready to build. Deliver three things:
 5. OpenTM2's docs: `docs/CUSTOM_BATTLE.md:1-140` (words, flow, settings, "What the game's code says"), `:170-266` (each
    mode's rules), `:379-404` (Survival's boss), `:504-560` (16 cars); `docs/CUSTOM_TOURNAMENT.md:1-54`.
 6. OpenTM2's code: `src/profile/battle.h:9-120` (the game type and the match settings), `src/profile/battle.c:161-176`
-   (the 7 built-in game types), `src/vplus/fixes.c:1868-1878` (a lost life without a round restart), `:2414-2475` (the
+   (the 7 built-in game types), `src/vplus/fixes.c:1868-1878` (a lost life without a round restart), `:2414-2470` (the
    round-end event filter), `:2472-2500` (the start point farthest from the others), `:3248-3458` (computer cars with
    lives; `:3444` restarts one with `aiCarStart`), `src/vplus/hill_spots.c:1-97`, `src/vplus/four.c:1-30`,
    `:355-445` (players 3-16, views), `src/vplus/humans.c:1-60` (every player's input; hybrid build only),
@@ -135,12 +135,14 @@ one ready to build. Deliver three things:
 | 6 | Online kill goal on Endurance (mode 7) | Unverified; practical to hard | M, after N12 | The network kill counts and messages exist (pilot 08 F15); the host re-deals start points (pilot 08 F7); add a goal and an end | N12; roadmap F1, F3 |
 | 7 | Survival (waves of computer cars) | Hard | L | Computer cars are made only at match set-up, so waves reuse dead records (pilot 08 F3); bosses need their own work | Ranks 1, 3 |
 | 8 | 16-car matches | Hard but bounded | L-XL | The eight groups of fixed limits in pilot 08's feasibility table | Phase 1 limits |
-| 9 | 3-4 player split screen | Hard | XL | 13 view-index guards, the per-view loop's limit `0xA0413C`, 2-entry per-view arrays, input for players 3 and 4 (pilot 08 F16) | |
+| 9 | 3-4 player split screen | Hard | L (FEATURE_GAPS rank 20) | 13 view-index guards, the per-view loop's limit `0xA0413C`, 2-entry per-view arrays, input for players 3 and 4 (pilot 08 F16) | |
 | 10 | More than 8 online players | Impractical for now | | 8-entry player arrays and DirectPlay's `dwMaxPlayers` 8 (pilot 08 F1, F14) | |
 
 - [ ] Add a short note on roadmap F1 and F3. More players online means more leavers and more stalls. F1 (host
-      migration: keep the match going when the host leaves) and F3 (DirectPlay's keepalive drops a PC whose game loop
-      stalls, as in fullscreen Alt-Tab) decide whether a 3-8 player online match survives. Their design is
+      migration: keep the match going when the host leaves) and F3 (fullscreen Alt-Tab still freezes online) decide
+      whether a 3-8 player online match survives. Whether DirectPlay's keepalive drops a PC whose game loop stalls is
+      an untested hypothesis, and pilot 08 doubts it: the keepalive detects dead connections, not a stalled game loop
+      ([pilot 08](../rosetta/08-players-cars-and-match-rules.md), roadmap items). Their design is
       [H07](H07-online-architecture.md)'s.
 
 ### Phase 4: the spec for the first mode
@@ -151,7 +153,7 @@ one ready to build. Deliver three things:
 
 | Item | Proposal |
 |---|---|
-| Row | DEBUG > MATCH: MATCH RULES = ORIGINAL (default) or DEATHMATCH; KILLS TO WIN = 5, 10, 15 or 20; RESPAWN TIME = 3, 5 or 7 s. Offline only: online the row shows ORIGINAL and cannot change |
+| Row | DEBUG > MATCH: MATCH RULES = ORIGINAL (default) or DEATHMATCH; KILLS TO WIN = 5, 10, 15 or 20; RESPAWN TIME = 3, 5 or 7 s. Offline only: the DEBUG pages are not offered online (an owner decision), and in a network game the rules act as ORIGINAL whatever the saved value |
 | Scope | A one-player Challenge Match (mode 3) against computer cars |
 | A player's death | At the death site the mod already hooks (`0x458A86 -> 0xE1C300`): queue no round-end event; after RESPAWN TIME, place the car at a start point (the one farthest from the other cars, OpenTM2's rule, `src/vplus/fixes.c:2472-2500`; or the stock random pick `0x43289C`), then run the player-car setup `0x437850` |
 | A computer car's death | At its death call `0x4595FB`: after RESPAWN TIME, restart the record with the function found in Phase 1. The level-won test (`0x45979F -> 0xE12F00`) must not fire while DEATHMATCH is on |
@@ -174,7 +176,7 @@ one ready to build. Deliver three things:
 | T5 win | Reach the goal | Event queue; the results page | Event 3 queued; mode 3's results |
 | T6 loss | Let a computer car reach the goal (speed it up with DEBUG rows) | Event queue | Event 1 |
 | T7 HUD | Screenshots at each TEXT SIZE | | "KILLS n / goal" readable |
-| T8 online lock | Host an online match | The row's value | Shows ORIGINAL; cannot change |
+| T8 online lock | Set DEATHMATCH offline, then host an online match | Whether a DEBUG page opens; the event queue at a death | No DEBUG page online; deaths follow the stock network rules, as ORIGINAL |
 | T9 soak | 10 respawns per side, within the kit's limit of two matches in a row | All of the above | No crash; counts stay consistent |
 
 ### Phase 5: the OpenTM2-only list and the hand-back
@@ -183,7 +185,8 @@ one ready to build. Deliver three things:
   - rollback online play, automatic resync, and joining or rejoining a running match: they need a game state that can
     be saved and replayed, which the 1997 exe does not have ([FEATURE_GAPS 1.1](../FEATURE_GAPS.md));
   - more than 8 online players (OpenTM2: 16 machines, `src/net/session.h:15`);
-  - 4-player split screen in practice (XL here; shipped in OpenTM2, `src/vplus/four.c:356-853`);
+  - 4-player split screen in practice (L here, a build chain of a week or more; shipped in OpenTM2,
+    `src/vplus/four.c:356-853`);
   - 16 cars with duplicate car types and per-car looks (OpenTM2 needs the decomp's car groups and texture banks,
     `docs/CUSTOM_BATTLE.md:504-560`);
   - Survival with Dark Tooth's whole fight on any arena (decomp-side work, `docs/CUSTOM_BATTLE.md:379-404`);
@@ -222,8 +225,11 @@ one ready to build. Deliver three things:
   changes first.
 - **Hook collisions.** `0x458A86`, `0x45979F`, `0x4597A8`, `0x45A482`, `0x458758`, `0x46C77F`, `0x46CA0D` and
   `0x475E46` are already the mod's hooks. Chain onto the mod's code; never overwrite it.
-- **Time triples.** The PC counts 60 Hz ticks, three per PlayStation frame; OpenTM2's frame counts become 3 times as
-  many ticks ([rosetta README](../rosetta/README.md)). The 420-tick delay is 7 seconds.
+- **Time triples, with two exceptions.** The PC counts 60 Hz ticks, three per PlayStation game frame, so an OpenTM2
+  count in game frames (20 a second) becomes 3 times as many ticks ([rosetta README](../rosetta/README.md)). But a
+  value OpenTM2 gives in VBlanks (60 a second) keeps its number, such as the round-end delay of 420, the same on both
+  machines (pilot 08 F7), and counters that step once per frame keep OpenTM2's numbers
+  ([pilot 03](../rosetta/03-weapons-and-specials.md) F1). The 420-tick delay is 7 seconds.
 - **One car per type.** A car type plays only once per match (pilot 08 F3; [pilot 06](../rosetta/06-car-slots-and-car-files.md)),
   so a forced Juggernaut car or duplicate cars are hard.
 - **Deaths outside the damage function.** Falls and leavers set HP directly ([ROADMAP_MAPPING B9](../ROADMAP_MAPPING.md)),
