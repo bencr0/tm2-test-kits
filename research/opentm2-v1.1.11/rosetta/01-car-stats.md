@@ -37,9 +37,12 @@ They read the exe named on the command line and never execute it.
 - **Callers**: `0x437F22` and `0x43B2E1`.
   - After the call at `0x437F22`, the code adds 20 to car `+0x172`, which is stats `+0x3A`, the armor. OpenTM2 says
     the same about the PlayStation game: "a player gets 20 more" (`src/mods/mods.c:147`).
-- **The mod's hook**: the TM2 PC mod already hooks the tail (`0x438547: jmp 0xE11700`). The hook treats `ECX - 0x138` as
-  a car in the test kit's `$CAR` array (`0x5030A8`-`0x5097C8`) or in a second range at `0xE2110C`. So the stats block
-  is car `+0x138`, which agrees with the `+0x172` armor write above.
+- **The mod's hook**: the TM2 PC mod already hooks the tail (`0x438547: jmp 0xE11700`). The hook first treats
+  `ECX - 0x138` as a player car in the test kit's `$CAR` array (`0x5030A8`-`0x5097C8`, model index at `+2`). If that
+  fails, it treats `ECX - 0x4EC` as a computer car's record in the mod's range `0xE2110C`-`0xE2990C` (model index at
+  `+6`; `0xE1171B`). So a player car's stats block is at `+0x138`, which agrees with the `+0x172` armor write above,
+  and a computer car's is at record `+0x4EC` (see [pilot 06](06-car-slots-and-car-files.md) F9 and
+  [pilot 08](08-players-cars-and-match-rules.md)). The block's inside is the same in both.
 - **Car type codes**: the same as the PlayStation game's. OpenTM2's special-weapon templates use `0x10` Sweet Tooth,
   `0x30` Outlaw, `0x40` Warthog, `0x50` Mr. Grimm, `0x70` Thumper, `0x80` Spectre, `0x90` Roadkill, `0xB0` Axel,
   `0xD0` Shadow and `0xE0` Minion (`src/mods/mods.c:229-230`).
@@ -206,9 +209,9 @@ On a different build, find the function again from Thumper's case (search for it
       the decomp's `CAR_STATS.md` (H01), and settle the acceleration offset (`+0xA8` PC versus `+0xAC` in OpenTM2).
 - [ ] Find where the PC exe reads the AI fields (`+0x7C`-`+0x90`, `+0x24`), and compare with the decomp's AI code (H02,
       H03).
-- [ ] Find the PC exe's difficulty byte. The PS1 keeps it at settings block `+36`, and when a level starts from a
-      password, Easy is raised to Medium from level 5 (`src/ui/options.c:13005-13008`). Look for the same rule in the
-      PC code.
+- [x] Find the PC exe's difficulty byte. Done by [pilot 02](02-ai-and-difficulty.md): settings block `0x624EA8`
+      `+0x28`, that is `0x624ED0` (0 Easy, 1 Medium, 2 Hard).
 - [ ] Do an in-game check with the scripted kit: give a test enemy Dark Tooth's armor or Twister's speed through the
-      tail hook, and read `$CAR + 0x138 + offset` with the kit's memory reads.
+      tail hook, and read `$CAR + 0x138 + offset` (a player car) or the computer car's record `+ 0x4EC + offset` with
+      the kit's memory reads.
 - [ ] Record each located field in the H03 address map (PS1 symbol or field, PC address, confidence, evidence).
