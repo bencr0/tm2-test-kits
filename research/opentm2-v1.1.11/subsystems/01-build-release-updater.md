@@ -12,16 +12,17 @@
 ## Summary
 
 OpenTM2 builds with CMake and Ninja for Windows x64, using an llvm-mingw clang. At build time a Python recompiler turns
-a PlayStation executable into 16 generated C files. For a plain build that executable is the retail `SCUS_943.06`; for
-releases it is the "hybrid" image that TM2-Decomp builds from C. The C files are linked with the native runtime,
-PSY-Z/SDL3, Opus and miniz; 35 ordered patch files are applied to PSY-Z and SDL at every configure. `src/main.c` is a
+a PlayStation executable into 20 generated C files (16 of them hold the functions). For a plain build that executable
+is the retail `SCUS_943.06`; for releases it is the "hybrid" image that TM2-Decomp builds from C. The C files are
+linked with the native runtime, PSY-Z/SDL3, Opus and miniz; 35 ordered patch files are applied to PSY-Z and SDL at every configure. `src/main.c` is a
 short, well-commented boot sequence: logging, a crash filter, a freeze watchdog, settings, an update offer, first-run
 setup, a disc check, and finally a PS-X EXE loader into 16 MB of guest RAM. It also exposes a large test surface: input
 tapes, frame limits, headless runs, per-frame state hashes, screenshots, and about 490 `TM2PC_*` environment switches
 project-wide. Settings live in a self-documenting `OpenTM2.ini` with 12 sections (it replaced `tm2pc.ini` in v1.0.25).
 The first-run setup builds the menu art from the player's own PS1 disc and, optionally, the 1997 PC version, so
-releases carry no game data. The self-updater is shipped and tested: it uses the GitHub "releases/latest" API, WinHTTP
-and a `.new`/`.old` swap with rollback, but it has no hash or signature check. The subsystem is mature, although
+releases carry no game data. The self-updater is shipped, with an end-to-end test script that predates the v1.0.25
+rename: it uses the GitHub "releases/latest" API, WinHTTP and a `.new`/`.old` swap with rollback, but it has no hash or
+signature check. The subsystem is mature, although
 several docs still use the pre-v1.0.25 names. For the TM2 PC mod its value is mostly technique and knowledge, not code:
 the distribution model (no game files, a validated user copy), build-identity hashing for online play, crash and freeze
 diagnostics, a deterministic test harness, the INI design, and a set of PS1 addresses and engine limits that feed the
@@ -45,7 +46,7 @@ PS1-to-PC rosetta work.
 | `docs/FIRST_RUN_SETUP.md` | 84 | Why `ui/` is built locally; PC-versus-PS1 art audit |
 | `docs/HARDENING.md` | 91 | 47-item audit before mods and online: crashes, desync sources, limits |
 | `tools/release/pack_release.py` | 48 | Writes `build/release/OpenTM2-<ver>-Windows-x64.zip` |
-| `tools/test/update_test.py` | 117 | Updater end-to-end test against a local fake GitHub server |
+| `tools/test/update_test.py` | 117 | Updater end-to-end test against a local fake GitHub server; still copies `build/port-hooks/tm2pc.exe`, the launcher since v1.0.25 |
 | `src/runtime/stub_main.c` | 32 | `tm2pc.exe`, the legacy-name launcher (shipped) |
 | `src/runtime/env_cache.h/.c` | 11 / 72 | Cached `getenv`, force-included into every source |
 | `third_party/` single-file libs | 42,547 | Decoders, zip, font rasteriser (not read in full) |
@@ -86,14 +87,14 @@ PS1-to-PC rosetta work.
    and keeps the run before as `OpenTM2-prev.log`; `--prepare` writes `OpenTM2-setup.log`. Under RecompLauncher
    (`RECOMPLAUNCHER` set), stdout stays the launcher's pipe for progress lines (`src/main.c:591-621`).
 2. **Diagnostics.** SDL warnings go into the log, 50 at most (`src/main.c:646-657`). An exception filter logs the
-   code, the exe-relative fault offset, the bad address and up to 24 exe-relative return addresses from the stack, for
-   `llvm-addr2line` (`src/main.c:42-59`). After 10 s without a presented frame, a watchdog thread logs `FROZEN` with
-   the guest's `ra`, `a0-a3`, `sp` and the order-table walk (`src/main.c:623-644`; heartbeat:
+   code, the exe-relative fault offset, the bad address and up to 24 exe-relative addresses found on the stack (likely
+   return addresses), for `llvm-addr2line` (`src/main.c:42-59`). After 10 s without a presented frame, a watchdog
+   thread logs `FROZEN` with the guest's `ra`, `a0-a3`, `sp` and the order-table walk (`src/main.c:623-644`; heartbeat:
    `src/runtime/gpu_psyz.c:466`).
 3. **Arguments and folders.** The arguments are parsed, the folders `music/`, `profiles/` and `ui/` are set next to the
    exe, the version line is logged, and mods are scanned (`src/main.c:672-764`).
 4. **Settings.** `tm2pc.ini` is copied once to `OpenTM2.ini`, which is then loaded or created; the video settings are
-   logged on one line (`src/main.c:768-794`).
+   logged on two lines (`src/main.c:768-794`).
 5. **Setup and update.** `--prepare` runs `setup_prepare()` and exits. Otherwise `update_pregame()` and
    `setup_pregame()` run, then profiles load (`src/main.c:797-810`).
 6. **Guest machine.** 16 MB RAM (`GUEST_RAM_BYTES 0x01000000`, not mirrored, so moved arrays fit at `0x80DE0000+`),
@@ -113,9 +114,10 @@ PS1-to-PC rosetta work.
 A table maps each section to a key parser and a writer (`src/settings.c:423-440`). `settings_load` strips `;`
 comments, ignores unknown sections and keys, writes a full default file when none exists, and appends any sections an
 older file lacks (`src/settings.c:466-517`). `settings_save_section` copies the file to `<ini>.new`, rewrites only the
-named section, then removes and renames (`src/settings.c:522-562`). Every written key carries a comment with its
-values. Per-player HUD settings use one X-macro field list; a profile's `[hud]` is parsed by temporarily swapping it
-into `settings_video` (`src/settings.c:151-193`).
+named section, then removes and renames (`src/settings.c:522-562`). Most written keys carry a comment with their
+values; a few `hud_*` keys, such as `hud_buttons` and `hud_top`, do not (`src/settings.c:251-286`). Per-player HUD
+settings use one X-macro field list; a profile's `[hud]` is parsed by temporarily swapping it into `settings_video`
+(`src/settings.c:151-193`).
 
 ### First-run setup (`src/runtime/setup.c`)
 
@@ -170,7 +172,7 @@ and it needs Windows 10 or later.
 | Feature | What it does | Where | Maturity |
 |---|---|---|---|
 | Patch-queue build | Ordered PSY-Z/SDL patches applied at each configure | `CMakeLists.txt:24-63` | shipped |
-| Codegen step | 16 C files from the PS1 exe | `CMakeLists.txt:66-106` | shipped |
+| Codegen step | 20 C files (functions split over 16) from the PS1 exe | `CMakeLists.txt:66-106` | shipped |
 | Deterministic floats | `-ffp-contract=off`, no fast-math | `CMakeLists.txt:220-226` | shipped |
 | Legacy launcher | `tm2pc.exe` starts `OpenTM2.exe` | `src/runtime/stub_main.c:8-32` | shipped |
 | Logs | Console or `OpenTM2.log` (+`-prev`, `-setup`) | `src/main.c:591-621` | shipped |
@@ -181,7 +183,7 @@ and it needs Windows 10 or later.
 | First-run setup | `ui/` from the player's discs | `src/runtime/setup.c:274-397` | shipped |
 | Headless setup | `--prepare` with progress lines | `src/runtime/setup.c:399-441` | shipped |
 | Auto-updater | Check, ask, download, swap, rollback, restart | `src/runtime/update.c`, `update_ui.c` | shipped |
-| Update and pack tools | Local fake-server test; versioned zip | `tools/test/update_test.py`; `tools/release/pack_release.py` | shipped |
+| Update and pack tools | Local fake-server test (stale exe name since v1.0.25); versioned zip | `tools/test/update_test.py`; `tools/release/pack_release.py` | shipped |
 | RecompLauncher support | Manifest; no self-update under it | `recomplauncher.json`; `src/runtime/update.c:304-306` | shipped |
 | Test harness | Tapes, frame limits, state hashes, shots | `src/main.c:158-470,672-743` | shipped |
 | Online build identity | Hash of the exe file | `src/runtime/update_ui.c:57-61` | shipped |
@@ -237,14 +239,16 @@ All addresses are PS1 `SCUS-94306` (retail layout); none are PC-exe addresses.
 | AI entry points | AiCarDrive `800E7EDC`, AiMovementUpdate `800E8F38`, AiUpdateMood `800E8A84`, AiShouldChaseDirect `800EBB74`, AiNearSectionEdge `800F02D0`, AiFollowRouteTarget `800F7D54`, StartNodePick `800F636C`, AiFireDecide `80103CA0`, AiCarShouldUpdate `8011B7D8`, AiCarDamageUpdate `8011BBD4` | `src/overrides.json:3-128` |
 | Level hooks | LevelDmdFileName `8012A998`, LevelTmsFileName `8012AA5C`, WorldWarpsSetup `80115310`, WorldFallLimitZ/DeathZ `8011EC0C`/`8011ECC4` | `src/overrides.json:83-84,146-149` |
 | View-dependent simulation | Retail skips the AI updates of "unseen" cars, which depends on the local cameras (#18). The game's draw functions `streaksDraw`/`weaponArcsDraw` tick mines and flames and deal lightning damage per drawn view (#19). #17 and #20 are the port's own | `docs/HARDENING.md:47-50` |
-| Engine limits | From an audit of the port's C (several mirror retail data): 14 characters; car type = `type >> 4` (16 types); 15 opponent slots / 12 opponent cars; 8+3 arenas; 3 hills; pickups 32/50; 15 start points; loops capped at 9/11/13 computer cars | `docs/HARDENING.md:3,62-69` |
+| Engine limits | From an audit of the port's C (several mirror retail data): 14 characters; car type = `type >> 4` (16 types); 15 opponent slots / 12 opponent cars; 8+3 arenas; 3 King of the Hill hills (the port's own mode, `src/vplus/fixes.c:6501`); pickups 32/50; 15 start points; loops capped at 9/11/13 computer cars | `docs/HARDENING.md:3,62-69` |
 | Disc formats | PS1 needs `.cue/.bin` (Mode 2 XA plus CD audio); the PC disc is data only. The doc names the PC install as the folder with `TM2.EXE`, but the code takes any readable disc or folder without `SCUS_943.06` | `docs/FIRST_RUN_SETUP.md:9-12`; `src/runtime/setup.c:125-133` |
 | PC art | `LEVELDB/*.TPC` vs PS1 `TMS/*.TMS`; `HONGKONG.TPC` (388 images) has no PS1 twin by name; `CARCARDS` only on PC; 108 PC arena textures are the PS1 picture at 2x; no car texture is sharper | `docs/FIRST_RUN_SETUP.md:44-50,76-84` |
 
 ## Quality, maturity and risks
 
-- **Mature and careful.** Every user-facing error is phrased as an action, logs carry what bug reports need, and the
-  updater has an end-to-end test that checks the protected files.
+- **Mature and careful.** Most user-facing errors say what to do (not all: "Cannot open the disc image",
+  `src/main.c:849`), logs carry what bug reports need, and the updater has an end-to-end test that checks the protected
+  files. That script still copies `build/port-hooks/tm2pc.exe`, which since v1.0.25 is the launcher, not the game, and
+  reads `tm2pc.log` (`tools/test/update_test.py:20,33,71`), so as written it looks stale (a static reading).
 - **Updater trust.** Trust rests only on TLS and the GitHub account: there is no hash or signature check, and both
   release exes are unsigned (their PE certificate tables are empty). An `http://` URL from the INI or the environment
   is accepted, with no TLS.
@@ -299,8 +303,10 @@ but later code handles some (online rules force one draw distance, `src/vplus/fi
   don't catch up" rule after a stall (`src/main.c:442-443`), which matters for Alt-Tab. Hypothesis for F4: retail
   simulation depends on the view (HARDENING #18-19), and OpenTM2 forces one draw distance online, so a far camera may
   change one PC's game state. Test it with per-frame car-state hashes.
-- **N4 AI freeze (knowledge, M).** OpenTM2 gates AI at AiCarDrive, AiMovementUpdate, AiFireDecide and
-  AiCarShouldUpdate; find the PC equivalents (H03) and gate those.
+- **N4 AI freeze (knowledge, M).** OpenTM2 wraps the AI entry points AiCarDrive, AiMovementUpdate, AiFireDecide and
+  AiCarShouldUpdate. Only the last decides whether a computer car updates at all (it holds retail's "can't be seen"
+  throttle, HARDENING #18); OpenTM2 overrides it in AI-vs-AI matches (`src/vplus/fixes.c:4656-4662,4804-4809`). Find
+  the PC equivalents (H03) and gate those.
 - **N13/F2 difficulty (knowledge + technique).** The game's difficulty is one byte (easy/medium/hard) at settings
   block +36, written after the title screen. AiUpdateMood, AiShouldChaseDirect and AiFireDecide hold aggression and
   fire decisions. A 1-10 INI key can follow `[gameplay]` (H02).
@@ -309,20 +315,20 @@ but later code handles some (online rules force one draw distance, `src/vplus/fi
   reader and hash logger would beat sending keys (H08, H10); whether the PC exe keeps a PS1-style pad word is unverified.
 - **N15/N17/N18 levels and AI paths (knowledge).** Rosetta targets: AiFollowRouteTarget, AiNearSectionEdge,
   StartNodePick, the level file-name helpers and the fall/warp functions. Limits: 15 start points, pickups 32/50,
-  3 hills, 8+3 arenas (H04).
+  8+3 arenas (H04).
 - **N16, D9/F6 cars (knowledge).** The car-type nibble (16 types), 14 characters, 15/12 opponent slots and the loop
   caps are likely ceilings for new car slots in the PC code too (they come from an audit of the port's C; H05).
 - **N5 radar colours (knowledge, low-medium).** The per-player radar record (880 B) and radar arrow prims are search
   targets.
-- **N1, D2, D10 menus (knowledge).** The shell pictures the PC version has (`SHELLDB`, the car info screens,
-  `CARCARDS`) are at twice the PS1 resolution (formats: note 07).
+- **N1, D2, D10 menus (knowledge).** The PC version's shell pictures (`SHELLDB`, the car info screens) are at twice
+  the PS1 resolution, and `CARCARDS` exists only on PC (formats: note 07).
 - **D3, D6 (technique, low).** Window/borderless/exclusive with an F4 toggle and a borderless default; `hud_size` is
   clamped to 50-150 %.
 - **Release process (tooling; H13, QUESTIONS D2).** OpenTM2 ships no game files. Copy its patterns: validate the
   original `TM2.EXE` (size and hash), patch locally, protect user files, swap with rollback, log one version string
   first, and test with a pack script and a local fake server. Add SHA-256 sums.
 - **Adopt or contribute (H12).** OpenTM2 has auto-updates, launcher installs, log-required issue templates and
-  symbolised crash offsets; the upstream fixes are in the checklist.
+  exe-relative crash offsets for symbolising; the upstream fixes are in the checklist.
 
 ## Open questions
 
@@ -357,4 +363,6 @@ but later code handles some (online rules force one draw distance, `src/vplus/fi
 - [ ] Optional: a "new kit available" notice from the GitHub releases API.
 - [ ] If collaborating (H12): report the build-type order, the stale `tm2pc.*` names, tag sanitising and update
       leftovers.
-- [ ] Fact-check fix: `ARCHIVE_INVENTORY.md` says 36 patches; there are 35 (33 PSY-Z and 2 SDL).
+- [ ] Fact-check fix: `ARCHIVE_INVENTORY.md`'s `third_party/` row says 36 patches for PSY-Z and SDL; there are 35
+      (33 PSY-Z and 2 SDL). Its archive-wide count of 36 `.patch` files is right: the 36th is
+      `decomp/patches/0001-port-hooks.patch`.
