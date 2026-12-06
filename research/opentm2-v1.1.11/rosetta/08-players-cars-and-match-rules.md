@@ -12,8 +12,9 @@ round ends exactly as OpenTM2 describes the PlayStation game: a player's death q
 4 and 3 in two-player mode 4), and the last computer car's death queues event 3 after 420 ticks (210 after Dark
 Tooth), but only while player 1 is alive. Kills are credited from the victim's stats `+7`, the same field as on the
 PS1. Against OpenTM2's multiplayer features, deathmatch-style respawns, Gun Game, Juggernaut, King of the Hill and
-teams look practical: they hook a few known sites. 16-car matches are hard but bounded: eight groups of fixed limits,
-almost all inside one module. Four-player split screen is hard: the renderer's view API refuses any view index above
+teams look practical: they hook a few known sites. 16-car matches are hard but bounded: eight groups of fixed limits.
+The slot and car-pair references are almost all in the car module, but the radar's 12 blips, the opponent screen's 9
+icons and the shared weapon pools sit elsewhere. Four-player split screen is hard: the renderer's view API refuses any view index above
 1 in 13 places, its per-view draw loop stops at the highest view set up, and every per-view array has room for two.
 
 This was a desk check made on 2026-12-06, the eighth Rosetta pilot. The exe was disassembled, never run, and nothing
@@ -728,8 +729,11 @@ These sites differ from what a stock exe would hold. Check them against a stock 
 - **F1, host migration.** The groundwork is in the stock exe: sessions are opened with `DPSESSION_MIGRATEHOST` (F14),
   and `DPSYS_HOST` is handled: the new host raises its host flag, announces itself and resets the per-player network
   state (F15). F1 is therefore less about migrating the session than about keeping the match state consistent after
-  the change, which the mod's HOST LEFT page now ends instead. A leaver's car is wrecked (HP -1); a computer driver
-  taking it over, as in OpenTM2, is impractical because player and computer-car records differ (F1, F2).
+  the change, which the mod's HOST LEFT page now ends instead. A leaver's car is wrecked (HP -1). A computer driver
+  taking it over, as in OpenTM2, is hard and unverified: stock network matches create no computer cars, so one
+  machine would have to drive the car and send its state over DirectPlay. The different record sizes (F1, F2) are not
+  the blocker by themselves: OpenTM2 bridges the PlayStation's own different layouts by copying the place, health and
+  weapons into a free computer record (`src/vplus/fixes.c:7796-7830`).
 - **F3, stalls.** `DPSESSION_KEEPALIVE` is set (F14), so DirectPlay itself detects a lost connection and drops that
   player, whose car is then wrecked (F15). Whether a machine whose game loop stalls (fullscreen Alt-Tab) is dropped
   too is a hypothesis to test: nothing in the exe shows it, and DirectPlay sends its keepalive itself, not from the
