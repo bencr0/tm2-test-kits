@@ -598,14 +598,22 @@ number. Callers of `0x45BB20`: `0x434A21`, `0x434C1D`, `0x435E69`, `0x43781E`, `
 `0x12A9BE7`. The mod also reads `0x4E6870` at `0xE11D00`, `0xE11D40` and `0x12A9BEC` (operand at `0x12A9BEF`, right
 after its call of `0x45BB20`).
 
-### F19. Car-select cards
+### F19. Line-up card ids
 
 ```
 00481ab7  mov al, [ecx + 0x624eb5] ; computer car j
 00481ac0  movsx dx, al
+00481ac4  mov eax, [esp + ebx + 0x694]   ; a descriptor built on the stack
 00481acb  add edx, 0x2329          ; card object id
 00481ad2  mov word ptr [eax], dx
+00481ad5  mov dl, [0x624eaa]
+00481adf  cmp ecx, eax             ; while j < computer cars
 ```
+
+This loop covers the computer cars only. The same descriptors get positions from a table at `0x4E808C` and angles
+from `rand() % 10 - 5` (`0x481A27`-`0x481A9A`). Nothing here shows that car select uses the same ids, or which objects
+of `CARSDS`, `AICARSDS` and `CARCARDS` they name: `0x2329` is loaded as a base in many other shell routines too (for
+example `mov esi, 0x2329` at `0x47811B`, `0x47BBE7` and `0x4824E1`).
 
 The car-select screen also keeps a cursor byte at `0x4E8021`, set to `(car + 13) % 14` at `0x47DEF8`-`0x47DF04`, a
 ring of 14 cars (lead).
@@ -628,10 +636,13 @@ ring of 14 cars (lead).
 ### F21. The renamed cars in x97n
 
 The code strings at `0x4E22BB` and `0x4E22D0` read "DS" and "CF". OpenTM2's PC file list has `CARSDB/HH.TPC` and
-`CARSDB/RK.TPC` (`tools/asset_check/hd_audit.c:100-102`). The car-to-type switch still gives car 0 type
+`CARSDB/RK.TPC` (`tools/asset_check/hd_audit.c:101`, `:103`). The car-to-type switch still gives car 0 type
 `0x20` and car 7 type `0x90` (F2). So everything keyed by type (stats, special, sounds, radar colour) is Hammerhead's
-and Roadkill's, unless a mod hook changes it. The HUD names of those two types were changed in place. Records 26
-("H2", id `0x1420`) and 28 ("R2", id `0x1590`) bring Hammerhead and Roadkill back as extended cars.
+and Roadkill's, unless a mod hook changes it. The HUD names of those two types were changed in place. The stock
+display names "Hammerhead" (`0x4E249F`) and "Roadkill" (`0x4E24E1`) are still in `DGROUP`, but no operand or
+pointer refers to them any more: direct evidence that cars 0 and 7 were Hammerhead and Roadkill. Records 26 ("H2",
+id `0x1420`, picture `BIOS\HHINFO.TIM`) and 28 ("R2", id `0x1590`, picture `BIOS\RKINFO.TIM`) bring Hammerhead and
+Roadkill back as extended cars. Record 29 ("H1", id `0x15B0`, base `0xB0`) is a second "Hammerhead".
 
 ### F22. The mod's extended cars
 
@@ -669,8 +680,27 @@ Same-car test (`0xE117C0`), used by carIsSelectable:
 
 So in x97n, two cars that share a base type never meet in one match. Records 0-14 hold only the base type byte
 (`+6` = `0x20`, `0x30`, ... `0x10`, `0xE0`, `0xF0`), plus record 14's picture. Records 15-30 are complete. Example:
-record 15 = code "N0", id `0x1430`, base `0x30`, picture `BIOS\N0INFO.TIM`. Bytes `+7`-`+0xB` are filled in some
-records; their meaning was not checked.
+record 15 = code "N0", id `0x1430`, base `0x30`, picture `BIOS\N0INFO.TIM`.
+
+Bytes `+7`-`+0xB` are read by the mod's stats tail hook (pilot 01's `0x438547: jmp 0xE11700`):
+
+```
+00e11701  lea eax, [ecx - 0x138]            ; a human car object? (0x5030A8-0x5097C8)
+00e11715  movzx edx, word ptr [eax + 2]     ;   its model index
+00e1171b  lea eax, [ecx - 0x4ec]            ; or a computer record? (0xE2110C-0xE2990C, F9)
+00e1172f  movzx edx, word ptr [eax + 6]     ;   its model index
+00e1173b  movzx edx, word ptr [edx*2 + 0xe20300]   ; the model's full id
+00e11743  mov esi, 0xe1b3c0                 ; record 15, up to 0xE1C000 (record 63)
+00e11748  cmp word ptr [esi + 4], dx        ; the record with this model id
+00e1174e  test byte ptr [esi + 7], 1        ; flag bit 0
+00e11754  mov ax, word ptr [esi + 8]
+00e11758  mov word ptr [ecx + 0x3a], ax     ; armor
+00e1175c  mov ax, word ptr [esi + 0xa]
+00e11760  mov word ptr [ecx + 0x52], ax     ; top speed
+```
+
+Nine records set the flag. For example record 15 ("Outlaw") gives armor 110 and top speed 115, and record 23
+("Minion", M0) gives 250 and 115. For the other records this hook leaves the base car's stats as they are.
 
 ### F23. The mod's extra model loader
 
@@ -693,21 +723,36 @@ records; their meaning was not checked.
 
 - **The stock bytes of the patched sites.** This exe is already patched. The stock model buffer (`0x4753B5`), the
   opponent divisor (`0x477751`), the per-level table (`0x474DDC`), the Sweet Tooth jumps (`0x477681`, `0x477718`) and
-  the code strings (`0x4E22BB`, `0x4E22D0`) are inferred. One look at a stock exe settles them.
-- **More than 8 cars.** Car objects stop at 8 (F9), but x97n gives every level 12 cars and lets 9 computer cars join
-  the humans (F13). Nothing found here makes room for a 9th or 10th car object. Either another limit stops the count
-  first, or such a match overruns the tables after `0x507568`. This needs a memory read in a match (Next steps).
+  the code strings (`0x4E22BB`, `0x4E22D0`) are inferred. So are the stock targets of the operands the mod rewrote in
+  place (next bullet). One look at a stock exe settles them.
+- **Operands patched in place.** 1,045 relocated operands in `BEGTEXT` and `DGROUP` now point into the mod's
+  sections, 982 of them into `.tm2bss` (`cars_inplace.py`). `cars_relocs.py` labels such entries "looks intact",
+  because they hold valid addresses, but they are the mod's moves of stock arrays. Examples: `0x4583F6: mov esi,
+  0xe2110c` (the computer-car records), `0x4583D9` (`0xE20094`), `0x457619` (`0xE21108`) and `0x496FFA` (`0xE40000`,
+  the texture table). These moved tables are where the mod raised car-count limits. Their stock addresses and sizes
+  need a stock exe, and the F5 gap scan cannot see them.
+- **How many computer cars fit.** The 8 car objects hold only the humans (F9), so the 9 to 11 computer cars that x97n
+  allows (F13) do not overrun them. Computer cars use `0x880`-byte records: the stock resets clear 11 records and 11
+  model-index entries, the mod's walk stops at 14, and the stats hook accepts records up to `0xE2990C` (16). Other
+  per-computer-car tables that the mod did not move may still have a stock size; this pilot did not search for them
+  (a lead: loops bounded by `[0x50C2B0]` or `[0x624EAA]`). A memory read in a match settles what is used (Next
+  steps).
 - **The header word `+0x10`** of a DPC (passed to `0x4A15D4`) and the node formats under `0x49EEE0` were not decoded.
   Whether the PC `CARSDB` files use base `0x80019C40` needs the game files: the loader accepts any base.
 - **The car-select scenes.** `SHELLDB1\CARSDS`, `AICARSDS` and `CARCARDS` are loaded at `0x47DCDC`, `0x480945` and
-  `0x482496`. The child objects and how many cars each scene holds were not traced, apart from the card ids (F19).
+  `0x482496`. The child objects and how many cars each scene holds were not traced, apart from the line-up card ids
+  (F19).
 - **Radar colours, special weapons and sounds** switch on the type code too. They belong to other pilots: the blip
   colour switch is pilot 05's F5 (`0x436CB1`-`0x436F4A`), and the special-weapon cases are in pilot 03. The PS1 sound
   table by `type >> 4` (`src/vplus/fixes.c:1171`) and the special-template bits (`0x2B22`) were not searched for in the PC exe.
 - **Leads:** `0x4E8020` is the menu's level (copied to `+0x1F` at `0x477C94`) and `0x4E8021` a car-select cursor (F19); the per-type records at
-  `0x50F8F4` (F18) have no direct callers of their accessor; the record bytes `+7`-`+0xB` at `0xE1B000`.
-- **The `.bss` raw data.** In this exe `.bss` has file bytes (a copy of runtime data, such as the extended records and
-  the `RC_` names). Scans of raw values report false hits there. This pilot used relocated operands instead.
+  `0x50F8F4` (F18) have no direct callers of their accessor.
+- **The `.bss` "raw data" is an alias, not data.** The `.bss` header has a raw-data pointer of 0 and a raw size of
+  `0x79C400`, more than the whole file (`0x277200` bytes). So `pefile` maps `.bss` address `0x4F0000 + x` onto file
+  offset `x`: the bytes seen there are the file's own headers and sections under a shifted address, not runtime data.
+  For example `0x7295B0` shows `.tm2mod`'s `BIOS\BBINFO.TIM` (`0xE123B0`), `0x73E200` the `RC_` names
+  (`0x12A7000`) and `0x728FD6` the operand at `0xE11DD6`. Raw-value scans built on `pefile`'s section data (such as
+  `dataref.py`) report these alias hits; ignore them. This pilot used relocated operands instead.
 - **Hook artifacts in relocation scans.** A plain relocation scan of `0x626000`-`0x9F7000` (`match_refgaps.py`) also
   reports "references" at `0x9700B2`-`0x9E6D2F`. They are the mod's `call`/`jmp` displacements sitting on relocated
   positions (for example `0x0099C566` at `0x4753B6`), not addresses. `cars_cleanrefs.py` drops and lists them.
@@ -720,10 +765,14 @@ records; their meaning was not checked.
     remapped at install (F22).
   - A new car of this kind needs: its record (code, id, base type, name, picture); `CARSDB\<code>.DPC` whose car
     object has that id, with header base `+0xC` matching its pointers; `CARSDB\<code>.TPC`; and the base car's stats,
-    special, sounds and radar colour. Per-car stats can come from the stats tail hook (pilot 01).
+    special, sounds and radar colour. Per-car stats can come from the stats tail hook (pilot 01): the mod's hook
+    already applies a record's armor and top speed when its flag bit 0 is set (F22).
+  - The record number also needs its bit in the roster masks at `0xE12BEC` for each mode where the car should appear
+    (F11).
   - Things that do not follow the record yet: the winner movie (14-entry table, F15; the mod has its own ending
     code), the HUD name (indexed by type, so the base's name unless the mod's `0xE11D00` hook covers it), the password
-    (cars 0-11 only, F20), and the car-select card (id `0x2329 + car` in the shell scene files, F19).
+    (cars 0-11 only, F20), and the line-up and car-select cards (the line-up uses id `0x2329 + car`, F19; how car
+    select picks its cards was not traced).
   - Two cars on the same base cannot be in one match (`0xE117C0`). The likely reason is per-type state (special,
     sounds, radar colour, the type word in the model table) that two such cars would share. Choose bases with this
     in mind.
@@ -738,37 +787,51 @@ records; their meaning was not checked.
   - a new value range for the code. The tables seen here hold types as 16-bit words (`0x503028`, `0x5075B0`,
     `0x4E7428`), but the mod already uses ids `0x1400`-`0x1DFF` and the UI uses ids from `0x2328`, so a new range must
     avoid both, and every use of the type would need checking.
-- **The `.tm2dpc` section** replaces the stock 1,200,000-byte model buffer with 8 MB for the arena, the cars and the
-  mod's extra models (F5, F23). The relocation reads the base from each file, so converted models can use any base.
-  The texture buffer (2,800,000 bytes at `0x74AF98`) is still the stock one in the session loader. Bigger or more car
-  textures will hit it first.
+- **The `.tm2dpc` section** replaces the stock model buffer (very likely 1,200,000 bytes) with 8 MB for the arena, the
+  cars and the mod's extra models (F5, F23). The relocation reads the base from each file, so converted models can use
+  any base. The session loader still reads car TPC files into the stock texture buffer at `0x74AF98` (very likely
+  2,800,000 bytes). Which texture limit bigger or more car textures hit first is open. The mod already has its own
+  texture paths: F23 loads TTX files into `VirtualAlloc` blocks, and the install entry swaps buffers and follows
+  "RDIR" headers (F7). Other limits to check: the texture count check `0x7F0` against `[0xA36C54]` (`0x12A36E1`,
+  F23) and the loaded-texture table that the mod moved to `0xE40000` (F7).
 - **F9, the model node formats.** The PC install is the DXSP install with a new magic (F6). The next target for the F9
   node documentation is the node walker `0x49EEE0` and its 16 node kinds.
 - **D10, car files and textures.** The load order, the groups and the per-car TPC install (`0x496FD8`, group = load
   order) are known. The car's TPC result is passed to its model install as a 16-bit tag (F4, F6).
 - **N16, enemy prototype vehicles.** A prototype is cheapest as an extended car on a base (option a), drawn as a
   computer car. The opponent fill draws car numbers below 31 (`0x477751`) through carIsSelectable, so the record
-  number and the unlock rules decide whether it appears at random.
+  number, the unlock rules and the current mode's roster mask (`0xE12BEC`, F11) decide whether it appears at random.
+  Computer cars live in the mod's `0x880`-byte records (finding F9), with the stats block at record `+0x4EC`, so a
+  test enemy's stats can be read there.
 
 ## Next steps
 
 - [ ] Compare a stock exe at `0x4753B5` (expect `B9 18 60 62 00`), `0x477751`, `0x474DDC`-`0x474E0B`, `0x477681`,
-  `0x477718`, `0x4E22BB` and `0x4E22D0`, and record the stock values.
+  `0x477718`, `0x4E22BB` and `0x4E22D0`, and record the stock values. Also read the stock values of the operands the
+  mod rewrote in place (`cars_inplace.py`), at least `0x4583F7`, `0x4583DC`, `0x4583EA`, `0x45761B` and `0x496FFB`:
+  they give the stock computer-car tables, the texture table and, with the gaps between them, their sizes.
 - [ ] In-game check (scripted kit, read memory only): in a match, read the settings bytes `0x624EA8`-`0x624ECA`, the
-  model count `[0x503084]`, the type words `0x503028` (15) and the full ids `0xE20300`, the slot type words `0x5075B0`
-  (8), the car count `[0x5075E0]`, and the totals `[0x9F6918]` and `[0x9F691C]`. Expect the totals to stay below
-  8 MB and 2,800,000 bytes.
-- [ ] In-game check: start a level with 1 human and the maximum computer cars, and read `[0x5075E0]` and
-  `[0x624EAA]`. This settles the open question about more than 8 cars.
-- [ ] In-game check: on the car-select screen, read `0x4E8021` while moving the cursor, and the unlock flags
-  `0x9F6C1C` and `0x9F6C1D`.
+  model count `[0x503084]`, the type words `0x503028` (15) and the full ids `0xE20300`, the human slot type words
+  `0x5075B0` (8), the human count `[0x5075E0]` (expect settings `+1`), the computer-car count `[0x50C2B0]` (expect
+  settings `+2`), and the totals `[0x9F6918]` and `[0x9F691C]`. Expect the totals to stay below 8 MB and the
+  inferred 2,800,000 bytes.
+- [ ] In-game check: start a level with 1 human and the most computer cars (up to 11 on the uncapped path, F13).
+  Read `[0x624EAA]`, `[0x50C2B0]`, the tables `0xE20094` and `0xE20040` (one dword per computer car) and the records
+  at `0xE2110C + 0x880 × j` (word `+4` = j, word `+6` = model index, stats block at `+0x4EC`). This settles how many
+  computer cars a match really holds.
+- [ ] In-game check: on the car-select screen, read `0x4E8021` while moving the cursor, the unlock flags
+  `0x9F6C1C` and `0x9F6C1D`, and the mod's mode byte `[0xE127C4]` (which picks the roster mask, F11).
 - [ ] Read the first `0x20` bytes of one stock `CARSDB` DPC and TPC. Confirm "DCPM"/"TCPM", version `0x43`, the base
   at `+0xC`, the word at `+0x10` and the table pointer at `+0x14`.
 - [ ] Decode `0x49EEE0`'s 16 node kinds for F9 and for the converter.
-- [ ] Trace the `CARSDS`, `AICARSDS` and `CARCARDS` scenes: count the card objects (`0x2329` and up) and find where
-  car select limits the list.
+- [ ] Trace the `CARSDS`, `AICARSDS` and `CARCARDS` scenes: count the card objects (`0x2329` and up), check whether
+  car select uses the same `0x2329 + car` ids as the line-up (F19), and find where car select limits the list.
 - [ ] For D9: write down, per extended record field, which code reads it (`0xE11C20`, `0xE11C40`, `0xE11C60`,
-  `0xE11DC0`, `0xE117C0`) and what the bytes `+7`-`+0xB` do.
+  `0xE11DC0`, `0xE117C0`, the stats hook `0xE11700`). In game, check that a record with flag bit 0 set gives its car
+  the record's values: for record 15 ("Outlaw") read stats `+0x3A` (expect 110) and `+0x52` (expect 115) of its car
+  (human object `+0x138`, or computer record `+0x4EC`).
+- [ ] Search BEGTEXT for per-computer-car tables the mod did not move (loops bounded by `[0x50C2B0]` or
+  `[0x624EAA]`) and note their sizes.
 
 ## Reproduce
 
@@ -783,5 +846,22 @@ does not contain the exe. They read the exe named on the command line and never 
 | `cars_sdis.py EXE 4753a4 0x6e0` | F4: the session loader, with strings |
 | `cars_relocs.py EXE 4753b5` | F5: the overwritten operand in the model-buffer hook |
 | `cars_cleanrefs.py EXE 626000 9f7000 0x10000` | F5: the two buffer gaps, 1,200,000 and 2,800,000 bytes |
+| `cars_inplace.py EXE --to e20000-12a0000` (add `--list -1` for every site) | Method, F5, F9: the 982 operands the mod rewrote in place to point into `.tm2bss` |
+| `cars_sdis.py EXE 4502b0 0xc0` | F6: the model install |
+| `cars_sdis.py EXE 496fd8 0x98`; `cars_sdis.py EXE e110a0 0x41` | F7: the texture install and its entry hook |
+| `cars_sdis.py EXE e11b60 0xb8`; `cars_sdis.py EXE 457428 0x20` | F8: the model-id hook (ends with the displaced `cmp eax, 0x2328`) and the model table |
+| `cars_sdis.py EXE 4575c0 0x90`; `cars_sdis.py EXE 458340 0x128`; `cars_sdis.py EXE 475d34 0x80`; `cars_sdis.py EXE 12a0cec 0x49` | F9: the resets, the computer-car setup and record, the human count, the mod's walk over both arrays |
+| `ai_relocrefs.py EXE 624ea8 624ecb` | F10: every reference to the settings block |
+| `cars_sdis.py EXE 47766c 0xa0`; `cars_sdis.py EXE e1aa70 0x4f`; `cars_sdis.py EXE e12ba1 0x35`; `weap_ptrtab.py EXE e12bec 8` | F11: carIsSelectable, the mod's unlock test and roster masks |
+| `cars_sdis.py EXE 477738 0x68`; `cars_sdis.py EXE 477c89 0x44`; `cars_sdis.py EXE e13f40 0x24` | F12: the opponent fill, a quick-start setup and the boss swap |
+| `cars_sdis.py EXE 474e0c 0x24`; `cars_jtmap.py EXE 474ddc 12`; `cars_sdis.py EXE 47b8aa 0x1a`; `cars_sdis.py EXE e11500 0xd`; `cars_sdis.py EXE e11520 0xb`; `cars_sdis.py EXE e12e5a 0x1a` | F13: cars per level, the uncapped caller, the caps and their tail |
 | `cars_relocs.py EXE 4852ac 4852e0` | F15: the six operands of the replaced ending block |
 | `weap_ptrtab.py EXE 4e8024 14` | F14: the CAR INFO picture table |
+| `cars_sdis.py EXE 4852d6 0x29`; `cars_sdis.py EXE 4751dc 0x75` | F16: the call site and the movie player's body |
+| `cars_jtmap.py EXE 474d2c 15` | F17: display name per car number |
+| `weap_ptrtab.py EXE 4e6870 16`; `cars_sdis.py EXE 45bb20 0x2d`; `dataref.py EXE 4e6870` | F18: the HUD names, the type index and the code that reads the table (`.bss` hits are aliases) |
+| `cars_sdis.py EXE 481a23 0xc5` | F19: the line-up loop over the computer cars |
+| `cars_sdis.py EXE 4777a0 0x48` | F20: the password encoder |
+| `dataref.py EXE 4e249f 4e24e1` (no output: unreferenced) | F21: the stock names "Hammerhead" and "Roadkill" |
+| `cars_records.py EXE e1b000 31`; `cars_sdis.py EXE e11c20 0x5c`; `cars_sdis.py EXE e11700 0x7d`; `cars_sdis.py EXE e117c0 0x27` | F21, F22: the extended records, the default-case hooks, the stats hook and the same-car test |
+| `cars_sdis.py EXE 12a3500 0x27e` | F23: the extra model loader |

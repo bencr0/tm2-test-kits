@@ -32,7 +32,8 @@ This was a desk check made on 2026-12-06. The exe was disassembled, not run, and
 Method: static disassembly with Python, `pefile` and `capstone`, from import slots, strings, relocations, vtables and
 argument shapes. New scripts: `audio_iatcalls.py`, `audio_vcalls.py`, `audio_callargs.py` and `audio_grydump.py` in
 [`tools/`](tools/), with the existing `dis.py`, `xref.py`, `ai_relocrefs.py`, `weap_lindis.py`, `weap_around.py`,
-`weap_funcof.py`, `weap_ptrtab.py` and `modjumps.py`.
+`weap_funcof.py`, `weap_ptrtab.py` and `modjumps.py`. The re-checks after an independent verification also used
+`draw_lindis.py`, `ai_funcs.py` and `dataref.py`.
 
 ## Findings
 
@@ -181,7 +182,7 @@ whether any of them stores 0 was not traced.
 ```
 00478d75  mov edx, 0xb
 00478d7a  call dword ptr [ebx + 4]       ; play track 11
-00478d7d  call 0x46f9dc                  ; music volume: a clamped copy to 0xC85098, the unclamped value to auxSetVolume (F6)
+00478d7d  call 0x46f9dc                  ; music volume: clamped copy -> 0xC85098, unclamped -> auxSetVolume (F6)
 ...
 00478e11  cmp al, 3                      ; menu exit code [0x50FB1C] == 3: the attract demo is next
 00478e1a  call 0x46fdf8                  ; fade the CD volume down
@@ -230,8 +231,8 @@ The fight starts on track 11 (F3), and each song's end then plays 10, 11, 10 and
 11 then 10, alternating as each song ends: TMLOGO, the menus' track, then TMLEVELS" (`src/music/music.c:251-253`).
 The flag is set at `0x4764DA`, in a match set-up that has just written 1 to the computer-car count `0x624EAA`
 (`0x4764AD` `mov dh, 1`, `0x4764B1` `mov [0x624eaa], dh`; pilot 06): a one-on-one match, as the Dark Tooth fight is.
-`0x46FD5C` is a second copy of the toggle, with no references. The toggle variable is never reset, so a second fight in the same session
-may start its alternation on the other song (not checked).
+`0x46FD5C` is a second copy of the toggle, with no references. The toggle variable is never reset, so a second fight
+in the same session may start its alternation on the other song (not checked).
 
 ### F6. The volume variables and the lost upper clamp
 
@@ -269,9 +270,9 @@ may start its alternation on the other song (not checked).
   effects volume (`VOL_SFX`). The block layout differs from the PlayStation's, as pilot 02 found for the level and
   difficulty.
 - **Nothing calls the setters.** No call, jump or pointer reaches the effects-volume setter `0x46F9A8`, the
-  music-volume setter `0x46F9D4` or the CD-volume setter `0x485E10`. The same holds for DirectSound's master-volume functions `0x4B9A4C`, `0x4B9A90`
-  and `0x4B9B34`. So the music volume `0x4E7CC0` keeps its initial 127 (more than 100, so the CD gets full scale), and
-  `0xC8508C` reaches no sound.
+  music-volume setter `0x46F9D4` or the CD-volume setter `0x485E10`. The same holds for DirectSound's master-volume
+  functions `0x4B9A4C`, `0x4B9A90` and `0x4B9B34`. So the music volume `0x4E7CC0` keeps its initial 127 (more than
+  100, so the CD gets full scale), and `0xC8508C` reaches no sound.
 
 ### F7. With no game CD: the patched CD search and the MCI error paths
 
@@ -341,9 +342,9 @@ distance cut-off (F16) and jumps to `0x4B90D0`, which runs the set-up and then s
 initialized. The game will continue without sound effects." (index 21) has no caller. The range `0x4B9780`-`0x4B9A44`
 holds the wrappers for the `IDirectSound` calls (`DirectSoundCreate` `0x4B9780`, `SetCooperativeLevel` `0x4B9790`,
 `CreateSoundBuffer` `0x4B97B0`, `DuplicateSoundBuffer` `0x4B990C`) and for each `IDirectSoundBuffer` method.
-`SetPan` (`0x4B99F8`) negates the pan when the object's
-`+0x1C` flag (`0xC85108`) is set, so a swapped-stereo option exists, but no original code sets it (only the
-constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC8D`).
+`SetPan` (`0x4B99F8`) negates the pan when the object's `+0x1C` flag (`0xC85108`) is set, so a swapped-stereo option
+exists, but no original code sets it (only the constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it
+at `0x12ACC8D`).
 
 ### F10. The sound bank `GRY\UA2C.GRY`
 
@@ -433,10 +434,10 @@ constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC
 The codes and the distance divisors are OpenTM2's for `carDestroyed` (`src/vplus/fixes.c:634-647`). The male volume
 differs: 99 here against OpenTM2's 47. OpenTM2's modding guide names the cars that get the female scream:
 Grasshopper, Outlaw 2 and Twister (`docs/MODDING.md:192-194`). Those are exactly the PC's type codes `0x60`, `0x30`
-and `0xA0`, a further independent match. Three more calls play `0x19` at volume 50 and double distance (`0x471EC7`, `0x472190`, `0x472466`). For
-code `0x19` at a volume other than 99, the play routine `0x472ED0` swaps in volume 75 and pitch 99 (`0x472F43`-`0x472F55`).
-OpenTM2 says the pedestrians use the male scream's sample (`docs/MODDING.md:192-194`); these three calls are
-probably theirs (not traced).
+and `0xA0`, a further independent match. Three more calls play `0x19` at volume 50 and double distance
+(`0x471EC7`, `0x472190`, `0x472466`). For code `0x19` at a volume other than 99, the play routine `0x472ED0` swaps in
+volume 75 and pitch 99 (`0x472F43`-`0x472F55`). OpenTM2 says the pedestrians use the male scream's sample
+(`docs/MODDING.md:192-194`); these three calls are probably theirs (not traced).
 
 ### F13. Special-weapon sounds and Mr. Slam's lift (57)
 
@@ -472,7 +473,9 @@ distance 0 and volume 99 for your own car, positionally for the others (through 
 - **Where Hammerhead's sound is played.** Its fire case only does `inc word ptr [ecx + 0xe]` (`0x440817`). Its `0x25`
   is played by a routine that tests the car type (`cmp eax, 0x20` at `0x41A3F4`, call at `0x41A456`; three more
   `0x25` calls at `0x41C8AE`, `0x41E3D8` and `0x42235C`). That fits OpenTM2's note that the PlayStation plays it from
-  the crash code (`car_crash.c`, `src/vplus/fixes.c:1118`); the PC routine itself was not traced further.
+  the crash code (`car_crash.c`, `src/vplus/fixes.c:1118`); the PC routine itself was not traced further. OpenTM2
+  also says Thumper's comes from `weaponFlameStart`. On the PC, Thumper's call (`0x4419E4`) lies inside its fire
+  case; whether that is an inlined flame start was not checked.
 - **A second copy** of the whole set, in the same order, is at `0x44499D`-`0x44689B` (Sweet Tooth's `0x3D` first,
   Minion's `0x0D` last).
 - **Mr. Slam.** OpenTM2 says "Mr. Slam's lift (sound 57): weaponSlamSwingUpdate starts it each frame the claw closes"
@@ -635,15 +638,15 @@ The unpatched twin sequence at `0x4774BF`-`0x47750E` shows the original calls.
 
 - **No per-arena sound bank.** Searched: strings (`.GRY`, `.VAB`, `.WAV`, `SND`, `SFX`, `Sounds`), every caller of
   the bank loader (`0x4B9140`; all four load `GRY\UA2C.GRY`), and the resources (bitmaps, two dialogs, an icon, the
-  version, and one custom resource: type id 121, a single named entry of 6,911 bytes that is not RIFF; no WAVE). The PC seems to merge the PlayStation's core and arena banks into one file. That is an
-  inference; check it with `audio_grydump.py` on a real bank.
+  version, and one custom resource: type id 121, a single named entry of 6,911 bytes that is not RIFF; no WAVE). The
+  PC seems to merge the PlayStation's core and arena banks into one file. That is an inference; check it with
+  `audio_grydump.py` on a real bank.
 - **No track table.** The per-level choice is the compare chain in F3; no array of track numbers was found.
 - **No way to change a running sound.** The request setters for volume, pan and pitch (`0x4BBD80`-`0x4BBDB8`) have no
   callers. How often the engine sound is restarted, and so how smoothly its pitch follows the revs, was not traced.
 - **Unresolved values.** Whether settings mode 0 (track 10) is used by anything besides the attract demo (F3, F4),
-  and what sets the title menu's exit code 3; the roles of `UserVolume` and `GameVolume`; the
-  stats-block field `+0xB4` (the engine divisor); the GRY voice fields `+8` and `+0x14` and the first four tone
-  fields.
+  and what sets the title menu's exit code 3; the roles of `UserVolume` and `GameVolume`; the stats-block field
+  `+0xB4` (the engine divisor); the GRY voice fields `+8` and `+0x14` and the first four tone fields.
 - **Not run on real files.** `audio_grydump.py` has not met a real bank, and no PC CD's track list was read.
 - **Not traced.** Code `0x1C` (28, the PlayStation's cursor sound) is played at `0x474FDD` and `0x47511B`; codes 1,
   3, 7, `0x15` and `0x18`/`0x3F` (with HUD messages) have no proven meaning. The PlayStation's distance cut-off is not
@@ -663,7 +666,7 @@ That gives each OpenTM2 audio feature the TM2 PC mod lacks a concrete hook:
 | (the same) | **Route B, hooks in the exe.** Redirect the music object's play, pause and resume slots (vtable `0x4E62AC`, or `0x4B92E0`/`0x4B931C`/`0x4B9334`), the CD volume (`0x4B8F48`) and the end callback (F5) to a streaming DirectSound buffer. WALL SOUND's buffer code (F18) is the starting point; it needs streaming instead of one static buffer, and a decoder beyond WAV for OGG or MP3 | practical (more work) |
 | Per-track choices (file, random, in order; next and previous song; the Dark Tooth row) | Route B sees every track start as `play(track)` with the CD track number (F3-F5), so OpenTM2's per-track settings map onto tracks 2-11 one to one | practical once route B exists |
 | Separate music volume | Write the music volume `0x4E7CC0` (0-100) and apply it with `0x4B8F48`, as every track start already does (F6); the setter `0x46F9D4` is unused | practical |
-| Separate effects volume | Scale the volume in the live per-voice code: the flag-4 branch of `0x4BBAF8` (`0x4BBB2C`-`0x4BBC27`), which `soundUpdate` runs for every request (F16). Not `0x4BA68C`: it holds the same curve, but nothing calls it. Or call the unused primary-buffer setter `0x4B9A90` (its effect depends on the sound driver) | practical |
+| Separate effects volume | Scale the volume in the live per-voice code: the flag-4 branch of `0x4BBAF8` (`0x4BBB2C`-`0x4BBC27`), which `soundUpdate` runs for every request (F16), so when each sound starts (F11). Not `0x4BA68C`: it holds the same curve, but nothing calls it. Or call the unused primary-buffer setter `0x4B9A90` (its effect depends on the sound driver) | practical |
 | A sound pack (replace any sound for every car) | Rebuild `UA2C.GRY` with new waves within 70 waves and 2,500,000 bytes (F10); or hook the buffer creation `0x4BA4EC` to load a WAV file per wave index, as WALL SOUND does | practical |
 | Better sound quality | Raise the primary format from 11025 Hz (`0x4B95A4`: `0x2B11`; `0x4B95BE`: `0xAC44`) to 22050 or 44100 Hz. It helps only if the bank's waves have a higher rate | practical (check in game) |
 | Per-character sounds (`engine.wav`, `special.wav`, `scream.wav`; `src/vplus/mod_sounds.c`, `docs/MODDING.md:37-48,169-170`) | Sounds are chosen by car type: the engine `2t + 32` and the special `2t + 33` for Hammerhead to Shadow, with Sweet Tooth, Minion and Dark Tooth apart (F13, F14; the specials equal OpenTM2's per-type table), and the scream by type (F12). A mod character needs either a remap at each place that plays them (the engine tree `0x45B7EC`, the fire switch `0x4401FC` and its copy, Hammerhead's and Mr. Slam's own routines, the scream at `0x45A51D`) to new program numbers (bank room: the 70-wave limit), or a mod hook that swaps in its own buffer when that car plays. It ties in with the new car slots (roadmap items D9 and F6; see pilot [06](06-car-slots-and-car-files.md)) | hard |
