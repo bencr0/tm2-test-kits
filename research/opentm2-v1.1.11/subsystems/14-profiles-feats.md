@@ -276,18 +276,18 @@ The block-relative column is the part that may carry over to the PC exe. The hum
 
 ## Task checklist for a future session
 
-- [ ] 1. From the "Car record fields" table, list the PC candidates at car `+0x138` plus 0x07 (killer, s8), 0x1C (frozen, s16), 0x22 (burn time, s16), 0xA4 (HP, s32; also try 0xA0, because of pilot 01's 4-byte shift) and 0xB8 (speed cap). Add them to `rosetta/README.md` as "lead".
-- [ ] 2. With the scripted kit (read-only), read those fields for every car object each frame in a 1-player match. Confirm that HP drops on hits, the killer byte equals the killer's slot at death, frozen goes non-zero after a freeze missile, and burn time changes after napalm. Record each with its confidence.
-- [ ] 3. Find the PC car-slot field, the human/computer index and the object-id scheme (humans, computer cars, pedestrians at 6000 and up).
-- [ ] 4. Statically find the PC carApplyDamage: the function that subtracts from HP and writes the killer byte. Confirm its five parameters (Watcom: EAX, EDX, EBX, ECX, then the stack).
-- [ ] 5. List its PC callers and match each to the PS1 caller set in this note. Write a table of PC call site against attack code.
-- [ ] 6. Find the PC carDestroyed, pickupApply (ids 401-430 and 441-470), weapon hit and groundFiresUpdate (minus 1 HP, floor of 5).
-- [ ] 7. Build N14 metrics v1 in the kit: a `MatchCar`-like tally and `MatchKill`-like list (attack 13 where unknown); death-edge detection; killer attribution with the 6-s last-hit rule; damage taken from HP drops, respawn refills excluded; time in game frames; JSON output.
-- [ ] 8. Guard the pitfalls: accept a killer byte only if it changed since that car's last death or matches its last hitter; clamp wreck HP at 0; tag burn and lava drains; note the quartered damage between computer cars.
+- [ ] 1. Add the PC leads to `rosetta/README.md`: car `+0x138` plus 0x07 (killer, s8), 0x1C (frozen, s16), 0x22 (burn time, s16), 0xA4 (HP, s32; also try 0xA0, given pilot 01's 4-byte shift) and 0xB8 (speed cap).
+- [ ] 2. With the scripted kit (read-only), read them for every car object each frame in a 1-player match: HP drops on hits, the killer byte equals the killer's slot at death, frozen goes non-zero after a freeze missile, burn time moves after napalm. Record each with its confidence.
+- [ ] 3. Find the PC car-slot field, the human/computer index and the object-id scheme (humans, computer cars, pedestrians from 6000).
+- [ ] 4. Statically find the PC carApplyDamage (subtracts HP, writes the killer byte); confirm its five parameters (Watcom: EAX, EDX, EBX, ECX, then stack).
+- [ ] 5. Map its PC callers to the PS1 caller set above; write a PC call site -> attack code table.
+- [ ] 6. Find the PC carDestroyed, pickupApply (ids 401-430, 441-470), weapon hit and groundFiresUpdate (-1 HP, floor 5).
+- [ ] 7. N14 metrics v1 in the kit: `MatchCar`-like tally and `MatchKill`-like list (attack 13 if unknown); death edges; killer attribution with the 6-s last-hit rule; damage taken from HP drops minus respawn refills; game-frame time; JSON output.
+- [ ] 8. Pitfall guards: accept a killer byte only if it changed since that car's last death or matches its last hitter; clamp wreck HP at 0; tag burn and lava drains; note quartered damage between computer cars.
 - [ ] 9. Optional N14 v2: a code-cave event ring buffer at the PC carApplyDamage and carDestroyed entries (victim, amount, attacker, return address, frame), read by the kit, for exact attacks.
-- [ ] 10. N10: once the offsets are verified, hold a car's burning flag and timer through the documented debug path, for car-fire visual tests.
-- [ ] 11. N4: in a debug build, set the computer cars' frozen field each frame. Check whether they stop driving and firing.
+- [ ] 10. N10: once verified, hold a car's burning flag and timer through the documented debug path for car-fire visual tests.
+- [ ] 11. N4: in a debug build, set the computer cars' frozen field each frame; check whether they stop driving and firing.
 - [ ] 12. N18: find the PC section lookup (pilot 04's `.GRP` loader) and sample it on a 200-unit grid, as `TM2PC_LA_DEBUG` does.
-- [ ] 13. Check Santa in the stock PC Antarctica: find the target-state function and kinds 514, 516 and 517.
-- [ ] 14. Find the PC difficulty, mode, level and human-count fields (settings `+36`, `+0`, `+24`, `+4`). Cross-check with pilot 02 and the kit's `0x510DC4`, `0x510DB0` and `0x510DAC`.
-- [ ] 15. Once the decomp is attached (H01), confirm `GAME_EVENTS.md`, `RETAIL_BUGS.md` 7, `AI_VS_AI.md` 3 and `CAR_STATS.md` 6 against the claims here.
+- [ ] 13. Check Santa in the stock PC Antarctica: the target-state function and kinds 514/516/517.
+- [ ] 14. Find the PC difficulty, mode, level and human-count fields (settings `+36`, `+0`, `+24`, `+4`); cross-check pilot 02 and the kit's `0x510DC4`, `0x510DB0`, `0x510DAC`.
+- [ ] 15. Once the decomp is attached (H01), check `GAME_EVENTS.md`, `RETAIL_BUGS.md` 7, `AI_VS_AI.md` 3 and `CAR_STATS.md` 6 against this note.

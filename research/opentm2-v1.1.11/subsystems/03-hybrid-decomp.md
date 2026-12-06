@@ -174,12 +174,12 @@ The decomp's own documents named in the tree (about 50, none present) include: `
 - Is `portRadarPlot`'s `k < 9` a real 16-car limitation?
 
 ## Task checklist for a future session
-- [ ] Get TM2-Decomp read access (user enables GitHub access or supplies an archive). Unpack it as untrusted data and inventory `docs/`, `src/semantic/`, `include/semantic/`, `config/US/`.
+- [ ] Get TM2-Decomp read access (the owner enables GitHub access or supplies an archive). Unpack it as untrusted data and inventory `docs/`, `src/semantic/`, `include/semantic/`, `config/US/`.
 - [ ] Read decomp `AI_VS_AI.md`, `AI_LIVES.md`, `CAR_STATS.md` and the C of `aiCarShouldUpdate`, `weaponFindTargetAhead`/`Behind` and the mood/pack-director code. Write an N13 lever table (field, range, effect).
 - [ ] Read `RAND_CALLERS.md`, `MAIN_LOOP.md` and `RETAIL_BUGS.md`. List every simulation write made from draw code (F4/N12).
 - [ ] Build a PS1-to-PC signature table for 8 targets (`aiCarShouldUpdate`, `hudRadarPlotCar`, `viewCarCameraUpdate`, `viewChaseCamera`, `streaksDraw`, `fxSpritesDraw`, `animStepWeightedRandom`, `weaponFindTargetAhead`) from distinctive constants (400 and %5; 0x854; 12/8001/401; 228/3690; 0x17CF0; 280). Search the PC exe statically.
 - [ ] In a live PC game, test the record hypothesis: find player hp/pos/yaw, check the 0x814 human stride and the 0x854 AI stride, the AI mood +0x001, dead +0x6C, wreck state +0x501 and hp +0x5A0.
-- [ ] N4: patch the PC update-gate equivalent to return 0 under the DEBUG "freeze" option. The scripted test checks that AI positions stay constant over 300 frames.
+- [ ] N4: compare the PC update-gate equivalent, forced to 0 under the DEBUG "freeze" option, with the in-place fix already researched. The scripted test checks that AI positions stay constant over 300 frames.
 - [ ] N5: map the PC radar blip and frame primitives, then add colour options per car type, frame and box. Use a screenshot diff test.
 - [ ] F4/N12: on two PCs, run the same match, switch one to the far camera, log a per-frame hash of the car records on both, and find the first differing frame. Set a breakpoint on `rand` during rendering.
-- [ ] N14: port the comparator method (seeded runs, scripted input, state log, negative control, fail on short runs) into the PowerShell kit.
+- [ ] N14: add the comparator method (seeded runs, state log, negative control, fail on short runs) to the PowerShell kit's scripted tests.
