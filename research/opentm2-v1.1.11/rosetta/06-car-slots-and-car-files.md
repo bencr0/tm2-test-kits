@@ -38,28 +38,28 @@ the loaded-model table (0-14).
 
 | Id | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
 |---|---|---|---|---|
-| F1 | The PC disc has one `CARSDB\<code>.TPC` per car: AX, BB, FL, HH, HS, IR, MG, MN, OT, PV, RK, SP, ST, TH, WH (`tools/asset_check/hd_audit.c:100-102`); car numbers 0-14 run Hammerhead ... Dark Tooth (`src/mods/mods.c:19-22`) | Code strings `0x4E22BB`-`0x4E22E5`; name built as `sprintf(0x9F6920, "%s%s.%s", "CARSDB\", code, "DPC"/"TPC")` | Jump table `0x4748FC` gives car numbers 0-14 the codes DS, OT, WH, MG, PV, TH, SP, CF, IR, AX, FL, HS, ST, MN, BB. That is the OpenTM2 order, with car 0 and car 7 renamed by the mod (F21). Any other value gives "UNKNOWN CAR" | high |
+| F1 | The PC disc has one `CARSDB\<code>.TPC` per car: AX, BB, FL, HH, HS, IR, MG, MN, OT, PV, RK, SP, ST, TH, WH (`tools/asset_check/hd_audit.c:100-104`); car numbers 0-14 run Hammerhead ... Dark Tooth (`src/mods/mods.c:19-22`) | Code strings `0x4E22BB`-`0x4E22E5`; name built as `sprintf(0x9F6920, "%s%s.%s", "CARSDB\", code, "DPC"/"TPC")` | Jump table `0x4748FC` gives car numbers 0-14 the codes DS, OT, WH, MG, PV, TH, SP, CF, IR, AX, FL, HS, ST, MN, BB. That is the OpenTM2 order, with car 0 and car 7 renamed by the mod (F21). In this uncalled helper any other value gives "UNKNOWN CAR"; the loader's inlined copies call the mod's `0xE11C20` instead (F3) | high |
 | F2 | carIndexToType `0x8012B044`(settings, car) (`src/vplus/fixes.c:1170`) | Switch `0x474E70` (table `0x474E34`); the same switch inlined in the car setup at `0x475B9D` and `0x475C4C` | Car 0-11 return `0x20`, `0x30`, ... `0xD0`; car 12 (Sweet Tooth) `0x10`; 13 (Minion) `0xE0`; 14 (Dark Tooth) `0xF0`; anything else -1. This matches OpenTM2's types: the special-template mask `0x2B22` names Sweet Tooth, Mr. Grimm, Spectre, Roadkill, Axel and Shadow for types `0x10`, `0x50`, `0x80`, `0x90`, `0xB0`, `0xD0` (`src/vplus/mod_cars.c:417-423`) | high |
-| F3 | (PC layout) | 11 switches with `cmp 0xE` before a jump table: `0x474938` (DPC name), `0x474A20` (TPC name), `0x474CB8` (code string), `0x474D68` (display name), `0x474E70` (type), and inlined copies `0x475687`, `0x475732`, `0x4758BF`, `0x47596A` (loader), `0x475BA6`, `0x475C55` (car setup) | Found by byte pattern (`cars_swscan.py`). The four helpers `0x474938`, `0x474A20`, `0x474CB8` and `0x474E70` have no direct callers: the loader uses its own inlined copies. `0x474D68` is called from `0x437747`, `0x477B5B`, `0x47B9D6`. Every default case now jumps into the mod (F22) | high |
+| F3 | (PC layout) | 11 switches with `cmp 0xE` before a jump table: `0x474938` (DPC name), `0x474A20` (TPC name), `0x474CB8` (code string), `0x474D68` (display name), `0x474E70` (type), and inlined copies `0x475687`, `0x475732`, `0x4758BF`, `0x47596A` (loader), `0x475BA6`, `0x475C55` (car setup) | Found by byte pattern (`cars_swscan.py`). The four helpers `0x474938`, `0x474A20`, `0x474CB8` and `0x474E70` have no direct callers: the loader uses its own inlined copies. `0x474D68` is called from `0x437747`, `0x477B5B`, `0x47B9D6`. Seven of the eleven default cases now go into the mod (F22): the display name (`0x474DD3: jmp 0xE11C60`), the four loader copies (`call 0xE11C20`) and the two car-setup copies (`call 0xE11C40`). The four uncalled helpers keep their stock defaults: "UNKNOWN CAR" (`0x474938`, `0x474A20`, `0x474CB8`) and -1 (`0x474E70`) | high |
 | F4 | `sessionLoadArenaAndCars` `0x8012BAFC` packs the arena's model, then each car's (`src/vplus/fixes.c:1249-1252`); load groups: human h is group h+1, opponent i is group humans+i+1 (`src/vplus/mod_cars.c:344-346`) | Session loader `0x4753A4`, `EAX` = settings block `0x624EA8` | Order: level TPC (group 0), level DPC, then for i < settings`+1` the car `settings+5+i`, then for j < settings`+2` the car `settings+0xD+j`. Per car: TPC read at `ESI`, install `0x496FD8(ESI, group)`, then DPC read at `ECX`, install `0x4502B0(ECX, TPC result)`, `ECX += size`. The group counter starts at 1 (`0x475602: mov edi, 1`) and goes up by one per car | high |
-| F5 | The PS1 area is 737,300 bytes from `0x80019C40` (`src/vplus/fixes.c:1250-1251`) | DPC buffer: stock very likely `0x626018` (1,200,000 bytes); x97n: `0x12D0000` (`.tm2dpc`, set by hook `0x4753B5: call 0xE11920`). TPC buffer `0x74AF98` (2,800,000 bytes). Totals: DPC bytes `[0x9F6918]`, TPC bytes `[0x9F691C]`; file name buffer `0x9F6920` | The relocation entry at `0x4753B6` proves the overwritten 5-byte instruction had an absolute operand, which fits `mov ecx, imm32`. The hook returns `ECX = 0x12D0000`. The shell scene loader `0x4740A8` still reads models to `0x626018` and hands that address to `0x49EE90`, the same call the session loader makes with `ECX`. No relocated operand points inside `0x626019`-`0x74AF97` or `0x74AF99`-`0x9F6917`. Both sizes are round decimal numbers, as for C arrays | high for the TPC buffer, the totals and the x97n buffer; medium-high for `0x626018` |
+| F5 | The PS1 area is 737,300 bytes from `0x80019C40` (`src/vplus/fixes.c:1250-1251`) | DPC buffer: stock very likely `0x626018` (1,200,000 bytes); x97n: `0x12D0000` (`.tm2dpc`, set by hook `0x4753B5: call 0xE11920`). TPC buffer `0x74AF98` (very likely 2,800,000 bytes). Totals: DPC bytes `[0x9F6918]`, TPC bytes `[0x9F691C]`; file name buffer `0x9F6920` | The relocation entry at `0x4753B6` proves the overwritten 5-byte instruction had an absolute operand, which fits `mov ecx, imm32`. The hook returns `ECX = 0x12D0000`. The shell scene loader `0x4740A8` still reads models to `0x626018` and hands that address to `0x49EE90`, the same call the session loader makes with `ECX`. No relocated operand that still holds its stock value points inside `0x626019`-`0x74AF97` or `0x74AF99`-`0x9F6917`. Both sizes are round decimal numbers, as for C arrays. Both sizes rest on this one gap inference, which cannot see the 1,045 operands the mod rewrote in place | high for the TPC buffer address `0x74AF98` (read at `0x4753C7`), the totals and the x97n buffer; medium-high for `0x626018` and for both buffer sizes |
 | F6 | assetInstallImage `0x80120EF4`(buf, group) checks "DXSP" and calls exit(-1) on failure (`src/vplus/fixes.c:1337-1345`); header magic, version `0x43`, stamp, base, `3`, table pointer at `+0x14`, table = count + object pointers (`tools/art/santa.py:74`; `src/assets/uibuild.c:2047`) | Model install `0x4502B0` | `cmp ebx, 0x4d504344` ("DCPM"), `cmp [edx+4], 0x43`; on failure `mov eax, -1; call 0x4A1EE1` (it looks like the runtime's exit). Base = `[+0xC]`; table = `buf + ([+0x14] - base)`; count = first dword; each entry is rewritten in place to `buf + (entry - base)`, then walked by `0x49EEE0` and registered through `0x4A15D4` with the callback `0x44F20C`. The same layout as DXSP, with only the magic changed | high (the exit: medium) |
 | F7 | Texture container "TXSP", version `0x43`, stamp, count at `+0xC` (`src/assets/uibuild.c:2019`) | Texture install `0x496FD8` | `cmp dword ptr [edi], 0x4d504354` ("TCPM"), `cmp dword ptr [ecx], 0x43`; on a bad header it returns -1, with no exit. Reads `[+8]` and adds `[+0xC]` to a running count | high |
-| F8 | (PC layout; OpenTM2's mod cars give each car its own model, hung on its base car: `src/vplus/mod_cars.c:1-4`) | Object callback `0x44F20C`: ids >= `0x2328` go to the UI path, the rest go to the binary-search switch at `0x44F86D`. Loaded-model table: type words `0x503028`, object pointers `0x503048`, count `[0x503084]`, at most 15 (`0x457432: cmp ecx, 0xf`) | Each type `0x10`-`0xF0` has its own case, for example `0x45025F: cmp eax, 0x10; je 0x44F273` and `0x44F2AC: mov edx, 0x20; call 0x457428`. The three model arrays are packed back to back: `0x503028` + 15 words, then `0x503048` + 15 dwords, then `0x503084` | high |
-| F9 | (PC layout; OpenTM2 has 10 opponent slots in the settings, `src/vplus/four.c:59-60`) | Car objects: 8 records of `0x898` bytes at `0x5030A8` (accessor `0x45AFBC`), active count `[0x5075E0]`. Per-slot tables: bytes `0x502F80`, model object pointers `0x503088`, bytes `0x507568`, model indexes `0x507570`, type words `0x5075B0`. Per-model slot `0x502FEC` | The reset loop stops at `cmp ebx, 8` (`0x4574A9`) and `cmp eax, 0x44c0` (`0x457609`, 8 × `0x898`). The byte table `0x507568` starts right where an 8th object ends. The mod's own loops stop at 8 too (`0x12A0CF6: cmp edx, 8`) | high (8 objects); medium (what each per-slot table means) |
-| F10 | PS1 settings block: humans `+4`, opponents `+5`, human cars from `+8`, level `+24` (`src/ui/options.c:6810`; `src/vplus/mod_cars.c:296`; `src/vplus/fixes.c:4481`) | PC settings block `0x624EA8`: mode `+0`, humans `+1`, opponents `+2`, human cars from `+5`, computer cars from `+0xD` (12 bytes are reset at `0x477CBD`), level `+0x1F` (`0x624EC7`), Dark Tooth flag `+0x21` (`0x624EC9`) | The loader's two loops read these bytes and compare with `+1` and `+2`. The line-up code writes `[0x624EAA] = count(level) - [0x624EA9]` (`0x47B8B2`-`0x47B8BF`). The PC layout differs from the PS1 layout | high for `+1`, `+2`, `+5`, `+0xD`, `+0x1F`; medium for `+0` and `+0x21` |
-| F11 | carIsSelectable `0x8012CC10`: locked cars, the game type's drivers, and not a car already in the settings block (`src/ui/options.c:6803-6806`) | `0x47766C` (entry hooked: `jmp 0xE1AA70`); a lock-only twin at `0x47770C` | Car 12 (Sweet Tooth) needs flag `[0x9F6C1C]`, car 13 (Minion) needs flag `[0x9F6C1D]`. The car must not be among the humans' cars (`0x624EAD + i`, i < `[0x624EA9]`) or the opponents' (`0x624EB5 + j`, j < `[0x624EAA]`). In x97n both Sweet Tooth tests end in an unconditional `jmp` (`0x477681`, `0x477718`) where the shape needs a conditional one. The mod's hook does its own unlock test for cars 12, 13 and 30 | high (checks); medium (stock jump bytes) |
+| F8 | (PC layout; OpenTM2's mod cars give each car its own model, hung on its base car: `src/vplus/mod_cars.c:1-4`) | Object callback `0x44F20C`: ids >= `0x2328` go to the UI path, the rest go to the binary-search switch at `0x44F86D`. Loaded-model table: type words `0x503028`, object pointers `0x503048`, count `[0x503084]`, at most 15 (`0x457432: cmp ecx, 0xf`) | Each type `0x10`-`0xF0` has its own case, for example `0x45025F: cmp eax, 0x10; je 0x44F273` and `0x44F2AC: mov edx, 0x20; call 0x457428`. The three model arrays are packed back to back: `0x503028` + 15 words (to `0x503046`, then a 2-byte pad), then `0x503048` + 15 dwords, then `0x503084` | high |
+| F9 | (PC layout; OpenTM2: 10 opponent slots in the settings, and an arena has room for "8-11" cars, `src/vplus/four.c:59-60`) | Human cars: 8 car objects of `0x898` bytes at `0x5030A8` (accessor `0x45AFBC`), count `[0x5075E0]` = settings`+1` (humans, stored at `0x475DA7`-`0x475DAF`). Per-slot tables: bytes `0x502F80`, model object pointers `0x503088`, bytes `0x507568`, model indexes `0x507570`, type words `0x5075B0`. Computer cars: separate `0x880`-byte records, in x97n at `0xE2110C + 0x880 × j` (`.tm2bss`), count `[0x50C2B0]`, tables `0xE20094` (model index) and `0xE20040` (model object). Per model, `0x502FEC` holds the human slot or the computer index | Human objects: the reset loop stops at `cmp ebx, 8` (`0x4574A9`) and `cmp eax, 0x44c0` (`0x457609`, 8 × `0x898`); the byte table `0x507568` starts right where an 8th object ends. Computer cars: the car setup passes j to `0x458340`, which counts the car and builds the record in `0x4583C8` (`j × 0x880`, `mov esi, 0xe2110c`); the stock reset clears 11 records (`0x45761F: cmp eax, 0x5d80`). The mod's walk takes up to 8 human objects (`0x12A0CF6: cmp edx, 8`) and up to 14 records (`0x12A0D1D: cmp edx, 0xe`). So 8 limits the humans, not the cars in a match | high (8 human objects; separate computer records); medium (what each per-slot table means; the stock record count and address, which the mod's in-place patches hide) |
+| F10 | PS1 settings block: humans `+4`, opponents `+5`, human cars from `+8`, level `+24` (`src/ui/options.c:6810`; `src/vplus/mod_cars.c:295`; `src/vplus/fixes.c:4481`) | PC settings block `0x624EA8`: mode `+0`, humans `+1`, opponents `+2`, human cars from `+5`, computer cars from `+0xD` (12 bytes are reset at `0x477CBD`), level `+0x1F` (`0x624EC7`), Dark Tooth flag `+0x21` (`0x624EC9`) | The loader's two loops read these bytes and compare with `+1` and `+2`. The line-up code writes `[0x624EAA] = count(level) - [0x624EA9]` (`0x47B8B2`-`0x47B8BF`). The PC layout differs from the PS1 layout | high for `+1`, `+2`, `+5`, `+0xD`, `+0x1F`; medium for `+0` and `+0x21` |
+| F11 | carIsSelectable `0x8012CC10`: locked cars, the game type's drivers, and not a car already in the settings block (`src/ui/options.c:6803-6806`) | `0x47766C` (entry hooked: `jmp 0xE1AA70`); a lock-only twin at `0x47770C` | Car 12 (Sweet Tooth) needs flag `[0x9F6C1C]`, car 13 (Minion) needs flag `[0x9F6C1D]`. The car must not be among the humans' cars (`0x624EAD + i`, i < `[0x624EA9]`) or the opponents' (`0x624EB5 + j`, j < `[0x624EAA]`). In x97n both Sweet Tooth tests end in an unconditional `jmp` (`0x477681`, `0x477718`) where the shape needs a conditional one. The mod's hook first does its own unlock test for cars 12, 13 and 30 (only when its mode value is 1), then rejects every car whose bit is clear in a per-mode roster mask (`0xE12BA1`: `bt` with the masks at `0xE12BEC`) | high (checks); medium (stock jump bytes) |
 | F12 | Random computer cars: "the 13 cars to draw from" (`src/vplus/four.c:60`); OpenTM2's own random player car is never Minion or Dark Tooth (`src/ui/options.c:6803`) | Opponent fill `0x477738` | If `[0x624EC9]` is set, opponent 0 = 14 (Dark Tooth) and stop. Otherwise it sets `[0x9F6C1C] = 1` for the duration, then for each opponent draws `rand() % 31` (`0x477751: mov ecx, 0x1f`) until `0x47766C` accepts the car. 31 = car numbers 0-30, the x97n roster, so the divisor is probably a mod patch. Two quick-start setups (`0x477C99`, `0x477F4E`) also draw `rand() % 31`, for human 0's car; the mod's `0xE13F40` then swaps the bosses (13, 14 and extended cars 23, 25) for another car before storing `[0x624EAD]` | high (logic); low (stock divisor) |
-| F13 | tournamentOpponentCount `0x8012AFE8`(settings, level) is a level's cars with the humans included (`src/vplus/four.c:55-58`) | `0x474E0C` (level in `DL`, table `0x474DDC`) | In x97n all 12 level entries point at `mov al, 0xc`. Unused case bodies return 7, 6, 8 and 9, so the stock per-level values were probably among 6, 7, 8, 9 and 12. The callers subtract the humans. The mod caps the opponents at 9 (`0xE11500`, `0xE11520`), which is more than 8 car objects allow (see "Not found / open") | medium-high |
+| F13 | tournamentOpponentCount `0x8012AFE8`(settings, level) is a level's cars with the humans included (`src/vplus/four.c:55-58`) | `0x474E0C` (level in `DL`, table `0x474DDC`) | In x97n all 12 level entries point at `mov al, 0xc`. Unused case bodies return 7, 6, 8 and 9, so the stock per-level values were probably among 6, 7, 8, 9 and 12. The callers subtract the humans. Three of the four stock callers then cap the computer cars at 9 (`0xE11500`, `0xE11520`), and the caps' shared tail `0xE12E5A` sets 0 when the mod's mode byte `[0xE127C4]` is 3 and `[0x624EA8]` is 1. The fourth caller, `0x47B8B2`-`0x47B8BF`, stores the difference with no cap (up to 11). Computer cars have their own records (F9), so 9 to 11 of them do not overrun the 8 human car objects | high (the x97n table and callers); medium (the stock per-level values) |
 | F14 | carBioPictureFiles `0x80164868`, 4 bytes per car, cars 0-13 (`src/vplus/mod_cars.c:240`) | CAR INFO picture table `0x4E8024`: 14 pointers, `BIOS\HHINFO.TIM` ... `BIOS\MNINFO.TIM`, by car number | The reader at `0x47DF24` is now `call 0xE11DC0; nop; nop`. The relocation entry at `0x47DF27` (offset +3 in 7 bytes) fits the original `mov eax, [eax*4 + 0x4e8024]`, and the hook does exactly that for car < 14 | high |
 | F15 | Winner movies table `0x801648C4`: 12 bytes per car (name, frames, wide), cars 0-13 (`src/vplus/mod_cars.c:248`; `src/ui/options.c:9407-9412`) | Table `0x4E81D0`: 14 entries of 12 bytes, `Movies\MONSTERT.AVI` (car 0) ... `Movies\MINION.AVI` (car 13) | Entry = name pointer, frame count, wide flag. Nothing in the exe points into `0x4E81D0`-`0x4E8277` any more. The ending block `0x4852AC`-`0x4852DB` was replaced by `call 0xE127D0`, nops and `jmp 0xE1C540`. Its relocation entries `0x4852AE`, `0x4852B9`, `0x4852BF`, `0x4852C5`, `0x4852CB`, `0x4852D8` show six absolute operands. A reconstruction that reads the car byte, multiplies by 12, loads wide, frames and name from the table and calls the movie player fits all six positions and the 48 bytes exactly | high (table); medium (original reader) |
-| F16 | The movie player `8012B898`(settings, file, last frame, wide, skip check) (`src/ui/options.c:9407-9408`) | `0x4751DC` | `0x4852E4`: `push 0x4777f4; mov ecx, 1; mov ebx, 0x76; mov edx, "Movies\YOUWON.AVI"; mov eax, edi (0x624EA8); call 0x4751dc`. The same argument order | medium-high |
+| F16 | The movie player `8012B898`(settings, file, last frame, wide, skip check) (`src/ui/options.c:9407-9408`) | `0x4751DC` | `0x4852E4`: `push 0x4777f4; mov ecx, 1; mov ebx, 0x76; mov edx, "Movies\YOUWON.AVI"; mov eax, edi (0x624EA8); call 0x4751dc`. The same argument order, and the body's `ret 4` fits one stack argument. But in x97n the body uses only `EDX` (the file): it overwrites `EAX`, `EBX` and `ECX` before reading them, never reads the stack argument, and has two 5-byte nop runs (`0x4751F8`, `0x47521F`). So only the call sites show the argument roles | medium |
 | F17 | (PC layout) | Display names: switch `0x474D68` (table `0x474D2C`) | Car number to name: "Darkside" (car 0, mod data `0xE1AB00`), "Outlaw 2", "Warthog", ..., "Crimson Fury" (car 7, `0xE1AB1A`), ..., "Sweet Tooth", "Minion", "Dark Tooth"; default `jmp 0xE11C60` | high |
 | F18 | (PC layout) | HUD names `0x4E6870`: 15 pointers by type index ("SWEET TOOTH", "DARKSIDE", ... "DARK TOOTH"); type to index `0x45BB20` over the word list `0x4E7428`; index to type `0x45BB44` | `0x435E68: cwde; call 0x45bb20; mov eax, [eax*4 + 0x4e6870]`. `0x45BB20` searches only 14 words (`cmp eax, 0x1c`) of a 15-word list `0x10`-`0xF0`, and returns 14 when nothing matches. So `0xF0` still maps to 14, by luck. The per-type records `0x50F8F4` (15 × 12 bytes, accessor `0x464FB8`) use the same index | high |
-| F19 | (PC layout) | Car-select and line-up cards: object ids `0x2329 + car number` | `0x481AB7`: `mov al, [ecx + 0x624eb5]; movsx dx, al; add edx, 0x2329; mov word ptr [eax], dx`. These ids are >= `0x2328`, the UI branch of F8. The scene files are `SHELLDB1\CARSDS`, `AICARSDS`, `CARCARDS` | medium-high |
+| F19 | (PC layout) | Line-up card ids of the computer cars: `0x2329 + car number` | `0x481AB7`, in a loop over j < `[0x624EAA]` only: `mov al, [ecx + 0x624eb5]; movsx dx, al; add edx, 0x2329; mov word ptr [eax], dx`, into the first word of a descriptor built on the stack. These ids are >= `0x2328`, the UI branch of F8. Not shown: that car select uses the same ids, or that they name objects in the scene files `SHELLDB1\CARSDS`, `AICARSDS`, `CARCARDS`. `0x2329` is also loaded as a base in many other shell routines | medium (line-up id); medium-low (car-select cards) |
 | F20 | Password decoder `8012CE7C`: level `((code >> 1) & 7) + 1`, car `((code >> 4) & 15) - 4`, flag `(code >> 9) & 1`, check `(code >> 10) & 15 == (car + 1) * (level - 1) % 13`, car 0-11 only (`src/ui/options.c:1431-1449`) | Encoder `0x4777A0` (called from `0x47426A`) | Builds `((level-1)*(car+1) % 13) << 10 + flag << 9 + (car << 4) + 0x40 + 2*level - 2`: the exact inverse. The 4-bit car field holds car + 4, so only cars 0-11 have passwords | high |
-| F21 | (TM2 PC mod change) | Car 0 and car 7 | The code strings read DS and CF where the PC disc has HH and RK. The names are "Darkside" and "Crimson Fury", and the HUD names "DARKSIDE" and "CRIMSON FURY" (`0xE1AB0D`, `0xE1AB2B`). The picture and movie tables still name Hammerhead's and Roadkill's files. Hammerhead and Roadkill come back as extended cars 26 and 28 (F22) | high (x97n); medium (stock strings HH, RK) |
-| F22 | OpenTM2's mod cars: number `0x20 + m`, built on a base car's stats, special, sounds and hit box, with their own model and textures (`src/vplus/mod_cars.c:1-4`) | The mod's extended cars: 64-byte records at `0xE1B000 + 64 × car` for car numbers 15-63; 16 filled in (15-30) | Record: `+0` code (for `CARSDB\<code>`), `+4` model id word (`0x14xx`/`0x15xx`, low byte = base type), `+6` base type byte, `+0xC` name, `+0x30` picture file. Default-case hooks: code `0xE11C20`, type `0xE11C40`, name `0xE11C60`, picture `0xE11DC0` (also car 14). The model id hook `0xE11B60` rewrites ids `0x1400`-`0x1DFF` to their base type and remembers the full id (`0xE20400`); `0xE11AE0` keeps full ids beside the model table (`0xE20300`); `0xE119A0` matches cars against the full ids; `0xE117C0` counts two cars with the same base type as the same car | high |
+| F21 | (TM2 PC mod change) | Car 0 and car 7 | The code strings read DS and CF where the PC disc has HH and RK. The names are "Darkside" and "Crimson Fury", and the HUD names "DARKSIDE" and "CRIMSON FURY" (`0xE1AB0D`, `0xE1AB2B`). The picture and movie tables still name Hammerhead's and Roadkill's files, and the stock display names "Hammerhead" (`0x4E249F`) and "Roadkill" (`0x4E24E1`) are still in `DGROUP`, now unreferenced. Hammerhead and Roadkill come back as extended cars 26 and 28 (F22); record 29 ("H1") is a second "Hammerhead", on base `0xB0` | high (x97n); medium (stock strings HH, RK) |
+| F22 | OpenTM2's mod cars: number `0x20 + m`, built on a base car's stats, special, sounds and hit box, with their own model and textures (`src/vplus/mod_cars.c:1-4`) | The mod's extended cars: 64-byte records at `0xE1B000 + 64 × car` for car numbers 15-63; 16 filled in (15-30) | Record: `+0` code (for `CARSDB\<code>`), `+4` model id word (`0x14xx`/`0x15xx`, low byte = base type), `+6` base type byte, `+7` flags, `+8` armor, `+0xA` top speed, `+0xC` name, `+0x30` picture file. The stats tail hook `0xE11700` finds a car's record by its full model id and, when bit 0 of `+7` is set, copies `+8` and `+0xA` to stats `+0x3A` (armor) and `+0x52` (top speed). Default-case hooks: code `0xE11C20`, type `0xE11C40`, name `0xE11C60`, picture `0xE11DC0` (also car 14). The model id hook `0xE11B60` rewrites ids `0x1400`-`0x1DFF` to their base type and remembers the full id (`0xE20400`); `0xE11AE0` keeps full ids beside the model table (`0xE20300`); `0xE119A0` matches cars against the full ids; `0xE117C0` counts two cars with the same base type as the same car | high |
 | F23 | (TM2 PC mod addition) | Extra model loader `0x12A3500`, reached from the session loader's end (`0x475A6F: call 0x12A3100`, which calls it at `0x12A3188`) | Files `CARSDB\RC_xx.DPC` and `.TTX` (names 64 bytes apart at `0x12A7000`). Each DPC goes 16-byte aligned after the session's models: `[0x9F6918] + 0x12D0000`, refused past `0x1AD0000`, with a "DCPM" check. Each TTX goes into a `VirtualAlloc` block (at most 4 MB), with a "TCPM" check, at most `0x7F0` textures, then the game's `0x496FD8` | high (checks); medium (purpose) |
 
 ### F1. The `CARSDB` codes and file names
@@ -85,6 +85,9 @@ loader's inlined copy builds the name like this:
 004757cd  call 0x4b27e6            ; sprintf; the "DPC" or "TPC" was pushed before the switch
 ```
 
+In x97n, sprintf starts with a mod filter (`0x4B27E6: jmp 0xE16000`). It only swaps `LEVELDB\` for `LEVELT4\` when
+the name is PARIS, the mod's mode byte `[0xE127C4]` is 3 and `[0x624EA8]` is 1. `CARSDB` names pass through unchanged.
+
 ### F2. Car number to type code
 
 ```
@@ -95,26 +98,28 @@ loader's inlined copy builds the name like this:
 ```
 
 The car setup `0x475AF8` repeats this switch inline for the humans (`0x475B9D`, car = `settings+5+i`) and the
-computer cars (`0x475C4C`, car = `settings+0xD+j`). It passes the type to `0x45803C` (human) or `0x458340`
-(computer), with the slot index. In x97n the default case calls `0xE11C40`, which returns the extended car's model id.
+computer cars (`0x475C4C`, car = `settings+0xD+j`). It passes the type to `0x45803C` with the human slot i, or to
+`0x458340` with the computer index j (`EBX` restarts at 0 at `0x475BCA`; F9). In x97n the default case calls
+`0xE11C40`, which returns the extended car's model id.
 
 ### F3. The eleven switches on the car number
 
 `cars_swscan.py EXE 0xe` lists exactly these eleven sites:
 
-| Switch at | Table | Returns |
-|---|---|---|
-| `0x47494A` | `0x4748FC` | DPC file name (helper, no callers) |
-| `0x474A32` | `0x4749E4` | TPC file name (helper, no callers) |
-| `0x474CC1` | `0x474C7C` | code string (helper, no callers) |
-| `0x474D71` | `0x474D2C` | display name (3 callers) |
-| `0x474E79` | `0x474E34` | type code (helper, no callers) |
-| `0x475687`, `0x4758BF` | `0x4752F0`, `0x475368` | DPC name, humans and computer cars (loader) |
-| `0x475732`, `0x47596A` | `0x4752B4`, `0x47532C` | TPC name, humans and computer cars (loader) |
-| `0x475BA6`, `0x475C55` | `0x475A80`, `0x475ABC` | type code, humans and computer cars (car setup) |
+| Switch at | Table | Returns | Default case in x97n |
+|---|---|---|---|
+| `0x47494A` | `0x4748FC` | DPC file name (helper, no callers) | stock: "UNKNOWN CAR" (`0x4749C1`) |
+| `0x474A32` | `0x4749E4` | TPC file name (helper, no callers) | stock: "UNKNOWN CAR" (`0x474AA9`) |
+| `0x474CC1` | `0x474C7C` | code string (helper, no callers) | stock: "UNKNOWN CAR" (`0x474D23`) |
+| `0x474D71` | `0x474D2C` | display name (3 callers) | mod: `0x474DD3: jmp 0xE11C60` |
+| `0x474E79` | `0x474E34` | type code (helper, no callers) | stock: -1 (`0x474EDB`) |
+| `0x475687`, `0x4758BF` | `0x4752F0`, `0x475368` | DPC name, humans and computer cars (loader) | mod: `call 0xE11C20` (`0x4757B3`, `0x4759EB`) |
+| `0x475732`, `0x47596A` | `0x4752B4`, `0x47532C` | TPC name, humans and computer cars (loader) | mod: `call 0xE11C20` (`0x47573A`, `0x475972`) |
+| `0x475BA6`, `0x475C55` | `0x475A80`, `0x475ABC` | type code, humans and computer cars (car setup) | mod: `call 0xE11C40` (`0x475BAE`, `0x475C5D`) |
 
 All eleven use 15 cases. A 16th car number needs all eleven tables to grow, or the default case to handle it. The
-mod takes the second route for car numbers 15-63 (F22).
+mod takes the second route for car numbers 15-63 (F22) in the seven copies the game calls. The four uncalled helpers
+keep their stock defaults.
 
 ### F4. The session loader
 
@@ -182,12 +187,18 @@ uses the stock buffers:
 00474137  call 0x498d18            ; scene DPC
 ```
 
-The session loader makes the same `0x49EE90` call with `ECX` (`0x4753BC`, `0x4755FA`). Across all relocated operands
-(ignoring those inside the mod's hooks), the next address used after `0x626018` is `0x74AF98` (1,200,000 bytes), and
-the next after `0x74AF98` is `0x9F6918` (2,800,000 bytes). So the stock layout was very likely a 1,200,000-byte model
-buffer at `0x626018` and a 2,800,000-byte texture buffer at `0x74AF98`, shared by the shell scenes and the match. In
-the match the model buffer holds the arena and the cars, as on the PS1 (737,300 bytes there). The mod moved only
-the match's models to `.tm2dpc` (8 MB, up to `0x1AD0000`). The texture buffer is unchanged.
+The session loader makes the same `0x49EE90` call with `ECX` (`0x4753BC`, `0x4755FA`). Across the relocated operands
+that still hold their stock values (ignoring those inside the mod's hooks), the next address used after `0x626018` is
+`0x74AF98` (1,200,000 bytes), and the next after `0x74AF98` is `0x9F6918` (2,800,000 bytes). So the stock layout was
+very likely a 1,200,000-byte model buffer at `0x626018` and a 2,800,000-byte texture buffer at `0x74AF98`, shared by
+the shell scenes and the match. Both sizes rest on this one gap inference, so both are medium-high, like
+`0x626018`. Only the address `0x74AF98` (read at `0x4753C7`) is certain. The scan cannot see the 1,045 operands
+that the mod rewrote in place to point into its own sections (`cars_inplace.py`; 982 into `.tm2bss`, for example
+`0x4583F6: mov esi, 0xe2110c`). Their stock values are lost, and any of them could have pointed into a gap.
+
+In the match the model buffer holds the arena and the cars, as on the PS1 (737,300 bytes there). The mod moved the
+match's models to `.tm2dpc` (8 MB, up to `0x1AD0000`). The session loader still hands `0x74AF98` to the texture
+install, but the install's entry now detours through the mod (F7).
 
 ### F6. The model install and its relocation
 
@@ -229,6 +240,24 @@ long as `+0xC` holds that base. The node walker `0x49EEE0` switches on a node ki
 00497068  mov eax, [ecx+8]                  ; [+0xC], added to the running count [0xA36C48]
 ```
 
+In x97n the entry is hooked, and the hook runs before these checks:
+
+```
+00496fe0  jmp 0xe109e0                      ; -> jmp 0xe110a0
+00e110a0  cmp eax, 0xc90000
+00e110a7  cmp eax, 0xe11000                 ; a buffer in [0xC90000, 0xE11000):
+00e110af  mov ecx, 0xe10880                 ;   look it up in the (old, new) pairs up to 0xE10900
+00e110c6  mov eax, dword ptr [ecx + 4]      ;   and use its partner
+00e110cc  cmp dword ptr [eax], 0x52494452   ; else an "RDIR" header:
+00e110d4  mov eax, dword ptr [eax + 4]      ;   use the address it holds
+00e110d7  mov edi, eax                      ; the displaced instructions
+00e110d9  mov dword ptr [esp], edx
+00e110dc  jmp 0x496fe5
+00496ffa  mov ecx, 0xe40000                 ; the loaded-texture table (0x30 bytes each), patched in place into .tm2bss
+```
+
+The pair table is empty in the file, so it is filled at run time.
+
 ### F8. Model ids, the object callback and the model table
 
 The mod hooks the callback right after its prologue. Its tail shows the displaced instruction:
@@ -265,7 +294,7 @@ Types `0x10`, `0x50`, `0x70`, `0x80`, `0x90`, `0xB0` and `0xE0` share `0x44F273`
 The human car setup `0x45803C` finds its model by searching `0x503028` for the type. In x97n that compare is
 `call 0xE119A0` (`mov di, [edx + 0xe20300]; cmp di, bx`), with the relocation entry `0x458073` inside it.
 
-### F9. The car objects
+### F9. The human car objects and the computer-car records
 
 ```
 004574a2  inc ebx
@@ -281,10 +310,75 @@ The human car setup `0x45803C` finds its model by searching `0x503028` for the t
 0045afc2  add eax, 0x5030a8        ; car object of a slot
 ```
 
-The car setup stores, per slot: the type word at `0x5075B0 + 2 × slot`, the model index at `0x507570 + 4 × slot`
-and the model's object pointer at `0x503088 + 4 × slot`. Per model it stores the slot at `0x502FEC + 4 × model`.
-`0x503088` + 8 dwords ends exactly at `0x5030A8`, and `0x502FEC` + 15 dwords ends exactly at `0x503028`. These tables
-cannot grow in place.
+The human car setup `0x45803C` stores, per slot: the type word at `0x5075B0 + 2 × slot`, the model index at
+`0x507570 + 4 × slot` and the model's object pointer at `0x503088 + 4 × slot`. Per model it stores the slot at
+`0x502FEC + 4 × model`. `0x503088` + 8 dwords ends exactly at `0x5030A8`, and `0x502FEC` + 15 dwords ends exactly at
+`0x503028`. These tables cannot grow in place.
+
+These 8 objects hold only the humans' cars. Their count `[0x5075E0]` is the settings block's humans byte:
+
+```
+00475da7  mov edx, [ebp-0x4c]      ; settings block (EAX of 0x475D34)
+00475daa  xor eax, eax
+00475dac  mov al, [edx+1]          ; humans
+00475daf  call 0x458034            ; mov [0x5075e0], eax
+```
+
+Computer cars take another path. The car setup calls `0x458340` with the computer index j (F2). It finds the model,
+counts the car and builds a separate `0x880`-byte record:
+
+```
+0045838a  cmp byte ptr [edi + 0x502fdc], 2        ; model not yet used by a computer car?
+004583a4  mov ecx, [0x50c2b0]
+004583ae  inc ecx
+004583b2  mov [0x50c2b0], ecx                     ; the computer-car count
+004583b8  call 0x4583c8
+004583d9  mov dword ptr [eax*4 + 0xe20094], edi   ; j -> model index
+004583e0  mov dword ptr [edi*4 + 0x502fec], eax   ; model -> j
+004583e7  mov dword ptr [eax*4 + 0xe20040], edx   ; j -> model object
+004583ee  shl eax, 4
+004583f1  add eax, ecx
+004583f3  shl eax, 7                              ; j * 0x880
+004583f6  mov esi, 0xe2110c                       ; record 0 (x97n: in .tm2bss)
+00458402  mov word ptr [eax + 0xe21112], di       ; record +6: model index
+0045841e  mov word ptr [eax + 0xe21110], cx       ; record +4: j
+00458439  mov byte ptr [edi + 0x502fdc], 1        ; model now used
+```
+
+The reset `0x4575C0` sets the per-model byte `0x502FDC` to 2 for all 15 models, and clears 11 entries of `0xE20094`
+and 11 records:
+
+```
+004575ec  add eax, 4
+004575ef  mov dword ptr [eax + 0xe20090], ecx     ; 0xE20094 + 4j = -1
+004575f5  cmp eax, 0x2c                           ; 11 entries
+00457612  add eax, 0x880
+00457619  mov dword ptr [eax + 0xe21108], edi     ; record +0x87C = 0
+0045761f  cmp eax, 0x5d80                         ; 11 records
+0045762b  mov dword ptr [0x50c2b0], edi           ; count = 0
+```
+
+So `[0x50C2B0]` counts the computer cars with distinct models, which carIsSelectable ensures (F11). The computer
+record keeps its stats block at `+0x4EC`, where the human object has it at `+0x138`: `0x43B2B5: lea esi, [ecx + 0x4ec]`
+comes before the stats call at `0x43B2E1`, and the mod's stats hook tests `ECX - 0x4EC` against `0xE2110C`-`0xE2990C`
+(`0xE1171B`). Pilot 01's note on that hook's second range should read `- 0x4EC` there, not `- 0x138`. The mod's walk
+over all cars shows the same split:
+
+```
+012a0cee  cmp edx, dword ptr [0x5075e0]   ; humans
+012a0cf6  cmp edx, 8
+012a0cfb  imul eax, edx, 0x898
+012a0d01  add eax, 0x5030a8
+012a0d15  cmp edx, dword ptr [0x50c2b0]   ; computer cars
+012a0d1d  cmp edx, 0xe                    ; at most 14
+012a0d22  imul eax, edx, 0x880
+012a0d28  add eax, 0xe2110c
+```
+
+The operands `0xE2110C`, `0xE20094`, `0xE20040` and `0xE21108` are relocated operands that the mod rewrote in place
+(`cars_inplace.py`). So the stock addresses of these tables, and whether the stock game had room for more than 11
+records, need a stock exe. The 11 records fit the largest level in x97n: 12 cars less one human (F13). The
+`0x502FEC` table holds a human slot or a computer index, whichever wrote last (`0x4580C3`, `0x4583E0`).
 
 ### F10. The settings block
 

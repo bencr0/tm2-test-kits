@@ -7,8 +7,8 @@ Angeles' and New York's tracks, the title plays track 11, and the Dark Tooth fig
 menus after the title play sound 27 from the sound bank, as on the PlayStation. The sound effects go through
 DirectSound. Their sound codes are program numbers in one bank file, `GRY\UA2C.GRY`, and they are played through
 the PlayStation's own sound API with the same argument order: `soundPlay(code, distance, pan, volume)`. Several codes
-OpenTM2 names are found at work with the same numbers: the death screams 25/26, the menu loop 27 and Mr. Slam's lift
-57. From Hammerhead to Shadow, each car's engine and special sounds follow one arithmetic rule from the car type code;
+OpenTM2 names are found at work with the same numbers: the death screams 25/26, the menu loop 27, Mr. Slam's lift
+57 and every car's special-weapon sound. From Hammerhead to Shadow, each car's engine and special sounds follow one arithmetic rule from the car type code;
 Sweet Tooth, Minion and Dark Tooth are exceptions. In the x97n test-kit exe the
 CD search is patched to accept the game folder, so music plays only from a real disc in the default CD drive;
 otherwise the game stays silent and shows no error. The PlayStation-style music and effects volume setters are in the
@@ -26,7 +26,7 @@ This was a desk check made on 2026-12-06. The exe was disassembled, not run, and
 |---|---|
 | File | `TM2_V148x97n_windowed.exe`, the x97n test-kit exe of the TM2 PC mod (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
 | Imports used | `WINMM`: `mciSendCommandA`, `mciSendStringA`, `mciGetErrorStringA`, `aux*`, `mixer*`; `DSOUND`: `DirectSoundCreate`; `KERNEL32`: `GetDriveTypeA`; `ADVAPI32` (registry) |
-| OpenTM2 v1.1.11 (MIT), read as data | Music and CD audio: `src/runtime/cd_audio.c:1-11,450-457`, `src/music/music.c:1-23,43-61,251-253`, `src/mods/mod_arena.c:287-290`, `docs/ARENA_LOADING.md:42-44`; title and menu music, the music object and the volumes: `src/ui/options.c:10796-10833,10877-10879,13405-13438`; the sound API: `src/vplus/fixes.c:37-38,609-657,1148-1149,5033`, `src/vplus/four.c:332-353`, `src/ui/options.c:7606-7612,15782`; character sounds: `src/vplus/mod_sounds.c:1-15`, `src/mods/mod_wav.c`, `src/mods/mods.h:81`, `docs/MODDING.md:37-48,169-170,192-194`; settings block: `src/profile/profile_hooks.c:8-10` |
+| OpenTM2 v1.1.11 (MIT), read as data | Music and CD audio: `src/runtime/cd_audio.c:1-11,450-457`, `src/music/music.c:1-23,43-61,251-253`, `src/mods/mod_arena.c:287-290`, `docs/ARENA_LOADING.md:42-44`; title and menu music, the music object and the volumes: `src/ui/options.c:10796-10833,10877-10879,13405-13438`; the sound API and the special-weapon sounds: `src/vplus/fixes.c:37-38,609-657,1115-1123,1148-1149,1171-1179,5033`, `src/vplus/four.c:332-353`, `src/ui/options.c:7606-7612,15782`; character sounds: `src/vplus/mod_sounds.c:1-15`, `src/mods/mod_wav.c`, `src/mods/mods.h:81`, `docs/MODDING.md:37-48,169-170,192-194`; settings block: `src/profile/profile_hooks.c:8-10` |
 | Earlier pilots used | [01](01-car-stats.md) (stats block at car `+0x138`, type codes), [02](02-ai-and-difficulty.md) (settings block `0x624EA8`, level byte `0x624EC7`, mode byte `0x624EA8`), [03](03-weapons-and-specials.md) (gun fire `0x443C9C`, special-fire switch `0x4401FC` and its car tree from `0x440621`), [06](06-car-slots-and-car-files.md) (computer-car count `0x624EAA`) |
 
 Method: static disassembly with Python, `pefile` and `capstone`, from import slots, strings, relocations, vtables and
@@ -50,7 +50,7 @@ argument shapes. New scripts: `audio_iatcalls.py`, `audio_vcalls.py`, `audio_cal
 | F10 | Samples are kept in sound RAM: `UACORE.VAB` from boot plus the arena's bank; a sound is a program ("program 0x1B" = sound 27) (`src/vplus/mod_sounds.c:3`, `src/vplus/fixes.c:37-38`) | One bank, `GRY\UA2C.GRY` (folder slot 5, from the registry value `Sounds`); loader `0x4BB1F0` | Magic `0x03067027`; programs (instances, one tone, voices), then waves with a PCM format header; one DirectSound buffer per voice; at most 70 waves and `0x2625A0` bytes of wave data | medium-high |
 | F11 | `soundPlay(code, port, pan, volume)` `800D3334`, `soundStop` `800D3464`, `soundUpdate` `800D34C0`, `soundFlush` `800D34E8`, player loops `800D3244`/`800D328C` (`src/vplus/fixes.c:609,657,1148-1149`, `src/vplus/four.c:332,349`) | `soundPlay` `0x46F8B0` (EAX code, EDX distance, EBX pan, ECX volume); `soundStop` `0x46F918`; update `0x46F94C`; flush `0x46F958`; player loops `0x46F840`/`0x46F860`; instance loops `0x46F878`/`0x46F898` | The same argument order in Watcom's registers; OpenTM2's `soundPlay(0x18, 0, 0, 99)` has a PC twin with the same arguments (`0x45EEFC`-`0x45EF33`, inlined, with an instance counter); the code indexes the program table (`code * 12` at `0x4BB9C4`) | high |
 | F12 | `carDestroyed`: sound 25 (male) at distance / 3 and volume 47, sound 26 (female) at distance / 2 and volume 99, by car type; the female cars are Grasshopper, Outlaw 2 and Twister (`src/vplus/fixes.c:634-647`, `docs/MODDING.md:192-194`) | `0x45A51D`-`0x45A572` | Types `0x30`, `0x60`, `0xA0` (Outlaw 2, Grasshopper, Twister) get `0x1A` at distance / 2; the others get `0x19` at distance / 3. Both use volume 99, not 47 | high |
-| F13 | Mr. Slam's lift is sound 57, started by `weaponSlamSwingUpdate` each frame the claw closes (`src/vplus/fixes.c:620`) | Code `0x39` (57) in the per-frame routine `0x430BB4` (and `0x4316B4`); special sounds in the fire switch `0x4401FC`, and Hammerhead's in `0x41A3F4`-`0x41A456` | Special sound = `2 * (type >> 4) + 33` for all 12 cars from Hammerhead to Shadow (10 fire cases, Hammerhead's ram code and Mr. Slam's claw update); for Mr. Slam (`0xC0`) that is 57. Not universal: Sweet Tooth's case plays `0x3D`, Minion's `0x0D`. Mr. Slam's fire case arms the state block that gates `0x430BB4` | high |
+| F13 | Each car type's special-weapon sound: `0x3D`, `0x25`, `0x27` ... `0x3B`, 13 for types `0x10`-`0xE0`, Hammerhead's from the crash code and Mr. Slam's from the arm code; Mr. Slam's lift is sound 57, started by `weaponSlamSwingUpdate` each frame the claw closes (`src/vplus/fixes.c:620,1115-1123,1171`) | Special sounds in the fire switch `0x4401FC`; Hammerhead's in `0x41A3F4`-`0x41A456`; Mr. Slam's code `0x39` (57) in the per-frame routine `0x430BB4` (and `0x4316B4`) | All 14 PC codes equal OpenTM2's table, including Sweet Tooth's `0x3D` and Minion's `0x0D`, which break the rule `2 * (type >> 4) + 33` that the other twelve follow. Hammerhead's and Mr. Slam's are played outside the fire switch, as OpenTM2 says; Mr. Slam's fire case arms the state block that gates `0x430BB4` | high |
 | F14 | A car's engine is a looping sample whose pitch follows the engine's revs (`src/vplus/mod_sounds.c:6-10`) | Per-car sound update `0x45B5F0`; code tree `0x45B7EC`-`0x45B923` | Engine code = `2 * (type >> 4) + 32` (Sweet Tooth `0x3C`, Minion `0x41`, Dark Tooth none); pitch = speed x 100 / stats `+0xB4`, at most 99, passed in the volume slot; the play routine uses it as pitch for exactly these codes | medium |
 | F15 | Player loops 0 (turbo) and 32 (exhaust flame, burn and lava loop) (`src/vplus/four.c:336`) | Turbo loop type 0 in `0x4168E4`; machine-gun loop type 9 in gun fire (`0x443D80`); code `0x20` as a plain `soundPlay` in `0x45B5F0` | For side 0, `0x472F8C` sets a flag byte for types 0, 9 and `0x20` (`0x621184`, `0x621186`, `0x621182`, through setters) and plays the type; for other sides it plays only type 9, as code `0x11` (flag `0x621188`). No caller starts type `0x20` as a player loop | medium |
 | F16 | (PC only; OpenTM2 calls the battle path "placed by the listener", `src/ui/options.c:7609`) | Listener `0x4B8010`; distance cut-off `0xC85040` = 2250; positional play `0x4B9168`; voice volume applied in `0x4BBAF8` | Volume = v x 127 / 99 x (2250 - d) / 2250; pan = asin(x / d) x 255 / pi; DirectSound volume = 2000 x ln(v / 127); piecewise-linear pan | high (code) |
@@ -440,27 +440,46 @@ probably theirs (not traced).
 
 ### F13. Special-weapon sounds and Mr. Slam's lift (57)
 
-In the special-fire function `0x4401FC`, each car's case ends with a pair of `soundPlay` calls with one code. One is
-at distance 0 and volume 99 (your own car); the other is positional. With the case addresses from pilot 03:
+OpenTM2 gives the PlayStation's special-weapon sound for each car type, as the game plays it for a player:
+`special_sounds[type >> 4]` = `0, 0x3D, 0x25, 0x27, 0x29, 0x2B, 0x2D, 0x2F, 0x31, 0x33, 0x35, 0x37, 0x39, 0x3B, 13,
+0`. It adds that Hammerhead's comes from the crash code and Mr. Slam's from the arm code (`src/vplus/fixes.c:1115-1123`,
+indexed at `:1171`). In the PC's special-fire function `0x4401FC`, most cars' cases end by playing one code: at
+distance 0 and volume 99 for your own car, positionally for the others (through one call or two). The car tree at
+`0x440621` (pilot 03) gives each car's case:
 
-| Car (type) | Case (pilot 03) | Sound calls | Code | `2 * (type >> 4) + 33` |
-|---|---|---|---|---|
-| Outlaw 2 (`0x30`) | `0x440820` | `0x440D0D` | `0x27` (39) | 39 |
-| Grasshopper (`0x60`) | `0x44111A` | `0x441855`, `0x4418A0` | `0x2D` (45) | 45 |
-| Thumper (`0x70`) | `0x4418B2` | `0x4419E4` | `0x2F` (47) | 47 |
-| Twister (`0xA0`) | `0x441CD1` | `0x441DC5` | `0x35` (53) | 53 |
-| Axel (`0xB0`) | `0x441E1D` | `0x442149`, `0x442194` | `0x37` (55) | 55 |
-| Shadow (`0xD0`) | `0x442226` | `0x4423AA`, `0x4423F5` | `0x3B` (59) | 59 |
-| Mr. Slam (`0xC0`) | `0x4421A6` (arms the claw) | `0x430CA8`, `0x431770` | `0x39` (57) | 57 |
+| Car (type) | Case (tree at `0x440621`) | Sound calls | PC code | OpenTM2's PS1 code | `2 * (type >> 4) + 33` |
+|---|---|---|---|---|---|
+| Sweet Tooth (`0x10`) | `0x4406DE` | `0x4407B9`, `0x440805` | `0x3D` (61) | `0x3D` | 35: no |
+| Hammerhead (`0x20`) | `0x440817` (plays nothing) | `0x41A456`, in another routine (below) | `0x25` (37) | `0x25` (the crush) | 37 |
+| Outlaw 2 (`0x30`) | `0x440820` | `0x440D0D` | `0x27` (39) | `0x27` | 39 |
+| Warthog (`0x40`) | `0x440D49` | `0x440F60`, `0x440FAB` | `0x29` (41) | `0x29` | 41 |
+| Mr. Grimm (`0x50`) | `0x440FBD` | `0x4410BD`, `0x441108` | `0x2B` (43) | `0x2B` | 43 |
+| Grasshopper (`0x60`) | `0x44111A` | `0x441855`, `0x4418A0` | `0x2D` (45) | `0x2D` | 45 |
+| Thumper (`0x70`) | `0x4418B2` | `0x4419E4` | `0x2F` (47) | `0x2F` | 47 |
+| Spectre (`0x80`) | `0x441A05` | `0x441B0A`, `0x441B55` | `0x31` (49) | `0x31` | 49 |
+| Roadkill (`0x90`) | `0x441B67` | `0x441C74`, `0x441CBF` | `0x33` (51) | `0x33` | 51 |
+| Twister (`0xA0`) | `0x441CD1` | `0x441DC5` | `0x35` (53) | `0x35` | 53 |
+| Axel (`0xB0`) | `0x441E1D` | `0x442149`, `0x442194` | `0x37` (55) | `0x37` | 55 |
+| Mr. Slam (`0xC0`) | `0x4421A6` (arms the claw) | `0x430CA8`, `0x431770` | `0x39` (57) | `0x39` (the arm) | 57 |
+| Shadow (`0xD0`) | `0x442226` | `0x4423AA`, `0x4423F5` | `0x3B` (59) | `0x3B` | 59 |
+| Minion (`0xE0`) | `0x442407` | `0x44263E`, `0x4426AC` | `0x0D` (13) | 13 | 61: no |
+| Dark Tooth (`0xF0`) | none (the tree's default) | none | none | 0 (none) | |
 
-- **The other codes fit the same order.** `0x29`, `0x2B`, `0x31` and `0x33` sit in the cases between those rows, which
-  fits Warthog, Mr. Grimm, Spectre and Roadkill (41, 43, 49, 51); those cases were not delimited. A second copy of
-  every pair is at `0x44499D`-`0x4465E1`.
+- **All 14 codes match OpenTM2's table**, including the two that break the arithmetic rule. The rule
+  `2 * (type >> 4) + 33` holds for the twelve cars from Hammerhead to Shadow. Sweet Tooth's `0x3D` is the rule's
+  value for `0xE0`; with its engine `0x3C` (F14), Sweet Tooth has the rule's pair for `0xE0`, as if it came after
+  Shadow in the bank. Minion plays `0x0D`.
+- **Where Hammerhead's sound is played.** Its fire case only does `inc word ptr [ecx + 0xe]` (`0x440817`). Its `0x25`
+  is played by a routine that tests the car type (`cmp eax, 0x20` at `0x41A3F4`, call at `0x41A456`; three more
+  `0x25` calls at `0x41C8AE`, `0x41E3D8` and `0x42235C`). That fits OpenTM2's note that the PlayStation plays it from
+  the crash code (`car_crash.c`, `src/vplus/fixes.c:1118`); the PC routine itself was not traced further.
+- **A second copy** of the whole set, in the same order, is at `0x44499D`-`0x44689B` (Sweet Tooth's `0x3D` first,
+  Minion's `0x0D` last).
 - **Mr. Slam.** OpenTM2 says "Mr. Slam's lift (sound 57): weaponSlamSwingUpdate starts it each frame the claw closes"
   (`src/vplus/fixes.c:620`). On the PC, Mr. Slam's fire case writes a state block: `+0` and `+1` and `+3` set, `+2`
   and `+7` cleared (`0x4421C3`-`0x442203`). The car update tests the same bytes before it calls `0x430BB4`
-  (`0x4164E7`-`0x4164F9`), and `0x430BB4` plays code `0x39`. Three independent matches: the number 57, the
-  per-car rule, and the state block.
+  (`0x4164E7`-`0x4164F9`), and `0x430BB4` plays code `0x39`. Independent matches: the number 57, OpenTM2's
+  per-car table (where Mr. Slam's sound is the arm's), the arithmetic rule, and the state block.
 
 ```
 00430c63  mov ecx, 0x63                  ; own car: volume 99 ...
@@ -488,8 +507,9 @@ at distance 0 and volume 99 (your own car); the other is positional. With the ca
 
 - **The routine.** `0x45B5F0` is the per-car sound routine (called from `0x4588F9` and `0x459264`; human or computer
   car by `BL`). For a human it uses the stats block at car `+0x138`, as pilot 01 found.
-- **The codes.** Engine code = `2 * (type >> 4) + 32`, one below the special: Hammerhead `0x24` ... Shadow `0x3A`.
-  Sweet Tooth uses `0x3C` and Minion `0x41`. Dark Tooth (`0xF0`) has none (-1).
+- **The codes.** Engine code = `2 * (type >> 4) + 32`, one below the special, from Hammerhead `0x24` to Shadow
+  `0x3A`. Sweet Tooth uses `0x3C`, one below its special `0x3D` (F13): both are the rule's values for type `0xE0`.
+  Minion uses `0x41`, and Dark Tooth (`0xF0`) has none (-1).
 - **Pitch, not volume.** The play routine `0x472ED0` treats exactly these codes (`0x24`-`0x3C` even, and `0x41`) in a
   special way: volume 99, with the caller's "volume" passed on as the pitch (`0x472EEA`-`0x472F3C`). The pitch is
   applied when the sound starts (request flag `0x10`, `0x4BA890`); no running sound is changed (F11).
@@ -501,15 +521,40 @@ at distance 0 and volume 99 (your own car); the other is positional. With the ca
 
 ### F15. The player loops
 
-`0x472F8C` (behind `soundStartPlayerLoop`) records types 0, 9 and `0x20` in flag bytes (`0x46FC58`-`0x46FC88`). For
-the second player it turns type 9 into code `0x11`. Each type was placed by its callers:
+`0x472F8C` (behind `soundStartPlayerLoop`) reads the side from its second stack argument (`0x472F92`).
+
+- **Side 0.** For types 9, 0 and `0x20` it first sets a flag byte through a setter: `0x46FC78` (byte `0x621186`),
+  `0x46FC68` (`0x621184`) and `0x46FC58` (`0x621182`). Then it plays the type itself as the code, through the
+  positional play `0x4B9168`.
+- **Any other side.** Only type 9 plays: it sets `0x621188` (`0x46FC88`) and plays code `0x11`. Types 0 and `0x20`
+  return silently (`0x472FF1`-`0x472FF4`).
+
+```
+00472f92  mov ebp, dword ptr [esp + 0x20]   ; the side
+00472fa5  test ebp, ebp
+00472fa7  je 0x472fcf                    ; side 0
+00472fcf  cmp edx, 9                     ; side 0: type 9 -> 0x46FC78, 0 -> 0x46FC68, 0x20 -> 0x46FC58
+00472fe1  push 0xd                       ;   then play the type itself
+00472ff1  cmp edx, 9                     ; other sides: type 9 only
+00472ff4  jne 0x473040                   ;   types 0 and 0x20: return
+00473019  call 0x46fc88                  ;   flag byte 0x621188
+00473022  mov edi, 0x11                  ;   code 0x11
+0047303b  call 0x4b9168                  ; positional play
+```
+
+Each type was placed by its callers:
 
 - **Type 9: the machine guns.** It is started inside the gun-fire function pilot 03 found (`0x443C9C`): at full volume
-  for player 1, positional otherwise (`0x443D6D`-`0x443DA0`). It is stopped at `0x43F4E2`-`0x43F51D`.
+  for player 1, positional otherwise (`0x443D6D`-`0x443DA0`), plus an instance loop (`0x443DD8`). It is stopped at
+  `0x43F4E2`-`0x43F51D`, `0x44DFDD`, `0x4597D8`, `0x459EAF` and `0x45A581`.
 - **Type 0: the turbo.** It is started in `0x4168E4`, which counts a word at `+0x32` down while boosting
-  (`0x416FB8`, `0x416FE5`).
-- **Code `0x20` (32): the burn loop.** It is played in the per-car routine (F14). OpenTM2 names PlayStation loops 0 and
-  32 "a player's own turbo loops (0, and 32: its exhaust's flame, the burn / lava loop)" (`src/vplus/four.c:336`).
+  (`0x416FB8`, `0x416FE5`), and stopped at `0x4170A9`-`0x41714D`.
+- **Code `0x20` (32): the burn loop.** No caller starts type `0x20` as a player loop. Code `0x20` is a plain
+  `soundPlay` in the per-car routine (F14): played at `0x45B773` while flag `+0x1A` or `+0x22` is set and `+0xE` is
+  clear, and stopped at `0x45B782` otherwise. OpenTM2 names PlayStation loops 0 and 32 "a player's own turbo loops (0,
+  and 32: its exhaust's flame, the burn / lava loop)" (`src/vplus/four.c:336`). The player-loop routine still singles
+  out type `0x20`, which fits. The names "turbo" and "burn loop" rest on matching OpenTM2's numbers 0 and 32
+  (medium).
 
 ### F16. Distance, pan and the volume curves
 
@@ -530,9 +575,14 @@ the second player it turns type 9 into code `0x11`. Each type was placed by its 
   `0x46F988` and `0x46F990` read the distance and the offset for the callers. (`0xC85000`-`0xC85008` belong to the
   renderer; pilots 05 and 07 call `0xC85008` the Direct3D flag.)
 - **The curves.** The voice volume is `2000 x ln(v / 127)` hundredths of a decibel, with `ln` the natural log
-  (`0x4C9F14`: `fldln2; fyl2x`), floored at -10000 (`0x4BA68C`). That is steeper than amplitude: half volume is
+  (`0x4C9F14`: `fldln2; fyl2x`), capped at 0 and floored at -10000. That is steeper than amplitude: half volume is
   -13.9 dB. Pan is piecewise linear: `|p|` up to 64 gives `15.625 x p`, up to 96 gives `31.25 x p - 1000`, above
   that `250 x p - 22000`, clamped to +-10000 (`0x4BA76C`, constants at `0x4E38F4`-`0x4E392C`).
+- **Where the volume curve runs.** The live code is inline in `0x4BBAF8`, in its flag-4 (volume) branch
+  (`0x4BBB2C`-`0x4BBC27`, constants 1/127, 2000 and -10000 at `0x4E396C`-`0x4E397C`). `soundUpdate`'s queue walk calls
+  `0x4BBAF8` for each request (`0x4BC0FD`). The branch takes v from the request's volume and each voice's volume (`+4`)
+  and calls the `SetVolume` wrapper `0x4B99B4`. The same curve also sits in `0x4BA68C`, `0x4BAAF8` and `0x4BB804`, but
+  no call, jump or pointer reaches those three, so a hook placed there would do nothing.
 
 ### F17. The audio dialog and the Windows mixer
 
@@ -584,13 +634,14 @@ The unpatched twin sequence at `0x4774BF`-`0x47750E` shows the original calls.
 ## Not found / open
 
 - **No per-arena sound bank.** Searched: strings (`.GRY`, `.VAB`, `.WAV`, `SND`, `SFX`, `Sounds`), every caller of
-  the bank loader (`0x4B9140`; all four load `GRY\UA2C.GRY`), and the resources (only bitmaps, two dialogs, an icon
-  and the version; no WAVE). The PC seems to merge the PlayStation's core and arena banks into one file. That is an
+  the bank loader (`0x4B9140`; all four load `GRY\UA2C.GRY`), and the resources (bitmaps, two dialogs, an icon, the
+  version, and one custom resource: type id 121, a single named entry of 6,911 bytes that is not RIFF; no WAVE). The PC seems to merge the PlayStation's core and arena banks into one file. That is an
   inference; check it with `audio_grydump.py` on a real bank.
 - **No track table.** The per-level choice is the compare chain in F3; no array of track numbers was found.
 - **No way to change a running sound.** The request setters for volume, pan and pitch (`0x4BBD80`-`0x4BBDB8`) have no
   callers. How often the engine sound is restarted, and so how smoothly its pitch follows the revs, was not traced.
-- **Unresolved values.** The meaning of settings mode 0 (track 10); the roles of `UserVolume` and `GameVolume`; the
+- **Unresolved values.** Whether settings mode 0 (track 10) is used by anything besides the attract demo (F3, F4),
+  and what sets the title menu's exit code 3; the roles of `UserVolume` and `GameVolume`; the
   stats-block field `+0xB4` (the engine divisor); the GRY voice fields `+8` and `+0x14` and the first four tone
   fields.
 - **Not run on real files.** `audio_grydump.py` has not met a real bank, and no PC CD's track list was read.
