@@ -25,7 +25,7 @@ are encoded**:
 
 - `.TPC` is a 16-byte header, then `{u32 size; TIM}` entries;
 - its 15-bit colours are RGB-ordered, and its TIM flags carry an unexplained bit 4;
-- `.DPC` pointers are PS1 addresses based at `0x80019C40` (file offset = pointer - `0x80019C40`);
+- `.DPC` pointers (shown for `GLACIER.DPC`) are PS1 addresses based at `0x80019C40` (file offset = pointer - base);
 - the PC menu screens are 640x480;
 - the PC CD's ISO names use `_` where the installed files use `-`.
 
@@ -155,8 +155,9 @@ The Python tools under `tools/disc` are the originals of the C readers (`tim.h:1
 - `tools/test/asset_check.py` runs the C `asset_check` over the PS1 `.cue`, the PC folder and the PC ISO. Every image
   must have the same size and RGBA CRC as the Python decode (`asset_check.py:54-82`).
 - `ui_build_check.py` requires every output file to be byte-identical to the Python build, except the movie stills
-  (average difference at most 3 per channel) and the new files (`ui_build_check.py:19-64`).
-- `hd_audit.c` produced the 108 HD pairs.
+  (average difference under 3 per channel) and the new files (`ui_build_check.py:19-64`).
+- `hd_audit.c` found the candidates for the 108 HD pairs; each pair was checked by eye and three were added by hand
+  (`hd_picks.txt:1-3`).
 - Dev captures run the game with a fixed seed, a VBlank-indexed input tape and environment-variable menu scripts
   (`hud_preview.sh:21-27`, `turntable.py:58-63`).
 
@@ -182,7 +183,7 @@ The Python tools under `tools/disc` are the originals of the C readers (`tim.h:1
 | SDF font atlas | `TM2GLYF1` atlas from a font (CMake target excluded from the default build) | `tools/font/make_atlas.c` | shipped (dev tool) |
 | Team colour masks | Masks of CLUT entries per car; HSV recolour | `team_masks.py`, `team_preview.py` | shipped (generator) |
 | Arena picture templates | A 2:1 frame and a card template for arena mods | `ui_assets.py:421-464` | shipped (Python only) |
-| Portrait unlocks | 170-line table; feats from wrapped game functions | `docs/PORTRAIT_UNLOCKS.md` | shipped (doc; the code is in another slice) |
+| Portrait unlocks | 137-portrait table; feats from wrapped game functions | `docs/PORTRAIT_UNLOCKS.md` | shipped (doc; the code is in another slice) |
 
 ## Game knowledge harvested
 
@@ -194,7 +195,7 @@ The Python tools under `tools/disc` are the originals of the C readers (`tim.h:1
 | `/SHELLDB1/TITLE.TIM` | TIM 640x480 | Title picture | `uibuild.c:329` |
 | `/SHELLDB1/CARSEL.TPC` | TPC: 64x128 portraits; image 1 the SELECT CAR / CAR INFO title sheet; image 24 the 1-player emblem, 25 the 2-player emblem | Two portraits per driver, pairs `{8,14},{5,0},{26,9},{3,15},{4,16},{10,17},{7,18},{6,19},{11,20},{12,21},{13,22},{2,23},{27,28},{29,30}` in car-select order | `uibuild.c:229-230, 333-341` |
 | `/SHELLDB1/CARSEL.TIM` | TIM 640x480; its legend box is solid black in every version | Car-select background | `uibuild.c:1789`; `clean_menus.py:52-54` |
-| `/SHELLDB1/LEVELSEL.TPC` | TPC: image 0 the bare brick wall; images 1-8 arena pictures, 512x256; image 2's frame opening is (15,8)-(496,248) | Arena n uses TPC image `{0,2,3,1,5,6,4,8,7}[n]` | `uibuild.c:275-318` |
+| `/SHELLDB1/LEVELSEL.TPC` | TPC: image 0 the bare brick wall; images 1-8 arena pictures, 512x256; image 2's frame opening is (15,8)-(496,248) | Arena n uses TPC image `{0,2,3,1,5,6,4,8,7}[n]` | `uibuild.c:275-318`; `ui_assets.py:46, 534-542` |
 | `/SHELLDB1/SINGLE.TIM`, `MULTI.TIM`, `SHOWOPS1-8.TIM`; `/SHELLDB2/OPTS.TIM`, `AUDIO.TIM`, `HISTORY.TIM` | TIM 640x480, all on one shared glass picture | The voted clean plate; line-ups | `uibuild.c:343-350, 500-505` |
 | `/SHELLDB2/GLASS2.TIM` | TIM 640x480 | Clean glass; reference for tone matching | `uibuild.c:325, 695` |
 | `/SHELLDB2/COWIN.TIM`; `CREDIT01, 02, 04, 05, 06, 07.TIM` | TIM 640x480 | Co-op win lettering; emblem plate | `uibuild.c:1206-1260, 1414-1695` |
@@ -233,9 +234,10 @@ Movies and music come from the PS1 disc.
    - An earlier audit by name and index counted "1,411 images"; that was wrong, because the packs' orders differ
      (`FIRST_RUN_SETUP.md:48, 76-78`).
    - `HONGKONG.TPC` (388 images) has no PS1 twin by that name; `CARCARDS` is PC-only (`FIRST_RUN_SETUP.md:48-50`).
-6. **DPC.** A memory image whose pointers are absolute PS1 addresses built for base `0x80019C40` ("relocated at
-   install", `santa.py:24`, `uibuild.c:2010`). File offset = pointer - `0x80019C40` (`uibuild.c:2067-2071`). The same
-   address is where the PS1 game parses an arena's pack: `bitmapParseContainer(0x80019C40, 0)` (`hd_textures.c:3`).
+6. **DPC.** `GLACIER.DPC`, the only DPC read, is a memory image whose pointers are absolute PS1 addresses built for
+   base `0x80019C40` ("relocated at install", `santa.py:24`, `uibuild.c:2010`). File offset = pointer - `0x80019C40`
+   (`uibuild.c:2067-2071`). The same address is where the PS1 game parses an arena's pack:
+   `bitmapParseContainer(0x80019C40, 0)` (`hd_textures.c:3`).
    In `GLACIER.DPC` (`santa.py:75-101`):
    - the "select 516 #2" node is 16 bytes at 0x03C41C (`09 05 04 02 02 00 03 00 ...`);
    - the standing and hit animation nodes are 0x20 bytes each, at 0x03C2B4 and 0x03C3F0, with the next pointer at
@@ -323,8 +325,9 @@ The return address tells which call site fired. Top speed and turbo are read eve
   byte. Float handling is deterministic. Errors go through `fail()` with readable messages.
 - **Locked to one version.** Only `SCUS_943.06` (USA) and PC "v1.0.3" are supported. Many coordinates are hard-coded
   (`COVERED`, `FIT`, `QUILT`, `SLOTS_X`, `DASH_END = 436`, the `NEW` shape picks). The PS1 COWIN pieces were "picked
-  by hand (the disc is one fixed version)" (`uibuild.c:1262-1265`). A PC release with other pack orders would break the
-  index tables silently; only a size mismatch fails loudly (`uibuild.c:2275-2278`).
+  by hand (the disc is one fixed version)" (`uibuild.c:1262-1265`). A PC release with other pack orders would break many
+  index tables silently; only a missing image (`uibuild.c:122`) or one of the few size checks (the 640x480 screens,
+  `:673`; the HD textures, `:2275-2278`) fails loudly.
 - **Robustness gaps.**
   - Entry paths are 128-byte buffers and are truncated silently (`discfs.c:16-17, 39-40`).
   - The Windows folder walk uses ANSI `FindFirstFileA`, so non-ASCII folder names may fail.
@@ -347,16 +350,18 @@ The return address tells which call site fired. Top speed and turbo are read eve
 ## Relevance to the TM2 PC mod
 
 - **Asset tooling: D1, D10, N6, N7-N10, N18** (tooling, code reuse).
-  - `tools/disc/{tim,pcx,extract_images}.py --pc FOLDER --all` reads a PC install directly.
+  - `tools/disc/extract_images.py --pc FOLDER --all` (with `cdimage.py`, `tim.py` and `pcx.py`, which it imports) reads
+    a PC install directly.
   - It writes every TPC/TIM/PCX image as a PNG, plus an HTML gallery with pack index, size, bpp, palette count, VRAM
     x,y and byte offset (`extract_images.py:180-205`).
   - This is the fastest way to find the fire, smoke, glow, tunnel-lamp and road textures in `LEVELDB/*.TPC` (N6-N10,
     D1) and the car textures (D10).
   - MIT-licensed: copy after review, and run with `python -I` on our own copy.
-- **F9, D9, D10, N16** (knowledge, technique to port).
-  - For a TPC writer: the TPC layout, the RGB555 order, flag bit 4 and `0x0000` transparency are exactly what it needs.
-  - For a DPC exporter: the base `0x80019C40` (file offset = pointer - base) and the GLACIER node layouts are the first
-    concrete PC DPC facts.
+- **F9, D9, D10, N16** (knowledge, technique to port). The mod's converter already builds vehicles for the test slot
+  (D9, D10), so these facts are an independent check on what it writes, not a first spec.
+  - TPC: the layout, the RGB555 order, flag bit 4 and `0x0000` transparency.
+  - DPC: the base `0x80019C40` (file offset = pointer - base) and the GLACIER node layouts, a second source of concrete
+    PC DPC facts.
   - The mod's bigger model data block (`.tm2dpc`) work must keep this pointer base in mind.
   - `santa()` is a worked example of rebuilding a model image with rebased pointers.
   - Effort L-XL: the DPC header and the PC exe's relocation are not covered here.
@@ -372,7 +377,8 @@ The return address tells which call site fired. Top speed and turbo are read eve
     metrics. Map them to the PC exe with the rosetta method.
   - `hud_preview.sh` shows deterministic replays: a fixed seed, a VBlank-indexed input tape and screenshots at a given
     VBlank. This is a pattern for our PowerShell test harness.
-- **N17** (technique, knowledge). An arena needs two pictures:
+- **N17** (technique, knowledge). In the PC data a regular arena has two pictures (the three secret arenas have only the
+  card, `uibuild.c:300`):
   - a 512x256 picture in `LEVELSEL.TPC` (2:1 brick frame, opening (15,8)-(496,248));
   - a 344x260 `SC-*.PCX` card with a 10-pixel border.
 
@@ -380,7 +386,7 @@ The return address tells which call site fired. Top speed and turbo are read eve
 - **N18, N15** (tooling). `extract_images.py` separates the shared gameplay images from each level's own sprites
   (pedestrians, statues, trees), which gives a per-level sprite inventory. The list of packs is in
   `hd_audit.c:93-105`.
-- **N13, N16** (knowledge, technique). The Car Info panel shows ARMOR, SPECIAL WEAPON and SPEED as 0-5 balls.
+- **N16** (knowledge, technique). The Car Info panel shows ARMOR, SPECIAL WEAPON and SPEED as 0-5 balls.
   `restat` can redraw a prototype car's info screen. `VP_STATS` holds Vanilla Plus's proposed ratings.
 - **N12** (knowledge). Our installer and diagnostic kits must not assume that CD file names equal installed names
   (`_` vs `-`). `NETMAIN.PCX` names the fields of the PC network screen.
@@ -388,8 +394,8 @@ The return address tells which call site fired. Top speed and turbo are read eve
   packs (unknown), the same extractor applies.
 - **Content fact.** Santa (pedestrian 516 #2) exists only in the PC version's Antarctica (`santa.py:1`). The PC mod
   already has him; note it for the PS1-vs-PC comparisons in N18.
-- **Adopt or contribute.** OpenTM2 already relies on the PC version for its sharpest art. Our PC format findings (the
-  TPC header, flag bit 4, DPC relocation) would be an easy, welcome contribution.
+- **Adopt or contribute.** OpenTM2 already relies on the PC version for its sharpest art. Our PC format findings, once we
+  have them (the TPC header, flag bit 4, DPC relocation: open questions 1-3), would be a natural contribution.
 
 ## Open questions
 

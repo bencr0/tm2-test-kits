@@ -6,7 +6,7 @@
 
 OpenTM2's master server (`tm2_master`) is one small C program on one UDP port, 27522. It is about 1,700 lines plus two headers it shares with the game, and it needs only libc and libm. It keeps the internet server list: hosts register every 4 s, and an entry expires after 15 s of silence. It introduces machines behind home routers to each other for hole punching, and relays their packets (at most 1 MB/s per sender) when punching fails. It stores profile identities (a random 40-bit id plus a 128-bit secret, trust on first use), friends and presence. Since v1.1.0 it also counts **Ranked** matches. Every machine sends the same report. The master counts a match only when a majority of its machines (at least 2) agree byte for byte, and only if the rules pass the same `ranked_judge()` that the game runs. Counted matches feed per-car, car-vs-car, weapon and arena tables, per-player numbers, Co-op/Survival records and an OpenSkill (Weng-Lin Plackett-Luce) rating. The results go out as public JSON files, which a static Caddy site serves, and as a server list that a Discord webhook poster shows.
 
-The code is compact, has loopback integration tests and runs live on two masters. Its security is hobby-grade: cleartext secrets, free accounts, a vote that extra accounts can fake, unauthenticated listings and UDP amplification.
+The code is compact and has loopback integration tests. It is deployed on two masters, the default list in the shipped exe. Its security is hobby-grade: cleartext secrets, free accounts, a vote that extra accounts can fake, unauthenticated listings and UDP amplification.
 
 None of this code drops into the 1997 PC exe (DirectPlay, no servers). The value for the TM2 PC mod is:
 - a report schema, sanity checks and a rating algorithm for N14 and N13/F2;
@@ -77,12 +77,12 @@ Timings and caps: `MASTER_REGISTER_MS = 4000`, `MASTER_EXPIRE_MS = 15000`, `MAST
 
 - The client makes the identity the first time a profile goes online: 5 random bytes as the id (padded to 8) and 16 random bytes as the secret (`rand_s` on Windows, `/dev/urandom` elsewhere). Both are stored as hex in the profile's `[online]` section (`src/profile/profile.c:640-673,808-814`). The friend code is the 40-bit id in Crockford base 32, `XXXX-XXXX` (`src/net/friends.c:160-188`).
 - On the master, `who()` treats an unknown id as a new player and keeps whatever secret it brought. A known id must present the same secret (`accounts.c:224-233`). There is no password, e-mail, recovery or deletion. Every authenticated packet carries the secret itself (`src/net/friends.c:42-49`).
-- The ID packet (every 4 s on the online pages or in a server) carries the name (newlines replaced), where the player is (0 menus, 1 hosting, 2 in a server plus the host's address) and flags. Flag bit 0 is the opt-in to show the name on the website. The master answers with FRIENDS packets: the friends, then the requests (`accounts.c:263-290`). Each entry holds the friend's online flag, where, the server's address and the server's name taken from its listing (`accounts.c:234-245`, `master.c:60-65`).
-- Mutual FRIEND_ADD, or an accept, makes two players friends. The target id must already exist (`accounts.c:292-322`).
+- The ID packet, sent every 4 s, carries the name, where the player is (0 menus, 1 hosting, 2 in a server plus the host's address) and flags. Flag bit 0 opts in to showing the name on the website. The master answers with FRIENDS packets: friends, then requests (`accounts.c:263-290`). Each entry holds online, where, and the server's address and listed name (`accounts.c:234-245`, `master.c:60-65`).
+- A mutual FRIEND_ADD, or an accept, makes two players friends; the target id must already exist (`accounts.c:292-322`).
 
 ### Legacy stats (RESULT, before v1.1.0)
 
-Two identical RESULTs (same key and same player bytes) count a match into the totals, the per-car rows and the per-player-per-car rows, and `tm2_stats.json` format 1 is written (`accounts.c:150-177,340-403`). The reporter is not checked against the match's players. The v1.1.11 client no longer calls `friends_report()` (it is defined at `src/net/friends.c:198`, with no caller), so this path serves only old clients.
+Two identical RESULTs count a match into the totals, the per-car rows and the per-player-car rows, and `tm2_stats.json` (format 1) is rewritten (`accounts.c:150-177,340-403`). The reporter is not checked against the players. The v1.1.11 client never calls `friends_report()` (`src/net/friends.c:198`), so only old clients use this path.
 
 ### The Ranked judge (`src/net/ranked.h:67-126`)
 
@@ -99,15 +99,14 @@ Two identical RESULTs (same key and same player bytes) count a match into the to
 - **Part 0** layout (`ranked_stats.c:23-24`): version text 12 at 0, rules 48 at 12, level played at 60, arena setting at 61, mod-arena fingerprint 8 at 62, arena name 24 at 70, seconds u16 at 94, winning team at 96, kill count u16 at 97, player count at 99, players from 100.
 - **Player entry** (23 bytes): id 8, human, machine, car, team, rank, won, kills u16, deaths u16, damage u32, lives.
 - **Kill parts:** start index u16, count, then 5-byte kills (victim human, killer human or 0xFE CPU or 0xFF none, attack, seconds u16), 200 per part, at most 512 kills (`master.h:32-40,70-71`).
-- The client builds the key from the match's random seed (4 bytes) and its start counter (`src/ui/options.c:19340-19342`). It leaves out guests and spectators, and it does not report the podium round (`options.c:19328-19427`).
-- A sender's report counts only when it is complete and the sender is one of the listed players. The match is counted when `need = max(2, machines/2 + 1)` complete reports are identical, compared by FNV-64 hash and by bytes (`ranked_stats.c:400-463`). Pending matches use 64 slots of 16 senders each and expire after 10 min (`ranked_stats.c:20-21,1017`).
-- **RECORD:** a 96-byte body (format, what, version, rules, difficulty, level, arena name, round, won, seconds u32, players, count), then at most 4 ids. "What" 2 is a Versus Tournament's end: up to 16 ids and their cars, with the winners' mask split across the level byte and the round byte. It uses the same agreement rule (`ranked_stats.c:466-540`).
+- The client keys a match by its random seed (4 bytes) and start counter (`src/ui/options.c:19340-19342`). Guests, spectators and the podium round are left out (`options.c:19328-19427`).
+- A report counts only when complete and sent by a listed player. The match is counted when `need = max(2, machines/2 + 1)` reports are identical by FNV-64 hash and by bytes (`ranked_stats.c:400-463`). Pending matches use 64 slots of 16 senders and expire after 10 min (`ranked_stats.c:20-21,1017`).
+- **RECORD:** a 96-byte body (format, what, version, rules, difficulty, level, arena name, round, won, seconds u32, players, count), then up to 4 ids. "What" 2 is a Versus Tournament's end: up to 16 ids plus cars, with the winners' mask in the level and round bytes. Same agreement rule (`ranked_stats.c:466-540`).
 
 ### Counting and the rating
 
-- `apply()` runs the judge again. It refuses impossible numbers: a player over 255 kills or deaths or over 1,000,000 damage, or total kills more than total deaths + 64 (`ranked_stats.c:288-302`). It flags the same set of players reaching 15 matches within 24 h, in the log only (`ranked_stats.c:251-287`).
-- It counts `car_rows[version][table][teams][standard][car]`, car-vs-car kills, kills per car and attack, matches per arena, and totals. A match is `standard` when it has no tags other than teams (`ranked_stats.c:304-381`).
-- Players driving a boss car get no personal numbers, but the car's rows still count (`ranked_stats.c:339`).
+- `apply()` re-runs the judge and refuses impossible numbers: over 255 kills or deaths or 1,000,000 damage for one player, or total kills above total deaths + 64 (`ranked_stats.c:288-302`). The same players reaching 15 matches within 24 h are flagged, in the log only (`ranked_stats.c:251-287`).
+- It counts `car_rows[version][table][teams][standard][car]`, car-vs-car kills, kills per car and attack, matches per arena, and totals. `standard` means no tags besides teams (`ranked_stats.c:304-381`). A boss car's driver gets no personal numbers; the car's rows still count (`ranked_stats.c:339`).
 - **Rating:** `rate()` is the Weng-Lin Plackett-Luce update with mu 25, sigma 25/3, beta 25/6 and kappa 0.0001 (`ranked_stats.c:177-218`). The rating shown is `mu - 3*sigma` (`:175`). Team games rank the winning team 1st and everyone else 2nd. Free-for-all uses each car's results rank (`:352-362`).
 - The master keeps the last 50 `[time, rating]` points. Leaderboards need 10 matches (`MIN_RANKED`) and show the top 100, then up to 100 newer players without a rank (`:824-858`). No tau (inactivity) term is applied, so sigma only shrinks.
 - The website identifies a player by `player_key`: the top 32 bits of a keyed FNV-1a-64 hash of the id, with a random 16-byte key kept in the database (`:156-164,700-706`). Unnamed players appear as `Player XXXX` (`:165-174`).
@@ -183,11 +182,11 @@ All three are Windows-oriented (`.exe` names).
 4. **Pending slots.** 64 slots (REPORT and RECORD together), each held 10 minutes; junk keys can block real counting.
 5. **Unauthenticated listings.** Anyone can list a fake server for any build id or fill the 4,096 machine slots.
 6. **Reflection.** One 6-byte LIST draws about 417 bytes per listed server to its (possibly spoofed) source. The 1/s limit is per address *and port*.
-7. **Saves.** `remove()` runs before `rename()`, with no fsync. A crash in that window leaves only `*.new`, which the loader does not read. On restart the master would start empty and lose the trust-on-first-use secrets (`accounts.c:208-210`, `ranked_stats.c:609-611`).
-8. **Scaling.** Nemesis is computed in O(players²) every 30 s (`ranked_stats.c:942-947`). The version table caps at 32 and arenas at 64, with overflow merged into the last slot (`:221-239`).
-9. **Encoding and key.** The ranked JSON writer passes bytes ≥ 0x80 through unchanged, so names can make invalid UTF-8 (`:711-721`). On Windows the alias key falls back to `rand()`.
-10. **Privacy.** Logs record names and IPs. FRIENDS answers reveal a friend's server IP and port. The Discord post shows the names of players in public servers whatever their website opt-in. Reports are kept a year. Players cannot delete their data.
-11. **Doc drift.** The samples use 4-hex player keys, while the code writes 8. The samples lack `ranked_min`, `versus_wins` and null-rank rows. A pack comment says 44 bytes where the code uses 43.
+7. **Saves.** `remove()` runs before `rename()`, with no fsync. A crash in between leaves only `*.new`, which the loader ignores, so the master restarts empty and loses the trust-on-first-use secrets (`accounts.c:208-210`, `ranked_stats.c:609-611`).
+8. **Scaling.** Nemesis costs O(players²) every 30 s (`ranked_stats.c:942-947`). Versions cap at 32 and arenas at 64; overflow merges into the last slot (`:221-239`).
+9. **Encoding and key.** The ranked JSON writer passes bytes ≥ 0x80 through, so names can make invalid UTF-8 (`:711-721`). On Windows the alias key falls back to `rand()`.
+10. **Privacy.** Logs hold names and IPs. FRIENDS answers reveal a friend's server IP and port. The Discord post names players in public servers regardless of the website opt-in. Reports stay a year, and there is no way to delete data.
+11. **Doc drift.** The samples use 4-hex player keys (the code writes 8) and lack `ranked_min`, `versus_wins` and null-rank rows. A pack comment says 44 bytes; the code uses 43.
 
 ## Relevance to the TM2 PC mod
 

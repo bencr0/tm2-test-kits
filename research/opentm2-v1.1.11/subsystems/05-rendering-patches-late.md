@@ -38,7 +38,7 @@ adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) 
 | `psyz-18-line-range.patch` | 74 | Drop line segments past 11 bits or larger than 1023x511 (GL and GPU) |
 | `psyz-19-texture-hd-many.patch` | 6,399 | 208 HD slots, 4096 atlas, colours-only replacement, page mask |
 | `psyz-20-depth-buffer.patch` | 6,190 | Depth buffer: API, per-blend x depth pipelines, D32F target, shaders |
-| `psyz-21-bank-numbers.patch` | 120 | Bank numbers 1-127 mapped to layers in first-use order (at most 39; BANK_MAX 40, layer 0 unused) |
+| `psyz-21-bank-numbers.patch` | 120 | Bank numbers 1-127 mapped to layers in first-use order (at most 39; layer 0 unused) |
 | `psyz-22-voice-banks.patch` | 105 | A voice decodes from a host ADPCM bank, with pitch scale |
 | `psyz-23-flip-uv-edges.patch` | 39 | Flipped-texture test needs both screen and UV change |
 | `psyz-24-depth-behind-eye.patch` | 1,486 | z = 1/64 for corners with w <= 0 (vertex shader) |
@@ -75,7 +75,8 @@ adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) 
 
 `Psyz_GpuPushPrecise` is the depth-0 wrapper. `Psyz_GpuClearDepth` drains the GP0 queue, flushes the batch, then marks
 the next depth pass to start empty (psyz-20:179-184). OpenTM2 calls it before each view's order-table walk
-(`gpu.c:724`, via `gpu_psyz.c:208-212`). Each view therefore tests only against itself: split screen and mirror views are separate.
+(`gpu.c:724`, via `gpu_psyz.c:208-212`). Each view therefore tests only against itself: split screen and mirror
+views are separate.
 
 **Vertex data.** `PreciseApply` copies the entry's floats and stamps every vertex with `depth` and `zbias`
 (psyz-20:192-198). `depth` is CPU-only: it picks the pipeline (psyz-20:37). A device without D32F depth support gets

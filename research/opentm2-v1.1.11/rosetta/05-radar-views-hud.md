@@ -513,8 +513,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **Per-car values.** The split-mode offsets differ for Axel and Minion, and for Grasshopper, Hammerhead and Mr. Slam
   (the type compares after `0x43A8AE`). The same split values are also written at `0x4379C8`.
 - **No PS1 view-mode table.** The PS1's 0x60-byte view-mode rows (`patch:127-129`) are absent from the file: none of
-  the retail row words `0x092DF2E5`, `0x092D0D1B`, `0x05960000`, `0x0000F102`, `0x00000EFE` occurs. The projection globals the test kit knows
-  (`0x9F7800`, `0x9F7804`, `0x9F7808`) are written only at `0x48BB29`-`0x48BBD7`.
+  the retail row words `0x092DF2E5`, `0x092D0D1B`, `0x05960000`, `0x0000F102`, `0x00000EFE` occurs. The projection
+  globals the test kit knows (`0x9F7800`, `0x9F7804`, `0x9F7808`) are written only at `0x48BB29`-`0x48BBD7`.
 
 ### F16. The computer-car update gate
 
