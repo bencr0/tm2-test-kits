@@ -498,7 +498,7 @@ Needs: B.1. Effort: one or two sessions (design).
   - [ ] never scale by raising the level: B.4's fix would undo it, and the level also picks the arena. Scale the timer
         constants (8, 180, 120) instead, with a floor above 0.
 - [ ] Define the row: its name, ORIGINAL (today's three-step choice) and where the value is stored.
-- [ ] **Owner decision OD14:** the curve.
+- [ ] **Owner decision OD14:** the curve, where the row lives, and how far the top steps may go.
 
 **Done when:** the specification, with its per-step table, is in the H02 deliverable, and OD14 is logged.
 
@@ -512,8 +512,8 @@ Needs: B.1's Suicide Swamp log. Effort: S.
 - [ ] Put it behind a row whose ORIGINAL keeps the retail behaviour.
 
 **Done when (in game):** on Suicide Swamp and on a lab level, the B.1 log no longer shows the fire byte set every
-other frame; computer-car shots per minute on Roof Tops fall to Holland's rate; on levels 1-8 the timers read as
-before.
+other frame; a count of computer-car shots per minute on Roof Tops, before and after the fix and against Holland's,
+shows the drop; on levels 1-8 the timers read as before.
 
 ### B.5 Build AI DIFFICULTY 1-10 in stages (F2)
 
@@ -1002,12 +1002,13 @@ Needs: A.4; A.5 target 5 helps. Effort: S for the checks; Hor+ was rated L and m
 - [ ] Fullscreen checks (D3): run the TEXT and HUD screenshot set in the fullscreen exe; script the mode switch in the
       kit if the checks repeat.
 
-**Done when:** game speed and weapon ranges match at 60, 120 and 240 fps (within one frame); a 16:9 and a 32:9 window
-show more to the sides with an unstretched HUD; ORIGINAL keeps today's view.
+**Done when:** game speed, missile range and bullet life are the same at 60, 120 and 240 fps (to within one frame's
+worth); a 16:9 and a 32:9 window show more to the sides with an unstretched HUD; ORIGINAL keeps today's view.
 
 ### E.7 Later picture wishes
 
-Needs: E.5, OD26. Effort: L or more each.
+Needs: E.5 and OD26 for the depth-based items (lights, fog, the HD loader); the owner's priorities for the rest.
+Effort: L or more each, S for the optional rows.
 
 - [ ] Dynamic lights: headlights and tail lights at night, and a soft circular fire light instead of whole-face
       lighting ([FEATURE_GAPS](FEATURE_GAPS.md) section 3: large, after the depth buffer).
@@ -1223,8 +1224,8 @@ Needs: G.1, OD23; A.5 target 8 (the input read). Effort: M.
 - [ ] One switch, read once at start (an environment variable or a `TESTMODE.INI`): a fixed seed, a fixed tick per
       frame, an input script, a log path and an exit after N frames.
 - [ ] Feed the scripted inputs at the game's input read, keyed by game frame (OpenTM2's `V:cross+up,V2:-` format,
-      `src/runtime/hle.c:92-93`), so tests no longer depend on window focus. Menu presses hold 3 ticks and release 9,
-      as OpenTM2's harness does.
+      `src/runtime/hle.c:92-93`), so tests no longer depend on window focus. Menu presses last 3 ticks with 9
+      between, after OpenTM2's menu script (3 VBlanks and 9, `src/ui/options.c:9305-9309`).
 - [ ] Keep the camera view and draw distance fixed: the battle's scene walk draws `rand()` in the order things are
       visible (pilot 05 F17). Read the far value `0x4E82B4` for each detail setting (expect 300, 500 and 65536) to pin
       it.
@@ -1412,7 +1413,7 @@ hands-on evening.
 - **Key sources:** [STRATEGY](STRATEGY.md) (gates 1-3 and the triggers for option B),
   [FEATURE_GAPS](FEATURE_GAPS.md) section 2 (what switching would lose).
 
-### J.1 One hands-on evening (H09)
+### J.1 A hands-on trial (H09)
 
 Needs: OD4 (the disc image and the evening), OD5. Effort: one or two evenings of the owner's time.
 
@@ -1693,7 +1694,8 @@ list passes.
 
 Needs: L.1. Effort: S.
 
-- [ ] MUSIC VOLUME row: write `0x4E7CC0` (0-100) and apply it with `0x4B8F48`, as every track start does.
+- [ ] MUSIC VOLUME row: write `0x4E7CC0` and apply it with `0x4B8F48`, as every track start does. Pilot 09 gives a
+      range of 0-100 but expects 127 at start, so confirm the range with L.1's read first.
 - [ ] EFFECTS VOLUME row: a factor in the live per-voice volume code, the flag-4 branch of `0x4BBAF8`
       (`0x4BBB2C`-`0x4BBC27`); not in `0x4BA68C`, which nothing calls.
 - [ ] Fix the retail CD-volume clamp (the upper clamp is overwritten by the lower one, in `0x46F9A8` and nine inline
