@@ -150,19 +150,19 @@ The decomp's own documents named in the tree (about 50, none present) include: `
 - **Determinism traps.** Drawing affects simulation (see above), so the comparisons pin `frame_rate = original`, `draw_distance = original`, `split = top_bottom` and `TM2PC_NO_PRECISE_C` (`compare_builds.py:268-275,347-349`).
 
 ## Relevance to the TM2 PC mod
-- **N4 (knowledge).** The PS1 game gates each AI car's whole update through one predicate, `aiCarShouldUpdate`. Finding its PC equivalent and forcing it to 0 is the cleanest "freeze" switch. Note the extra rule that wreck state 4 never updates.
-- **N5 (knowledge).** The radar rules give signature constants to locate the PC radar code: |dz| >= 400, `rand() % 5`, 12 blips, a 2x2 blip from two lines, colour by car type. They also show the record layout to recolour frame, box and dots.
-- **N13/F2 (knowledge).** Concrete AI levers: moods, a pack director with about 3 hunters, target choice (`aiCarTargets`), the homing cone (12/8001/401), AI-on-AI /4 damage, "hurt only in range", and fire chance at weapons +0x0A. The real difficulty tables are in decomp `CAR_STATS.md` (absent).
-- **N14 (technique-port, tooling).** The PS1 car-record map (0x814/0x854 strides, hp/pos/yaw offsets) is the first hypothesis to test in PC memory. Port the FNV-1a per-frame hash over car records, the scripted-input scenarios, the fail-on-short-run rule and the negative controls into our PowerShell kit.
+- **N4 (knowledge).** The PS1 game gates each AI car's whole update through one predicate, `aiCarShouldUpdate`. Finding its PC equivalent and forcing it to 0 is a candidate "freeze" switch, to compare with the in-place fix already researched for N4. Note the extra rule that wreck state 4 never updates.
+- **N5 (knowledge).** The radar rules give signature constants to locate the PC radar code: |dz| >= 400, `rand() % 5`, 12 blips, a 2x2 blip from two lines, colour by car type. They also show where the blip lines (the dots) sit in the radar record; the frame and box primitives are not located here.
+- **N13/F2 (knowledge).** Concrete AI levers: moods, a pack director with about 3 hunters, target choice (`aiCarTargets`), AI-on-AI /4 damage, "hurt only in range", and fire chance at weapons +0x0A. The homing cone (12/8001/401) is the players' search; AI shots skip it outside the attract demo (patch 358-361). Per-car AI numbers (mood chances and times, retaliate, pass, patience) are stats-block fields described in decomp `CAR_STATS.md` 2 (absent; offsets in `src/mods/mods.c:175-188`).
+- **N14 (technique-port, tooling).** The PS1 car-record map (0x814/0x854 strides, hp/pos/yaw offsets) is the first hypothesis to test in PC memory. Add the FNV-1a per-frame hash over car records, the fail-on-short-run rule and the negative controls to our PowerShell kit's existing scripted-key tests.
 - **F4/N12 (knowledge).** Far camera = more drawn = different `rand()` and AI-throttle results. That is a testable desync hypothesis for the PC DirectPlay game, assuming the PC exe kept these code paths, which is unverified.
 - **N7-N10, D11 (knowledge).** Where PS1 effect sprites and tracers are drawn, their primitive type, size math, OT depth and the per-view tick quirk.
-- **N16, D9/F6 (knowledge).** Dark Tooth's stage switch, the stats-block offsets, and the scale of OpenTM2's "new car slots" work (requests 32/33: per-car groups, texture banks, CLUT rows). This confirms D9/F6 car-slot work is large.
+- **N16, D9/F6 (knowledge).** Dark Tooth's stage switch, the stats-block offsets, and the scale of OpenTM2's "new car slots" work (requests 32/33: per-car groups, texture banks, CLUT rows). This supports the view that D9/F6 car-slot work is large.
 - **Adopt/contribute.** OpenTM2 targets the PS1 game. For our goals the decomp is the reference text to read, not code to reuse.
 
 **What fetching TM2-Decomp would add:**
-- the full semantic C of all 1948 functions, with names, so behaviour can be read instead of reverse-engineered;
+- the C of all 1948 functions, mostly with semantic names (some units keep address-based names: patch line 290), so behaviour can be read instead of reverse-engineered;
 - the ~50 design and analysis documents listed above (AI, car stats, file formats, retail bugs, rand callers, main loop);
-- symbol, address-map and function tables (`symbols.tsv`, `functions.tsv`, `addrmap.tsv`);
+- symbol, address-map and function tables (`symbols.tsv`, `functions.tsv`, `addrmap.tsv`; here they are build outputs, `tools/decomp/publish.py:14-17`, so they may need a build);
 - the `config/US` tables, and the AI route, level and DMD data handling (N17/N18).
 
 ## Open questions

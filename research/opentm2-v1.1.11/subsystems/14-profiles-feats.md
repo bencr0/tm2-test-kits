@@ -204,39 +204,13 @@ The block-relative column is the part that may carry over to the PC exe. The hum
 
 ### Ids, types and kinds
 
-- **Object ids:** humans are 1-7, 9 and 11-18 (8 and 10 belong to other objects); computer cars are 50+i; targets and pedestrians are 6000 and up (`feat_hooks.c:55-66`, `193`).
-- **Car types.** The type code divided by 16 (`type >> 4`) gives the driver. The car-select index is in brackets (`feat_hooks.c:41-45`; `battle.c:61-62`):
-
-  | type >> 4 | Driver (car-select index) |
-  |---|---|
-  | 1 | Sweet Tooth (12) |
-  | 2-13 | Hammerhead (0), Outlaw 2 (1), Warthog (2), Mr. Grimm (3), Grasshopper (4), Thumper (5), Spectre (6), Roadkill (7), Twister (8), Axel (9), Mr. Slam (10), Shadow (11) |
-  | 14 | Minion (13) |
-  | 15 | Dark Tooth (14) |
-
-- **Projectiles** (`feat_hooks.c:153`, `164-173`):
-  - record fields: `+2` type, `+4` life, `+0x0A` amount, `+0x0C` target, `+0x42` owner;
-  - types: 10 fire, 11 homing, 12 power, 15 napalm;
-  - 14 freeze: counted as Minion's special when tagged as a special;
-  - 41: a special when fired by Warthog or Minion;
-  - 43, 49, 51, 61: always specials.
-- **Pickup ids** (`src/vplus/fixes.c:1359-1361`, `1389`; `feat_hooks.c:572-585`):
-
-  | Id | Pickup |
-  |---|---|
-  | 401 / 403 / 404 / 406 | fire / homing / power / remote bomb |
-  | 411 / 413 / 419 | napalm / ricochet / lightning |
-  | 417, 418 | health |
-  | 430 | turbo |
-  | 402 | does nothing |
-  | 441-480 | the same pickups +40, which stay on the map |
-  | 400 / 440 | OpenTM2's own special pickup (not a retail id) |
-
-- **Weapon ids:** fire 1, homing 2, remote 3, power 4, napalm 5, ricochet 6, lightning 7. Ammo per pickup is in pickupAmmoTable `8018429C`: 2, or 1 for remote bombs (`fixes.c:1356-1358`; `battle.c:31`).
-- **Pedestrians.** Kinds 514, 516 and 517; state 2 means killed (`feat_hooks.c:598-612`).
-  - A run-over is reported from `80126C80` in targetActorsUpdate `80126464`, with the human's index in register s2.
-  - A weapon kill is reported from `80127344`.
-- **Santa** is kind 516, instance 2, on level 6 (Antarctica) (`feat_hooks.c:608`). He exists only in the PC version. OpenTM2 rebuilds him from the PC's `LEVELDB\GLACIER.DPC/.TPC` (PC textures 296-298) (`fixes.c:1298-1304`; `tools/art/santa.py:1-17`).
+- **Object ids:** humans 1-7, 9, 11-18 (8 and 10 are other objects); computer cars 50+i; targets and pedestrians 6000 and up (`feat_hooks.c:55-66`, `193`).
+- **Car types** (`type >> 4` -> car-select index; `feat_hooks.c:41-45`, `battle.c:61-62`): 1 Sweet Tooth (12); 2-13 Hammerhead (0) through Shadow (11) in car-select order; 14 Minion (13); 15 Dark Tooth (14).
+- **Projectiles** (`feat_hooks.c:153`, `164-173`): fields `+2` type, `+4` life, `+0x0A` amount, `+0x0C` target, `+0x42` owner. Types 10 fire, 11 homing, 12 power, 15 napalm; 14 freeze (Minion's special when tagged special); 41 a special when fired by Warthog or Minion; 43, 49, 51, 61 always specials.
+- **Pickup ids** (`src/vplus/fixes.c:1359-1361`, `1389`; `feat_hooks.c:572-585`): 401 fire, 403 homing, 404 power, 406 remote bomb, 411 napalm, 413 ricochet, 419 lightning, 417/418 health, 430 turbo, 402 nothing; 441-480 are the same +40 but stay on the map; 400/440 are OpenTM2's own special pickup, not retail.
+- **Weapon ids:** fire 1, homing 2, remote 3, power 4, napalm 5, ricochet 6, lightning 7; ammo per pickup in pickupAmmoTable `8018429C` is 2, remote bombs 1 (`fixes.c:1356-1358`; `battle.c:31`).
+- **Pedestrians:** kinds 514, 516, 517; state 2 = killed. Run-overs come from `80126C80` in targetActorsUpdate `80126464` (human index in s2), weapon kills from `80127344` (`feat_hooks.c:598-612`).
+- **Santa** is kind 516 instance 2 on level 6, Antarctica (`feat_hooks.c:608`). He exists only in the PC version: OpenTM2 rebuilds him from the PC's `LEVELDB\GLACIER.DPC/.TPC`, PC textures 296-298 (`fixes.c:1298-1304`; `tools/art/santa.py:1-17`).
 
 ### Damage, timing and quirks
 
