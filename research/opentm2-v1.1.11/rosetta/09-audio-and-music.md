@@ -663,10 +663,11 @@ That gives each OpenTM2 audio feature the TM2 PC mod lacks a concrete hook:
 | (the same) | **Route B, hooks in the exe.** Redirect the music object's play, pause and resume slots (vtable `0x4E62AC`, or `0x4B92E0`/`0x4B931C`/`0x4B9334`), the CD volume (`0x4B8F48`) and the end callback (F5) to a streaming DirectSound buffer. WALL SOUND's buffer code (F18) is the starting point; it needs streaming instead of one static buffer, and a decoder beyond WAV for OGG or MP3 | practical (more work) |
 | Per-track choices (file, random, in order; next and previous song; the Dark Tooth row) | Route B sees every track start as `play(track)` with the CD track number (F3-F5), so OpenTM2's per-track settings map onto tracks 2-11 one to one | practical once route B exists |
 | Separate music volume | Write the music volume `0x4E7CC0` (0-100) and apply it with `0x4B8F48`, as every track start already does (F6); the setter `0x46F9D4` is unused | practical |
-| Separate effects volume | Scale the voice volume in `0x4BA68C`, through which every voice passes; or call the unused primary-buffer setter `0x4B9A90` (its effect depends on the sound driver) | practical |
+| Separate effects volume | Scale the volume in the live per-voice code: the flag-4 branch of `0x4BBAF8` (`0x4BBB2C`-`0x4BBC27`), which `soundUpdate` runs for every request (F16). Not `0x4BA68C`: it holds the same curve, but nothing calls it. Or call the unused primary-buffer setter `0x4B9A90` (its effect depends on the sound driver) | practical |
 | A sound pack (replace any sound for every car) | Rebuild `UA2C.GRY` with new waves within 70 waves and 2,500,000 bytes (F10); or hook the buffer creation `0x4BA4EC` to load a WAV file per wave index, as WALL SOUND does | practical |
 | Better sound quality | Raise the primary format from 11025 Hz (`0x4B95A4`: `0x2B11`; `0x4B95BE`: `0xAC44`) to 22050 or 44100 Hz. It helps only if the bank's waves have a higher rate | practical (check in game) |
-| Per-character sounds (`engine.wav`, `special.wav`, `scream.wav`; `src/vplus/mod_sounds.c`, `docs/MODDING.md:37-48,169-170`) | Sounds are chosen by car type: engine `2t + 32` (F14), special `2t + 33` (F13), scream by type (F12). A mod character needs either a remap in those three places to new program numbers (bank room: the 70-wave limit) or a mod hook that swaps in its own buffer when that car plays. It ties in with the new car slots (D9, F6) | hard |
+| Per-character sounds (`engine.wav`, `special.wav`, `scream.wav`; `src/vplus/mod_sounds.c`, `docs/MODDING.md:37-48,169-170`) | Sounds are chosen by car type: the engine `2t + 32` and the special `2t + 33` for Hammerhead to Shadow, with Sweet Tooth, Minion and Dark Tooth apart (F13, F14; the specials equal OpenTM2's per-type table), and the scream by type (F12). A mod character needs either a remap at each place that plays them (the engine tree `0x45B7EC`, the fire switch `0x4401FC` and its copy, Hammerhead's and Mr. Slam's own routines, the scream at `0x45A51D`) to new program numbers (bank room: the 70-wave limit), or a mod hook that swaps in its own buffer when that car plays. It ties in with the new car slots (roadmap items D9 and F6; see pilot [06](06-car-slots-and-car-files.md)) | hard |
+| The highlighted car's special sound in car select (`src/vplus/fixes.c:1115-1123,1171-1179`) | Play the car's special code from F13's table with `soundPlay(code, 0, 0, 99)`, then update and flush, as the title starts sound 27 (F4). The bank is loaded at start-up (F10), so the codes are ready in the menus. It needs a hook where the car-select highlight changes | practical |
 | Music for a mod level 9 | The mod already hooks level 9's stem and name cases (`0x4745B6`, `0x474BE3`). By the rule it would get track 10, Dark Tooth's (F3); a mod arena needs a choice in `0x473F60` | practical |
 
 ## Next steps
@@ -676,14 +677,16 @@ That gives each OpenTM2 audio feature the TM2 PC mod lacks a concrete hook:
       file's end.
 - [ ] In game, read only: `[0x626014] + 4` (the current CD track). Expect 11 on the title, level + 1 on arenas 1-8,
       and 8, 2 and 6 on levels 10, 11 and 12. In the Dark Tooth fight expect 11, then 10 after the first song ends,
-      with `0x621181` = 1.
+      with `0x621181` = 1. Leave the title alone until the attract demo starts: expect the mode byte `0x624EA8` = 0
+      and track 10 (F3, F4).
 - [ ] In game, read only: `0xC850D4` (CD opened) and `0xC850BC` (MCI device id), with and without a TM2 disc in the
       default CD drive; `0xC850E0` (expect 3), `0xC85040` (expect 2250), `0x4E7CC0` (expect 127) and `0xC85098` (the
       CD volume).
 - [ ] After a movie plays, read the mod's `TM2MCI.LOG` (the movie MCI strings and their results).
 - [ ] Compare the five CD search loops (F7) and the movie wrapper `0x4751DC` (F18) with a stock 1997 exe.
 - [ ] Prototype music from files, route A or B, starting with WAV and looping; keep the Dark Tooth alternation.
-- [ ] Add DEBUG rows for MUSIC VOLUME (write `0x4E7CC0`, apply with `0x4B8F48`) and EFFECTS VOLUME (a factor in
-      `0x4BA68C`).
+- [ ] Add DEBUG rows for MUSIC VOLUME (write `0x4E7CC0`, apply with `0x4B8F48`) and EFFECTS VOLUME (a factor in the
+      live voice-volume code, the flag-4 branch of `0x4BBAF8` at `0x4BBB2C`-`0x4BBC27`; not in `0x4BA68C`, which nothing
+      calls).
 - [ ] Try the primary format at 22050 Hz and 44100 Hz (`0x4B95A4`, `0x4B95BE`), and listen.
 - [ ] Record F1-F6 and F10-F16 in the README's address map (the session lead merges results).

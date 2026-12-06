@@ -361,8 +361,8 @@ and 11 records:
 So `[0x50C2B0]` counts the computer cars with distinct models, which carIsSelectable ensures (F11). The computer
 record keeps its stats block at `+0x4EC`, where the human object has it at `+0x138`: `0x43B2B5: lea esi, [ecx + 0x4ec]`
 comes before the stats call at `0x43B2E1`, and the mod's stats hook tests `ECX - 0x4EC` against `0xE2110C`-`0xE2990C`
-(`0xE1171B`). Pilot 01's note on that hook's second range should read `- 0x4EC` there, not `- 0x138`. The mod's walk
-over all cars shows the same split:
+(`0xE1171B`). A note for pilot 01: in that hook's second range the record is `ECX - 0x4EC`, not `ECX - 0x138`. The
+mod's walk over all cars shows the same split:
 
 ```
 012a0cee  cmp edx, dword ptr [0x5075e0]   ; humans
@@ -390,7 +390,7 @@ records, need a stock exe. The 11 records fit the largest level in x97n: 12 cars
 | `+5` | `0x624EAD` | human cars, one byte each | read at `0x47566E`; written at `0x46ED6D` |
 | `+0xD` | `0x624EB5` | computer cars, one byte each (12) | read at `0x4758A6`; written by the opponent fill (`0x47776C`); 12 bytes set to `0xFF` at `0x477CBD` |
 | `+0x1F` | `0x624EC7` | level 1-12 | read by the loader (`0x4753C4`); written before `0x474E0C` |
-| `+0x21` | `0x624EC9` | Dark Tooth match | the opponent fill puts car 14 in slot 0 when it is set (`0x477744`) |
+| `+0x21` | `0x624EC9` | Dark Tooth match | the opponent fill puts car 14 in the first computer-car byte when it is set (`0x477744`) |
 
 ### F11. Which cars may be chosen
 
@@ -410,6 +410,24 @@ records, need a stock exe. The 11 records fit the largest level in x97n: 12 cars
 ```
 
 Callers: the opponent fill `0x47778B` and car-select code `0x477D15`, `0x477FCB`, `0x47A13B`, `0x480C58`.
+
+In x97n the entry is `jmp 0xE1AA70`, and the mod adds two tests before the stock ones:
+
+```
+00e1aa70  cmp eax, 0xc / 0xd / 0x1e        ; cars 12, 13 and 30 only:
+00e1aa80  movzx ecx, byte ptr [0xe127c4]   ;   the mod's mode byte
+00e1aa87  cmp byte ptr [0x624ea8], 1
+00e1aa90  mov ecx, 4                       ;   (mode 4 when [0x624EA8] != 1)
+00e1aa98  cmp ecx, 1                       ;   unlock test only in mode 1:
+00e1aaac  cmp byte ptr [ecx + 0x12924a0], 0   ;   flag min(car - 12, 2); 0 = locked
+00e12bba  mov ecx, dword ptr [ecx*4 + 0xe12bec]   ; every car: the roster mask of the mode (& 7)
+00e12bc1  bt ecx, eax                      ; bit clear: not selectable
+00e12bce  jmp 0x477673                     ; bit set: on to the stock tests
+```
+
+When `[0x624EA8]` is not 1 the mode is 4, whose mask `0x7D7FBFFF` allows every car 0-30 except 14 (Dark Tooth), 23
+("Minion", M0) and 25 ("Slayer"). So whether a car can be chosen, or drawn at random, also depends on the mask of the
+current mode.
 
 ### F12. The random computer cars
 
@@ -442,7 +460,7 @@ The quick-start setups pick human 0's car the same way and reset the computer-ca
 ```
 
 OpenTM2's own random-car option follows the same rule: "never Minion or Dark Tooth (the bosses)"
-(`src/ui/options.c:6803`, from OpenTM2 by Tokatta007, MIT). That is a port design choice, not a PS1 fact.
+(`src/ui/options.c:6803`). That is a port design choice, not a PS1 fact.
 
 ### F13. Cars per level
 
@@ -456,9 +474,18 @@ OpenTM2's own random-car option follows the same rule: "never Minion or Dark Too
 0047b8b2  call 0x474e0c
 0047b8b7  mov ah, [0x624ea9]
 0047b8bd  sub al, ah
-0047b8bf  mov [0x624eaa], al                    ; computer cars = level's cars - humans
+0047b8bf  mov [0x624eaa], al                    ; computer cars = level's cars - humans, no cap (up to 11)
+0048519a  sub al, ah
+0048519c  call 0xe11520                         ; the other callers cap: 0x46ED9C (0xE11520), 0x47A000 (0xE11500)
 00e11520  cmp al, 9 / jbe / mov al, 9           ; the mod's cap
+00e12e5a  cmp byte ptr [0xe127c4], 3            ; the caps' shared tail
+00e12e63  cmp byte ptr [0x624ea8], 1
+00e12e6c  mov al, 0                             ; mod mode 3 with [0x624EA8] = 1: no computer cars
+00e12e6e  mov byte ptr [0x624eaa], al
 ```
+
+So x97n allows up to 9 computer cars on three paths and up to 11 on the line-up path at `0x47B8B2`. They use the
+computer-car records, not the 8 human car objects (F9).
 
 ### F14. CAR INFO pictures
 
@@ -521,7 +548,25 @@ same `mov al, [esi + 0x624ead]` before it jumps back to `0x4852DC`. The order of
 004852fa  call 0x4751dc
 ```
 
-Other callers: `0x484FEB`, and the mod's `0xE127EB` and `0xE13C39`.
+Other callers: `0x484FEB`, and the mod's `0xE127EB` and `0xE13C39`. The conditional jump after `cmp eax, 4` just
+before this call site (`0x4852E2`) is nopped in x97n.
+
+The body does not use the other arguments in x97n:
+
+```
+004751dc  sub esp, 0x12c
+004751e2  mov ebx, 6               ; EBX overwritten before any read
+004751e7  mov eax, esp             ; EAX overwritten
+004751e9  call 0x499408            ; reads EDX, the file name
+004751f3  mov ecx, 0xffffffff      ; ECX overwritten
+004751f8  nop (5 bytes)            ; probably a removed call
+0047521f  nop (5 bytes)            ; another, after mov edx, "GRY\UA2C.GRY"
+00475246  mov eax, ecx
+00475248  add esp, 0x12c
+0047524e  ret 4                    ; one stack argument, never read
+```
+
+So `0x4751DC` is the movie player by its call sites. Its body does not confirm the roles of the other arguments.
 
 ### F17. Display names
 
