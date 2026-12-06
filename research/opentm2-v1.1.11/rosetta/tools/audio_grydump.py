@@ -15,7 +15,8 @@ treat any mismatch it reports as a question about this layout, not about the fil
 
 Voice dwords are printed in the file's order, which the loader stores at voice +0x00, +0x04, +0x08, +0x10, +0x14,
 +0x0C, +0x18, +0x1C. Known meanings: +0x00 wave index, +0x04 volume (0-127), +0x0C loop flag (1 = loops),
-+0x10 semitone offset (0-24). The program index is the sound code the game passes to soundPlay.
++0x10 semitone offset (0-24), +0x18 and +0x1C the low and high semitone offsets a sound's
+pitch value (0-99) moves between. The program index is the sound code the game passes to soundPlay.
 
 The loader's limits are checked: at most 70 waves (two 70-entry arrays on its stack) and at most 0x2625A0 bytes from
 the wave headers to the end of the file (one fixed allocation, read without a size check).
@@ -56,7 +57,8 @@ def main():
             pos += 32
         sum_tone += inst
         sum_voice += inst * nv
-        desc = ', '.join('wave %d vol %d loop %d note %d' % (v[0x00], v[0x04], v[0x0C], v[0x10]) for v in voices)
+        desc = ', '.join('wave %d vol %d loop %d note %d bend %d..%d' % (v[0x00], v[0x04], v[0x0C], v[0x10], v[0x18],
+                                                                   v[0x1C]) for v in voices)
         print('program %3d (0x%02x): instances %d, tone %s, %d voice(s): %s' % (p, p, inst, list(tone[:4]), nv, desc))
     print('sum of instances %d (header tone slots %d), sum of voice slots %d (header %d)' % (
         sum_tone, n_tone, sum_voice, n_voice))

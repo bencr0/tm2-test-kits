@@ -6,7 +6,7 @@
 
 OpenTM2 ships a finished, well-tested rollback netcode built around the PS1 game's fixed 20 steps a second (`src/net/session.h:16`).
 - **Topology.** One machine hosts and relays every machine's inputs: a star of up to 16 machines and 16 players over one UDP socket with its own reliable channel (`src/net/session.h:6-26`).
-- **Rollback.** Each machine schedules its own inputs 1 step (50 ms) ahead and guesses a missing remote input as "the last one again". It re-runs up to 8 steps (400 ms) when a guess was wrong (`src/net/game_tm2.c:907-911,997-1003`, `src/net/rollback.c:183-226`).
+- **Rollback.** Each machine schedules its own inputs 1 step (50 ms) ahead and guesses a missing remote input as "the last one again". It re-runs up to 8 steps (400 ms) when a guess was wrong, or up to 16 for other machines' players under Play On's slack (`src/net/game_tm2.c:907-911,997-1003`, `src/net/rollback.c:183-226,241-246`, `src/net/rb_state.c:34`).
 - **State and desyncs.** A state is the PS1 RAM spans that a generated region table marks, plus the port's own blocks. Every 8th confirmed step the clients send a hash, and the host resyncs a machine that differs with its own state, whole or as a delta (`src/net/rb_state.c:1-15`, `src/net/session.c:1094-1155`).
 - **Around it:** host migration, drop-in and rejoin, moderation, LAN discovery, hole punching with a relay fallback, UPnP, friends, Discord presence and Opus voice. A toy-game network simulator (11 scenarios) and multi-copy Python harnesses test it all.
 
