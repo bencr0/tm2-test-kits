@@ -31,7 +31,7 @@ None of the code can go into the 1997 PC exe. Rollback needs a simulation that c
 | `docs/ONLINE_PLAN.md` | 299 | Plan and build log with measurements (partly stale) |
 | `tools/net_sim/net_sim.c`, `lobby_test.c`, `master_friends_test.c`, `CMakeLists.txt` | 532, 318, 192, 47 | Simulated-network scenarios; loopback lobby checks; friends against a local master (Windows) |
 | `tools/test/net_lockstep.py`, `net_lobby.py` | 79, 263 | Two copies compared frame by frame; N copies through the menus |
-| Supporting reads | various | `src/net/master.h` (92), `src/runtime/hle.c:185-200,280-310`, `src/runtime/bios.c:102-115`, `src/vplus/killcam.c:350-362`, `src/vplus/cars.h:12-45`, `src/ui/options.c:15802-15803`, `tools/recomp/recompile.py:469-474,577-584` |
+| Supporting reads | various | `src/net/master.h` (92), `src/runtime/hle.c:185-200,280-310`, `src/runtime/bios.c:102-115`, `src/vplus/killcam.c:350-362`, `src/vplus/cars.h:12-38`, `src/ui/options.c:15802-15803`, `tools/recomp/recompile.py:469-474,577-584` |
 | Not read (other slices) | - | `src/net/lobby_mods.c/.h`, `src/net/ranked.h`, `tools/master/**` |
 
 Nothing was built or run. The TM2-Decomp and Opus submodules are empty in this archive. So the decomp's `ONLINE_ROLLBACK.md` and `HARDENING.md`, the per-build `rollback_regions.tsv` and Opus could not be checked.
@@ -133,7 +133,7 @@ if (next < 0) next = s->node;
 - **Cut-off rule.** A new host that has heard nobody since the old host went quiet decides that it was the one cut off, and leaves (`src/net/session.c:897-921`).
 - **Timeouts.** 5 s of silence means gone; 2 s had dropped a PC that stalled. The limit is 20 s while loading, awaiting a state or watching a kill cam (`src/net/session.h:18-24`, `src/net/session.c:884-893`).
 - **Forgiveness.** After its own stall of over 1 s, a machine forgives the others' silence (`src/net/game_tm2.c:1411`, `src/net/session.c:1321-1325`). While not stepping, it keeps sending with an away reason (`src/net/game_tm2.c:1955`).
-- **Leavers.** A leaver's car is taken over by a computer driver (`portHumanHandOver`), and returned if the player rejoins (`src/net/game_tm2.c:1201-1253`, `docs/ONLINE_PLAN.md:229-245`).
+- **Leavers.** A leaver's car is taken over by a computer driver (`portHumanHandOver`), and returned if the player rejoins (`src/net/game_tm2.c:1201-1253`, `docs/ONLINE_PLAN.md:230-245`).
 - **Caveat.** The playlist and bans stay with the old host (`docs/ONLINE_PLAN.md:225-226`).
 
 ### Lobby, NAT traversal, friends, Discord, voice
@@ -213,7 +213,7 @@ These are PS1 (USA) addresses. Their PC equivalents need the H03 rosetta work.
   | Relay pacing | 400 KB/s per machine (`:61`) | 600 KB/s shared |
   | `net_sim` scenarios | 10 (`:291`) | 11 |
 
-  `FILL_MS = 150` is unused; the fill is immediate (`src/net/session.c:14`, `src/net/session.h:71`).
+  `FILL_MS = 150` appears only in comments. The host fills a late machine's step at once under the default "Laggy players: PLAY ON", and never under WAIT (`src/net/session.c:12-14,801-835`, `src/net/game_tm2.c:1527`).
 - **Likely stale test.** `lobby_test` expects a kicked machine to be refused as banned (`tools/net_sim/lobby_test.c:233`), but kicks no longer ban (`src/net/lobby.c:1371-1375`). Inferred, not run.
 - **Bandwidth.** A relayed match uses about 95 KB/s; a state transfer about 370 KB/s for a few seconds (`docs/ONLINE_PLAN.md:61-63`).
 - **Skimmed:** the spectator, chat and vote state machines, and most of the resync diff code.

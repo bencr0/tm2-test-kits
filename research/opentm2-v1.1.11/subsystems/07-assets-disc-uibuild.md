@@ -281,9 +281,10 @@ Movies and music come from the PS1 disc.
   (`portrait_sheet.py:33-34`).
 - **Shared gameplay images.** Each arena pack carries about 140 shared gameplay images (HUD, weapons, pickups,
   explosions), with level-specific palettes (`extract_images.py:131-142`).
-- **Car textures.** A car's body texture is image 0 of `/TMS/<code>.TMS`: 128x128, 8-bit. Dark Tooth's (`BB.TMS`) is
-  256x256. Minion's car-select texture is `CARSEL.TMS` image 0, 256x128, with its CLUT at VRAM (768,36)
-  (`team_masks.py:364-368, 440-446`).
+- **Car textures.** A car's body texture is image 0 of `/TMS/<code>.TMS`: 128x128, 8-bit. Dark Tooth's paint spans
+  several `BB.TMS` images, each with its own CLUT (`team_masks.py:485-488`). His image-0 mask is 256x256, so that
+  image is probably 256x256 too (an inference from the mask's header). Minion's car-select texture is `CARSEL.TMS`
+  image 0, 256x128, with its CLUT at VRAM (768,36) (`team_masks.py:346, 364-368, 440-446`).
 
 ### E. Tables
 
