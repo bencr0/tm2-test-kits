@@ -5,12 +5,14 @@ mapped.** The PC computer-driver code reads the personality fields at the same s
 PlayStation game. It rolls the mood with the same rule and keeps it at the same record offsets (`+0x01` mood, `+0x10`
 clock, `+0x12` time). It applies the same rules on the same levels: Paris (3), New York (5), Antarctica (6) and Hong Kong (8).
 The difficulty setting is byte `+0x28` of the settings block at `0x624EA8`, so it lives at `0x624ED0` (0 Easy, 1 Medium,
-2 Hard). When a match starts, the game copies it to `0x502F98`. From there it drives three things.
+2 Hard). When a match starts, the game copies it to `0x502F98`. The owner's test kit already reads both bytes; this
+pilot shows where they come from and what they drive. From `0x502F98` the difficulty drives three things.
 First, a performance percent (75, 120 or 140) that scales every computer car's acceleration, steering and route
 speed. OpenTM2 does not document this one.
 Second, the fire interval: it has the PlayStation's shape `(base - 4*level) >> difficulty`, but the base is 300 instead of
 OpenTM2's 80.
-Third, the fire chance `17 + 3*level + 12*difficulty`, which is OpenTM2's "AI strength `3*level`".
+Third, the fire chance: `17 + 3*level + 12*difficulty` for most cars (six cars have other bases). Its `3*level` is the
+best candidate for OpenTM2's "AI strength `3*level`".
 The PC update gate is the PlayStation's `aiCarShouldUpdate` without its "can't be seen" throttle, so every live
 computer car already updates every frame.
 For the N4 fix: the mod's OPPONENT AI rows work only in settings mode 1, with the mod's own mode byte at 3. Also, NO
@@ -26,7 +28,8 @@ disassembled, never run, and nothing was patched. The in-game checks are listed 
 | File | `TM2_V148x97n_windowed.exe`, the x97n test-kit exe (MD5 `c4128b3ae5cd3172788f9174036a1f13`, SHA-256 `5e27c415c2060b47558c5ab6551c8df73f6ff1fa84afb4000bd9511d922d0e9d`) |
 | Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000` |
 | Method | Static only, with Python, `pefile` and `capstone`. The exe's 24,184 base relocations served as an exact index of the references to each global. Other inputs: a linear disassembly of `BEGTEXT` and of the mod's sections, and a recursive-descent call graph. Scripts: [`tools/`](tools/) (`ai_*.py`, plus the pilot's `dis.py`, `xref.py`, `dataref.py`) |
-| OpenTM2 v1.1.11 (MIT licence), read as data | `src/mods/mods.c:175-201` (the `[ai]` keys), `src/mods/mod_arena.c:1-14,272-285` (level formulas, fire timers), `docs/ARENA_LOADING.md:39-44,81-88` (level numbers, formulas, level rules), `docs/MODDING.md:49-54` (fire chance), `src/vplus/fixes.c` (moods `3468-3483`, `aiUpdateMood` `5437-5459`, AI vs AI and the update gate `4656-4668,4803-4809`, fire decision `5806-5826`, record offsets `2866-2885`), `src/vplus/secret_routes.c:69-146` (level rules, cooldown), `src/vplus/cars.h:23-38` (record sizes), `src/ui/options.c:130,494-496,538,13004-13039` (difficulty, level names), `src/profile/profile_hooks.c:5-12` (settings block), `decomp/patches/0001-port-hooks.patch:113-123` (`aiCarShouldUpdate`) |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `src/mods/mods.c:175-201` (the `[ai]` keys), `src/mods/mod_arena.c:1-14,272-285` (level formulas, fire timers), `docs/ARENA_LOADING.md:39-44,81-88` (level numbers, formulas, level rules), `docs/MODDING.md:49-54` (fire chance), `src/vplus/fixes.c` (moods `3468-3483`, `aiUpdateMood` `5437-5459`, AI vs AI and the update gate `4656-4668,4803-4809`, fire decision `5806-5826`, record offsets `2866-2885`), `src/vplus/secret_routes.c:69-146` (level rules, cooldown), `src/vplus/cars.h:23-38` (record sizes), `src/ui/options.c:130,494-496,538,13004-13039` (difficulty, level names), `src/profile/profile_hooks.c:5-12` (settings block), `decomp/patches/0001-port-hooks.patch:113-123` (`aiCarShouldUpdate`), `docs/recomp_inventory.json` (PS1 function sizes) |
+| The owner's test kit | Its `start_match.ps1` and `lib.ps1`, for the addresses the kit already reads: `0x624ED0` (menu difficulty), `0x502F98` ("skill"), `0x502FA4` ("mode"), `0x624EC7` (level), `0x624EA8` (mode), `0x50C2B0` and the AI records `0xE2110C + i*0x880` (position `+0x728`/`+0x72C`/`+0x730`, health `+0x58C`, full health from `+0x524`) |
 
 Conventions in this document:
 
@@ -40,20 +43,20 @@ Conventions in this document:
 
 | ID | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
 |---|---|---|---|---|
-| F1 | Settings block `0x8016475C`: `+36` difficulty 0 Easy/1 Medium/2 Hard, `+0x18` level, `+0` mode; Easy is raised to Medium from level 5 (`src/profile/profile_hooks.c:8-10`, `src/vplus/secret_routes.c:72`, `src/ui/options.c:13005-13008,13039`) | Block `0x624EA8`: difficulty `0x624ED0` (`+0x28`), level `0x624EC7` (`+0x1F`), mode `0x624EA8` (`+0`) | Game start `0x475D34` gets `0x624EA8` and passes byte `+0x28` to setDifficulty; the load path warns about Easy past level 4 with a message box; level 4 on Easy loads `STOP.TIM` | high |
-| F2 | `gameGetLevel` (80129AF8) feeds the AI's level formulas and rules (`src/mods/mod_arena.c:8-9`) | `0x474508` (`mov al, [0x624EC7]; ret`), 89 callers; mode getter `0x474500` | Every level rule below calls it; the secret-arena code writes 10, 11, 12 to the same byte | high |
+| F1 | Settings block `0x8016475C`: `+36` difficulty 0 Easy/1 Medium/2 Hard, `+0x18` level, `+0` mode; Easy is raised to Medium from level 5 (`src/profile/profile_hooks.c:8-10`, `src/vplus/secret_routes.c:72`, `src/ui/options.c:13005-13008,13039`) | Block `0x624EA8`: difficulty `0x624ED0` (`+0x28`), level `0x624EC7` (`+0x1F`), mode `0x624EA8` (`+0`) | Game start `0x475D34` gets `0x624EA8` and passes byte `+0x28` to setDifficulty; the load path warns about Easy past level 4 with a message box; level 4 on Easy loads `STOP.TIM`; after level 8 only mode 1 takes the winner path, as on the PS1 | high |
+| F2 | `gameGetLevel` (80129AF8) feeds the AI's level formulas and rules (`src/mods/mod_arena.c:8-9`) | `0x474508` (`mov al, [0x624EC7]; ret`), 89 direct calls in `BEGTEXT` plus 4 from the mod; mode getter `0x474500` | Every AI level rule below calls it; the secret-arena code writes 10, 11, 12 to the same byte. Other code (58 relocated instructions, and the mod) uses the byte directly | high |
 | F3 | Three difficulty levels (`src/ui/options.c:538`); no PS1 performance table is documented | setDifficulty `0x45B370` -> `0x502F98`; percent 75/120/140 written to `stats+0x76/+0x78` of every computer car via `0x43A93C`; humans get 100 (`0x437F02`) | The percent scales acceleration force `stats+0xB0`, a steering rate `stats+0x62` and the route speed `rec+0x478` | high (PC code); new, not in OpenTM2 |
 | F4 | `weaponFireInterval = (80 - 4*level) >> diff` (`docs/ARENA_LOADING.md:82`) | `0x447B70` -> `0x4FFED8` = `(300 - 4*L) >> min(D, 2)`; reloads the AI cooldown `rec+0x85A` at `0x43E8B2`, `0x43E959` | Same shape and shift; the base constant is 300 (`0x12C`), not 80 | medium |
-| F5 | Fire chance at weapons block `+0x0A`; in a Challenge Match the first computer car gets 100; "AI strength `3*level`" (`src/vplus/fixes.c:2885`, `docs/MODDING.md:51-53`, `docs/ARENA_LOADING.md:83`) | `0x4102F4` writes `rec+0x83E` (= weapons block `rec+0x834` + `0x0A`) | `17 + 3L + 12D` with per-car bases, `+45` on levels 5 and 6, `+15` in mode 2, `100` for the first car in mode 3, capped at 100; the exe's only `3*level` | high |
+| F5 | Fire chance at weapons block `+0x0A`; in a Challenge Match the first computer car gets 100; "AI strength `3*level`" (`src/vplus/fixes.c:2885`, `docs/MODDING.md:51-53`, `docs/ARENA_LOADING.md:83`) | `0x4102F4` writes `rec+0x83E` (= weapons block `rec+0x834` + `0x0A`) | `17 + 3L + 12D` with per-car bases, `+45` on levels 5 and 6, `+15` in mode 2, `100` for the first car in mode 3, capped at 100; the exe's only `3*level` found next to a level read | high |
 | F6 | `aiWeaponFireDecide` (80103CA0): FIRE `rec+0x44+0x1A`, FIRE_SPECIAL `+0x44+0x1C`, SELECTED weapons `+0x0D` (`src/vplus/fixes.c:5806-5823`) | Fire roll in `0x43E6E0` (`0x43E7AE`-`0x43E8BF`) | Fires when `fire_chance > rand()/328` (a 0-99 roll) inside an aim window; sets `rec+0x5B` or `rec+0x5D` by the selected weapon `rec+0x841` (weapons `+0x0D`) | high |
-| F7 | The two fire timers, `(8 - level) * 60 + 180` and `+ 120`, clear the cooldown to fire (`src/mods/mod_arena.c:272-276`, `src/vplus/secret_routes.c:129`) | `0x423A11` (`+0xB4`) and `0x423CCC` (`+0x78`), counter `rec+0x86A` | Same formulas; each sets the fire byte `rec+0x5B` and zeroes the cooldown `rec+0x85A` (weapons `+0x26`, as the PS1's `+0x82E`) | high |
-| F8 | `aiMovementUpdate` (800E8F38) holds the fire timers and calls the two level rules (`src/vplus/secret_routes.c:118-139`) | `0x422E08`, called per car from the AI loop `0x458470` (call at `0x4591B2`, now through the mod's wrapper `0xE178D1`) | Contains F7's timers, the inline mood roll, and the calls to `0x4295FC` and `0x42CE2C` | high |
+| F7 | The two fire timers, `(8 - level) * 60 + 180` and `+ 120`, clear the cooldown to fire (`src/mods/mod_arena.c:272-276`, `src/vplus/secret_routes.c:129`) | `0x423A11` (`+0xB4`) and `0x423CCC` (`+0x78`), counter `rec+0x86A`; a copy of the second in `0x427DD8` (`0x428156`) | Same formulas; each sets the fire byte `rec+0x5B` and zeroes the cooldown `rec+0x85A` (weapons `+0x26`, as the PS1's `+0x82E`) | high |
+| F8 | `aiMovementUpdate` (800E8F38, 1,484 bytes) holds the two fire timers (`src/vplus/secret_routes.c:118-139`, `src/mods/mod_arena.c:272-276`, `docs/recomp_inventory.json:6660-6662`) | `0x422E08` (about 9.8 KB), called per car from the AI loop `0x458470` (call at `0x4591B2`, now through the mod's wrapper `0xE178D1`) | Contains F7's timers and the inline mood roll; at about 9.8 KB it also holds other inlined code. PC observation: it calls the level rules `0x4295FC` and `0x42CE2C` | high |
 | F9 | `aiUpdateMood` (800E8A84): mood `+0x01`, clock `+0x10`, time `+0x12`; chances blend from full health to hurt (`src/vplus/fixes.c:5437-5459`, `src/mods/mods.c:175-185`) | Inline at `0x42332D`-`0x4234A7` in `0x422E08`; an unused out-of-line copy at `0x425818` | Same record offsets, same stats fields, `rand()%100` against the health-blended chances | high |
 | F10 | `retaliate` = the share of its health one car may take before it attacks; a "derived retaliation budget" in the record (`src/mods/mods.c:186`, `docs/MODDING.md:50-51`) | Budget `stats+0x8C` = armor x retaliate / 100 at `0x4385AE`; lowered by hits at `0x4214D3`; checked at `0x423338` | A negative budget turns a hunting car to attack for `attack_time x (1 + rand()&3)` | high |
 | F11 | `pass` (chance to pass a car in its way) and `patience` (how long a target may pull away before a new plan) (`src/mods/mods.c:187-188`) | Pass roll `0x424E22`; patience test `0x424FCA` | `pass > rand()%100` sets `rec+0x44E`; `patience < rec+0x460` calls the re-plan `0x427838` | medium |
 | F12 | Level rules: New York straight chase for melee specials, the 480 section-edge rule on New York and Antarctica; rules on levels 3/5/6/8 (`src/vplus/secret_routes.c:69-71,82-85`, `docs/ARENA_LOADING.md:88`) | `0x4295FC` (`aiShouldChaseDirect`), `0x42CE2C` (`aiNearSectionEdge`), `0x427838` | Level 5 plus the melee set `0x45B3FC`; levels 5 or 6 and `0x1E0`; Hong Kong (8) always, New York by difficulty (1/16, 1/8, 1/4), Paris (3) on high ground | high (5, 6); medium (3, 8) |
 | F13 | `aiCarShouldUpdate` (8011B7D8): `r = 1`; outside the demo, wreck state 4 never updates; then a "can't be seen" throttle (`decomp/patches/0001-port-hooks.patch:113-123`, `src/vplus/fixes.c:4656-4662,4807`) | Out-of-line copy `0x459F3C` (no callers); inline copy at `0x45916F` in the AI loop | Same two tests, demo flag `0x502F9C` and wreck state `rec+0x4F1` (= `stats+5`, as the PS1's `+0x501`); nothing else: no throttle | high |
-| F14 | AI records `0x854` bytes, stats `+0x4FC`, weapons `+0x808`, position `+0x73C`; `aiCarTargets` (-1 = nearest player); `aiCarCount` (`src/vplus/cars.h:23-38`, `src/vplus/fixes.c:1973,2868-2885`, `src/vplus/secret_routes.c:82-98`) | Records `0x880` bytes from `0xE2110C`; stats `+0x4EC`; weapons `+0x834`; position `+0x728`; targets `0xE200F4`; count `0x50C2B0`; `aiGetTargetCar` `0x45AFC8` | Strides, lookups and the field uses agree; `0xE2110C` and `0x50C2B0` are already in the test kit's address list | high |
+| F14 | AI records `0x854` bytes, stats `+0x4FC`, weapons `+0x808`, position `+0x73C`; `aiCarTargets` (-1 = nearest player); `aiCarCount` (`src/vplus/cars.h:23-38`, `src/vplus/fixes.c:1973,2868-2885`, `src/vplus/secret_routes.c:82-98`) | Records `0x880` bytes from `0xE2110C`; stats `+0x4EC`; weapons `+0x834`; position `+0x728`; targets `0xE200F4`; count `0x50C2B0`; `aiGetTargetCar` `0x45AFC8` | Strides, lookups and the field uses agree; the test kit already reads `0x50C2B0` and the `0xE2110C` records (position, health) | high |
 | F15 | (The mod's own feature; it builds on F8, F13, F14) | OPPONENT AI rows: flags `0x12923B1`-`0x12923BB`, `0x12923F8`; 24 wrappers `0xE178B9`-`0xE17AF4`; predicate `0xE1769A` | The rows act only when `[0xE127C4] == 3` and settings mode `== 1`; NO ATTACKING and NO DRIVING leave direct paths open | high (code); behaviour to confirm in game |
 | F16 | (No PS1 counterpart documented) | Difficulty branches at `0x4248FC`, `0x43324D`, `0x4250B9`, `0x416DD8`, `0x41A6F9`; dead compares at `0x42325C`, `0x427C1F`, `0x427CEF` | Braking estimate `/8` Easy, `/2` Medium; route speed `x2/3` at 75%, `x6/5` at 140%; three compares whose results are never used | medium (code); meanings are leads |
 
@@ -64,9 +67,12 @@ Conventions in this document:
 - **The difficulty byte is `+0x28` = `0x624ED0`.** `0x475D34` passes it to setDifficulty (F3). The relocations list nine
   references:
   - the options menu reads and writes it (`0x4841AE`, `0x48420B`);
-  - two settings copy routines (`0x477C3C`/`0x477DE5`, `0x477EF1`/`0x47809B`);
+  - the two attract-demo starters `0x477B90` and `0x477E48`, which save it and restore it around their own call of
+    `0x475D34` (`0x477C3C`/`0x477DE5`, `0x477EF1`/`0x47809B`; see [Not found / open](#not-found--open));
   - the initialisation (`0x4772D9`);
   - the two checks below.
+- **The test kit already uses it.** The kit's `start_match.ps1` sets OPTIONS > DIFFICULTY and checks byte `0x624ED0`
+  (0 Easy, 1 Medium, 2 Hard) after every key. Its `lib.ps1` reads `0x624EC7` as the level and `0x624EA8` as the mode.
 - **The level byte is `+0x1F` = `0x624EC7`, and the mode byte is `+0` = `0x624EA8`.** These offsets differ from the
   PlayStation's (`+0x18` level, `+36` = `+0x24` difficulty), so the PC settings block is laid out differently. Some
   order survives: the options menu handles `0x624ED1`, the byte after the difficulty, right after it (`0x4841C1`), as
@@ -107,11 +113,32 @@ The rule "Easy only up to level 4" matches OpenTM2's "Easy is raised to Medium f
 00485242  mov edx, 0x4e2abb                 ; "SHELLDB2\STOP.TIM"
 ```
 
-Why it matches: on both machines Easy ends at Amazonia (level 4). OpenTM2 raises a loaded Easy save to Medium from
-level 5, "as the game does for a password". The PC checks the same boundary (level above 4 on Easy) when a game is
-loaded. When an Easy tournament reaches level 4, it loads `SHELLDB2\STOP.TIM`, presumably the "stop here" screen. The PC
-message promises the change to Medium, but no write to `0x624ED0` follows it (see
-[Not found / open](#not-found--open)).
+Why it matches: OpenTM2 raises a loaded Easy save or password to Medium from level 5, "as the game does for a
+password". The PC checks the same boundary (level above 4 on Easy) when a saved game is loaded (`0x46EDD8`).
+OpenTM2 does not say that a PS1 Easy tournament stops after level 4. The PC's does: at the end of level 4 on Easy, the
+tournament code loads `SHELLDB2\STOP.TIM`, presumably a "stop here" screen, instead of going on to level 5 (the
+`inc al` at `0x485180`). The PC message promises the change to Medium, but the message box's answer is ignored and no
+write to `0x624ED0` follows it (see [Not found / open](#not-found--open)).
+
+**The mode byte's values.** The same tournament code tells modes 1 and 2 apart after level 8, and the save loader sets
+mode 1:
+
+```
+004851af  mov al, byte ptr [0x624ea8]       ; after level 8: the mode
+004851b4  cmp al, 1
+004851b6  jne 0x4851c6
+004851b8  mov eax, 0x485290                 ; mode 1: the winner path
+...
+004851d0  mov edx, 0x4e2acd                 ; otherwise "SHELLDB2\COWIN.TIM"
+...
+0046ed51  mov ah, 1
+0046ed53  mov byte ptr [0x624ea8], ah       ; the save loader 0x46ECB0: mode 1 ...
+0046ed59  mov byte ptr [0x624ea9], ah       ; ... and one human player
+```
+
+OpenTM2 says the same of the PS1: the winner movies play "in mode 1 only; co-op shows COWIN.TIM instead"
+(`src/profile/profile_hooks.c:5-7`). So on the PC too, mode 1 is the one-player tournament. Mode 2, which takes the
+same tournament path (`0x485120`-`0x48512A`) and ends on `COWIN.TIM`, is the co-op tournament.
 
 ### F2. The level getter
 
@@ -122,16 +149,33 @@ message promises the change to Medium, but no write to `0x624ED0` follows it (se
 0047450d  ret
 ```
 
-- **89 direct calls** to `0x474508`. Every level formula and level rule in this pilot calls it (F4, F5, F7, F12).
+- **89 direct calls** to `0x474508` in `BEGTEXT`, plus 4 from the mod's sections (`0xE1C4A0`, `0x12A2804`,
+  `0x12A2817`, `0x12A282A`). Every level formula and level rule in this pilot calls it (F4, F5, F7, F12).
 - **The secret arenas.** `0x467C32`, `0x467C4E` and `0x467C6A` write 10, 11 and 12 to `0x624EC7`. OpenTM2 numbers the
-  levels the same way: 1-8 the arenas, 10-12 Swamp, Cyburbia and Roof Tops (`docs/ARENA_LOADING.md:41-44`).
-- **One hook point for every level rule.** OpenTM2 hooks the PS1 getter to make a mod arena play as level 7
-  (`src/mods/mod_arena.c:279-285`). On the PC, `0x474508` is the single point to hook for the same trick.
+  levels the same way: 1-8 the arenas, 10-12 Swamp, Cyburbia and Roof Tops (`docs/ARENA_LOADING.md:41-44`). The PC's
+  arena-file switches agree (`0x47454C`, `0x47460C`: 1 `FREEWAY` ... 8 `HKONG`, 10 `SWAMP`, 11 `BURB`, 12 `SROOF`;
+  level 9 falls to the default, where the mod now calls `0xE1A742`).
+- **The hook point for every AI level rule found.** OpenTM2 hooks the PS1 getter to make a mod arena play as level 7
+  (`src/mods/mod_arena.c:279-285`). On the PC, `0x474508` is the hook point for every AI level rule this pilot found.
+  It is not the only reader of the level, and a getter hook would not reach the others. The relocations list 58
+  instructions that use `0x624EC7` directly: the getter, 24 writes and 33 other reads. Among them:
+  - the in-match code at `0x435534` (in `0x434710`, which the mod calls), which skips the table `0x4E681C` on levels
+    11 and 4;
+  - the arena-file switches `0x47454C` and `0x47460C`;
+  - `0x474440`, which passes level + 1 to the music object `0x626014` ([pilot 09](09-audio-and-music.md));
+  - the shell, save and attract-demo code (for example `0x46EDE4`, `0x477C0F`, `0x485177`).
+
+  The mod's own sections have no relocations. A scan of their disassembly finds about 39 direct reads and 3 writes
+  (for example `0xE12E4E` sets 9). OpenTM2 limits its own claim the same way: on the PS1 the AI's formulas and
+  per-level rules read the getter, while the level events read their own levels (`src/mods/mod_arena.c:8-10`). The PC
+  differs there: its level-events switch calls the getter (`0x46C87E`, [pilot 03](03-weapons-and-specials.md)), so a
+  global getter hook would change the level events too.
 
 ### F3. Difficulty becomes a performance percent for every computer car
 
-setDifficulty stores the difficulty in `0x502F98` (getter `0x45B3DC`; the default is 1 at `0x457469`/`0x457495`). It
-then writes a percent into each computer car's stats block:
+setDifficulty stores the difficulty in `0x502F98` (getter `0x45B3DC`; the default is 1 at `0x457469`/`0x457495`; the
+test kit's `start_match.ps1` already logs it as "skill"). It then writes a percent into each computer car's stats
+block:
 
 ```
 0045b375  mov dword ptr [0x502f98], eax     ; the match's difficulty
@@ -160,8 +204,28 @@ then writes a percent into each computer car's stats block:
   - **Frame rate.** The acceleration values (`stats+0xAC`, `stats+0xB0`) are then rescaled from 60 frames per second
     to the actual rate (`0x4931DC`).
 - **The route speed.** `0x43324D` (in `0x433000`) multiplies the route speed `rec+0x478` by 2/3 at 75% and by 6/5 at
-  140%. Before that, `rec+0x478` is set to 1.5 x `stats+0x2A`, with a minimum of 160.
+  140%. Before that, `0x433000` sets `rec+0x478` to 1/2, 2/3, 1, 3/2 or 2 times `stats+0x2A` according to the car's
+  state (the flag `rec+0x446` and the words `rec+0x46E`, `rec+0x470` and `rec+0x480`), raises it to at least 160
+  (`0x433234`), then scales it by the percent. The entry with `DL = 0` (`0x4332B7`) sets 2 x `stats+0x2A` and skips
+  both the minimum and the scaling.
   - That code compares the percent with exactly `0x4B`, `0x78` and `0x8C`. A new percent value would skip it.
+
+```
+0043321b  lea eax, [edx*4]                  ; one of the cases: |word rec+0x480| >= 0x505
+00433222  sub eax, edx                      ; 3 x stats+0x2A
+0043322b  sar eax, 1                        ; / 2
+0043322d  mov word ptr [ebx + 0x478], ax
+00433234  mov eax, dword ptr [ebx + 0x476]
+0043323a  sar eax, 0x10                     ; route speed rec+0x478
+0043323d  cmp eax, 0xa0
+00433242  jge 0x43324d
+00433244  mov word ptr [ebx + 0x478], 0xa0  ; at least 160
+0043324d  call 0x45b488                     ; the percent: x2/3 at 0x4B, x6/5 at 0x8C
+...
+004332b7  mov ax, word ptr [eax + 0x516]    ; the entry with DL = 0:
+004332be  add eax, eax                      ; 2 x stats+0x2A,
+004332c0  mov word ptr [ebx + 0x478], ax    ; no minimum, no scaling
+```
 
 Why it matters: measured against its own car stats, an Easy computer car gets 75% of its acceleration force and
 steering rate, a Medium one 120% and a Hard one 140%. OpenTM2 does not describe this table, so it may be PC-only.
@@ -198,11 +262,15 @@ Checking that needs the decomp (H01).
 
 - **How it counts down.** The weapon tick `0x4401FC` subtracts the frame's ticks from weapons block `+0x26`
   (`0x440394`); for a computer car the block is `rec+0x834` (`0x440272`). The tick also reads the interval
-  (`0x4402A0`), as does `0x4434D0`.
+  (`0x4402A0`), as does `0x4434D0`. Two more reads (`0x43F6E5`, `0x43F78C`) sit in `0x43F5D8`, an unreferenced copy of
+  the fire roll. The indexed writes `[eax + 0x4FFED8]` (`0x44E07D` and three others) start at `eax = 4`, past the
+  variable.
 - **Values.** On Medium, level 1, the interval is `(300 - 4) >> 1 = 148` ticks.
 - **The difference from OpenTM2.** The shape `(base - 4*level) >> difficulty` is exactly the one OpenTM2 quotes
-  (`docs/ARENA_LOADING.md:82`, decomp `D/round_reset.c:74`), but the base is `0x12C` = 300, not 80. Either the PC port
-  changed the constant or the OpenTM2 note is short of a factor. That is why the confidence is medium.
+  (`docs/ARENA_LOADING.md:82`, decomp `D/round_reset.c:74`), but the base is `0x12C` = 300, not 80. A changed
+  constant on the PC is the likelier reading. OpenTM2 adds that the formula "goes wrong at 20 or more", which is
+  exactly where `80 - 4*level` reaches 0, and 300 is not a whole multiple of 80. With 300 the value reaches 0 only at
+  level 75. The PS1 base still needs the decomp to settle, so the confidence is medium.
 
 ### F5. The fire chance
 
@@ -268,8 +336,29 @@ Why it matches:
   (`0x4583A4`-`0x4583B2`), so "count is 1 in mode 3" means "the first car of a Challenge Match".
 - **`3*level`.** This is the exe's only `3*level` computation found next to a level read, so it is the best candidate
   for OpenTM2's "AI strength `3*level`" (`docs/ARENA_LOADING.md:83`).
-- **The game modes.** Mode 3 is then the Challenge Match and mode 2 probably co-op, as on the PS1
-  (`src/ui/options.c:13000,13040`). The mode comes from settings `+0` through `0x45C328` (`0x502FA4`).
+- **The game modes.** Mode 3 is then the Challenge Match, and mode 2 the co-op tournament, as on the PS1
+  (`src/ui/options.c:13000,13040`); F1 has the PC's own evidence for modes 1 and 2. The mode comes from settings `+0`
+  through `0x45C328` (`0x502FA4`; the test kit already logs it as "mode").
+- **The mod's mode hook.** In the x97n exe, the call at `0x475D84` goes to the mod's `0xE1C180`. It calls
+  `0x45C328`, then forces `[0x502FA4] = 2` when the mod's byte `[0x129C000]` is 2, settings `+1` (`0x624EA9`, the
+  number of human players, [pilot 06](06-car-slots-and-car-files.md) F10) is 2 and `0x4632B0()` returns 0. It leaves
+  the demo flag as `0x45C328` set it. So the `+15` also applies to the games this hook moves to mode 2.
+
+```
+00475d81  movsx eax, byte ptr [eax]         ; settings +0, the mode
+00475d84  call 0xe1c180                     ; the mod's hook
+...
+00e1c180  call 0x45c328                     ; [0x502FA4] = mode, [0x502F9C] = (mode == 0)
+00e1c185  cmp byte ptr [0x129c000], 2
+00e1c18c  jne 0xe1c1ac
+00e1c18e  cmp byte ptr [0x624ea9], 2        ; two human players
+00e1c195  jne 0xe1c1ac
+00e1c198  call 0x4632b0
+00e1c19d  test al, al
+00e1c1a0  jne 0xe1c1ac
+00e1c1a2  mov dword ptr [0x502fa4], 2       ; forced mode 2
+00e1c1ac  ret
+```
 
 ### F6. The fire decision
 
@@ -293,6 +382,10 @@ The fire roll:
 0043e7c0  cmp byte ptr [eax + 0x35], 0      ; (result never used)
 0043e7c4  cmp byte ptr [ebx + 0x36], 0      ; range band flags: n = 4, 3, 2, 1
 ...
+0043e7f0  cmp eax, 0x88                     ; |word rec+0x20| < 136,
+0043e7f7  cmp dword ptr [ebx + 0x28], 0xfa0 ; distance rec+0x28 < 4000
+0043e800  cmp byte ptr [ebx + 0x71], 0      ; and byte rec+0x71 == 0:
+0043e806  mov byte ptr [ebx + 0x5c], 1      ; a third control byte (meaning not traced)
 0043e80a  mov eax, dword ptr [ebx + 0x1e]
 0043e80d  sar eax, 0x10                     ; word rec+0x20, absolute value
 ...
@@ -327,11 +420,17 @@ Why it matches:
 - **Aiming.** The aim window comes from the range-band flags `rec+0x35`-`rec+0x38`, which `0x4230B7`-`0x423150` set by
   comparing the target distance `rec+0x28` with four thresholds (`rec+0x18`-`rec+0x1E`).
 - **The random number generator.** `rand()` at `0x4899C2` is the classic C library generator:
-  `seed * 0x41C64E6D + 0x3039`, returning bits 16-30. It is called from 417 places.
+  `seed * 0x41C64E6D + 0x3039`, returning bits 16-30. It is called from 417 places in `BEGTEXT`.
+- **A third byte.** Before the aim window, the roll also sets byte `rec+0x5C` = 1 (`0x43E806`) when `|rec+0x20|` is
+  below 136, the distance `rec+0x28` is below 4000 and byte `rec+0x71` is 0. It sits between the two fire bytes.
+  OpenTM2 names no block `+0x1B`, so its meaning is open; the in-game checks should log it with the fire bytes.
 
 ### F7. The two fire timers
 
 ```
+004239e2  cmp byte ptr [esi + 0x37], 0      ; range band byte rec+0x37 set?
+004239e6  je 0x423a49
+...
 00423a0c  cmp eax, 0x38                     ; lined up (|offset| < 56)
 00423a0f  jge 0x423a49
 00423a11  call 0x474508                     ; level
@@ -367,24 +466,42 @@ Why it matches:
 - **Why it matches.** OpenTM2 names exactly these two timers, `(8 - level) * 60 + 180` and `+ 120`, inside
   `aiMovementUpdate` (`src/mods/mod_arena.c:272-276`). For Holland (level 7) they give 240 and 180, the values it
   quotes.
-- **Levels past 8.** The PC code has the same weakness: from level 11 the first threshold reaches 0 or below. Roof
-  Tops (12) gives `-240 + 180 = -60`, so a lined-up car fires every frame. OpenTM2 fixes this by reading levels past 8
-  as 7 inside that function.
-- **Copies.** The function `0x427DD8` (called from `0x424678`) has a third copy of the `+180` timer at `0x428156`.
+- **The first timer's other conditions.** It runs only when the range band byte `rec+0x37` is set (`0x4239E2`) and
+  the car is lined up (`|offset| < 56`).
+- **Levels past 8.** The PC code has the same weakness, in both timers.
+  - The first threshold is 0 at Cyburbia (11). This timer never resets the counter, so there a lined-up car fires
+    whenever `rec+0x86A` is above 0. Roof Tops (12) gives `-240 + 180 = -60`, so a lined-up car fires every frame.
+  - The long-range threshold, `(8 - L)*60 + 120`, is already 0 at Swamp (10). After each shot the counter is reset
+    and needs one frame of ticks, so a far target is fired at every other frame. From level 11 the threshold is
+    negative, so a far target is fired at every frame.
+  - OpenTM2 reports the same on the PS1 (Roof Tops fired every frame, Cyburbia "now and then") and fixes it by reading
+    levels past 8 as 7 inside that function (`src/mods/mod_arena.c:272-276`).
+- **Copies.** `0x427DD8` holds a copy of the `+120` long-range timer at `0x428156`: it follows
+  `cmp dword ptr [ebx + 0x28], 0xc80` and adds `0x78` (`0x428178`). On firing it also sets `rec+0x5B` (`0x428205`) and
+  clears the cooldown (`0x428209`). The update calls it directly at `0x424678`; its two other callers (`0x426BD2`,
+  `0x428B70`) sit in the unreferenced functions `0x425AB0` and `0x428994`. `0x425AB0` also holds copies of both timers
+  (`0x425FAC`, `+0xB4`; `0x426261`, `+0x78`).
 
-### F8. The AI update is the PS1's `aiMovementUpdate`
+### F8. `0x422E08` contains the PS1's `aiMovementUpdate`
 
 - **The loop.** `0x458470` loops over the computer cars, 0x880 bytes apart from `0xE2110C`. For each car that passes
   the gate (F13), it calls `0x422E08`: originally at `0x4591B2`, now through the mod's wrapper `0xE178D1`.
-- **The only call.** The one other direct call of `0x422E08` (`0x45AAC9`) is in `0x45AAC4`, which has no callers or
-  pointers.
-- **The same contents as the PS1 function.**
-  - F7's two fire timers, at `0x423A11` and `0x423CCC`.
+- **The only call.** The one other direct call of `0x422E08` (`0x45AAC9`) is in `0x45AAC4`, which has no callers,
+  pointers or relocations.
+- **Its size.** `0x422E08` runs to the `ret` at `0x425477`: about 9,840 bytes, with no call target inside it.
+  OpenTM2's inventory gives 1,484 bytes for the PS1's 800E8F38 and 888 bytes for the separate mood function 800E8A84
+  (`docs/recomp_inventory.json:6648-6650,6660-6662`). So the PC function holds the counterpart of `aiMovementUpdate`
+  plus other code the compiler inlined, the mood roll among it. Which other PS1 functions it holds is open.
+- **What it holds.**
+  - F7's two fire timers, at `0x423A11` and `0x423CCC`. OpenTM2 places both in `aiMovementUpdate`
+    (`src/mods/mod_arena.c:272-276`, `src/vplus/secret_routes.c:118-139`).
   - The mood roll, inline (F9).
   - The New York chase rule `0x4295FC`, called through wrapper `0xE17979` at `0x423DE9` and `0x424CD4`.
   - The section-edge rule `0x42CE2C`, called through wrapper `0xE179C1` at `0x4238BA`.
   - The weapon step `0x410010`, called through the mod's throttle `0xE17863` at `0x4234A2` and `0x42350A`.
   - The car's position, `rec+0x728` (`0x424BD2`).
+- **The level-rule calls are a PC observation.** OpenTM2 does not say that 800E8F38 calls `aiShouldChaseDirect` or
+  `aiNearSectionEdge`; it hooks those two separately (`src/vplus/secret_routes.c:105-117,140-146`).
 - **After the call.** The loop copies the position (`rec+0x728`-`rec+0x730`) and the angles (`rec+0x734`-`rec+0x73C`)
   into the car's render object (`0x4591B7`-`0x45920A`).
 

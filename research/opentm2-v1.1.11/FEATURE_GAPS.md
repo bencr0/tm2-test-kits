@@ -22,9 +22,9 @@ that OpenTM2 lacks.**
 - **A key group is impractical in the exe:** rollback, automatic resync, joining or rejoining a running match, the
   kill cam, replays and rewind. OpenTM2 builds them all on saving and restoring the whole state of a deterministic
   game. The 1997 exe has neither: its state is not one block, each PC steps by its own measured frame ticks, and its
-  scene walk draws random numbers in the order things are visible ([pilot 08](rosetta/08-players-cars-and-match-rules.md)
-  F9, [pilot 05](rosetta/05-radar-views-hud.md) F17). This is an assessment. The PC mod gets them only by adopting
-  OpenTM2.
+  scene walk draws random numbers in the order things are visible
+  ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F9, [pilot 05](rosetta/05-radar-views-hud.md) F17). This is
+  an assessment. The PC mod gets them only by adopting OpenTM2.
 - **The PC mod's own lead:**
   - day and night, tunnel light and fire glow;
   - the COLORS page and in-game CRT;
@@ -33,8 +33,8 @@ that OpenTM2 lacks.**
   - DEBUG and CHEATS pages;
   - a car-import pipeline and black-box game tests.
 
-  OpenTM2 lacks all of these in the mod's form; its source was searched for each. It has only a HUD size setting,
-  sharp menus and name markers without an occlusion test. Switching would lose the in-exe features until they are
+  OpenTM2 lacks all of these in the mod's form; its source was searched for each. Its nearest features are a HUD size
+  setting, sharp menus and name markers without an occlusion test. Switching would lose the in-exe features until they are
   rebuilt. FX Studio's ReShade effects would probably still run (untested), and the converters and the test method
   stay useful either way. Every player would also need a PlayStation disc image.
 - **Neither project has:** an AI difficulty scale from 1 to 10, a test bot that plays like a human, a level editor, a
@@ -143,7 +143,7 @@ F16). The PC adds three network types: Tournament, Challenge and Endurance (F11)
 
 | Feature | Where in OpenTM2 | Value | In the PC mod |
 |---|---|---|---|
-| **Deathmatch.** First to N kills, with respawns. A fall within 6 s of a hit credits the hitter; a suicide costs a kill. | `src/profile/battle.h:10`, `docs/CUSTOM_BATTLE.md:33-39`, `:183-195`; [note 09](subsystems/09-ui-modes-local-play.md) | High | **Practical offline, once the car reset is confirmed.** The mod already hooks the player-death site (`0x458A86`), and kills come from stats `+7`. The likely reset, the player-car setup `0x437850`, is what stock Endurance code and a respawn hook already in the x97n exe call; it is a lead, not yet confirmed ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
+| **Deathmatch.** First to N kills, with respawns. A fall within 6 s of a hit credits the hitter; a suicide costs a kill. | `src/profile/battle.h:10`, `docs/CUSTOM_BATTLE.md:33-39`, `:183-195`; [note 09](subsystems/09-ui-modes-local-play.md) | High | **Practical offline, once the car reset is confirmed.** The mod already hooks the player-death site (`0x458A86`), and kills come from stats `+7`. The likely reset is the player-car setup `0x437850`, which stock Endurance code and a respawn hook already in the x97n exe both call. It is a lead, not yet confirmed ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
 | **Gun Game.** Each kill moves you to the next weapon. | `src/profile/battle.h:54-55`, `:82-92` | Medium | **Practical.** Reset the killer's weapon block on each kill ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
 | **Juggernaut and Hunted.** Only the Juggernaut scores, and its killer takes its place; the Hunted target scores by staying alive. | `docs/CUSTOM_BATTLE.md:33-39`, `:172-195` | Medium | **Practical to hard.** The rules hook known sites; the HUD marker is the hard part. |
 | **King of the Hill.** 62 hand-picked hills, 5-8 per arena, radius 700. | `src/vplus/hill_spots.c:1-97` | Medium | **Practical** for the rules, from route points and car positions. **Hard** for drawing the hill. |
@@ -151,7 +151,7 @@ F16). The PC adds three network types: Tournament, Challenge and Endurance (F11)
 | **Survival.** Ten rounds of computer-car waves, ending with Minion or Dark Tooth on any arena. | `src/ui/options.c:1600-1614`, `docs/CUSTOM_BATTLE.md:379-404` | Medium | **Hard.** The PC creates computer cars only at match set-up, so waves must reuse dead records ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
 | **Custom game types.** A Challenge Match editor: weapons, pickups, energy attacks, hazards and destructibles on or off, falling rules; 24 saved types per profile. | `src/profile/battle.h:20-116`, `src/ui/options.c:1451-2470` | Medium | **Hard** as a full editor. Single DEBUG rows (pickups, hazards) are practical once each switch is found. |
 | **Custom and Versus tournaments.** 6 or 8 stages, bosses, a podium scene. | `docs/CUSTOM_TOURNAMENT.md:7-69`, `src/vplus/podium.c:1-15` | Medium | **Hard.** |
-| **The secret arenas with computer cars.** Hand-made AI routes for Cyburbia and Roof Tops; Suicide Swamp's sections joined; a fire-timer clamp. | `src/vplus/secret_routes.c:1-146`; [note 11](subsystems/11-vplus-features-routes-hud.md) | Medium | **Practical to hard, unverified.** The PC loads the same `TERRAIN` route files for `SWAMP`, `CYB` and `SROOF`, so such routes could ship as PC `TERRAIN` files of the same layout. But each of these arenas' route-point count, surface count and start list are code constants, so their loaders must be patched too ([pilot 04](rosetta/04-levels-and-routes.md) F1 and its roadmap notes; [note 11](subsystems/11-vplus-features-routes-hud.md)). The PC needs the "levels past 8 read as 7" fix too ([pilot 02](rosetta/02-ai-and-difficulty.md)). Not yet checked: whether the PC allows computer cars there. |
+| **The secret arenas with computer cars.** Hand-made AI routes for Cyburbia and Roof Tops; Suicide Swamp's sections joined; a fire-timer clamp. | `src/vplus/secret_routes.c:1-146`; [note 11](subsystems/11-vplus-features-routes-hud.md) | Medium | **Practical to hard, unverified.** The PC loads the same `TERRAIN` route files for `SWAMP`, `CYB` and `SROOF`, so such routes could ship as PC `TERRAIN` files of the same layout. But these arenas' route-point counts, surface counts and start lists are code constants, so their loaders must be patched too ([pilot 04](rosetta/04-levels-and-routes.md) F1 and its roadmap notes; [note 11](subsystems/11-vplus-features-routes-hud.md)). The PC needs the "levels past 8 read as 7" fix too ([pilot 02](rosetta/02-ai-and-difficulty.md)). Not yet checked: whether the PC allows computer cars there. |
 | **Dark Tooth's boss fight on any arena.** | `decomp/patches/0001-port-hooks.patch:244-263` | Low | **Hard** (texture room). |
 | **Vanilla Plus.** 52 switchable fixes and balance changes, with an "Original" preset. Examples: the full Los Angeles quake, the slope splash bug, a safe ricochet launch, spawn spacing. | `src/vplus/vplus.h:15-82`, `src/vplus/fixes.c:380-609`; [note 10](subsystems/10-vplus-fixes-balance-ai.md) | Medium | **Practical**, one change at a time. Each retail bug's mechanism is in the PC exe, with its patch points ([pilot 03](rosetta/03-weapons-and-specials.md)). Spawn spacing would hook the start-point picker `0x43289C` ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
 | **AI rules for custom matches.** Computer cars with lives and respawns; a give-up rule; no fleeing twice in a row; aimed shots between computer cars. | `src/vplus/fixes.c:2112-2160`, `:3248-3458`, `:5437-5459`; `decomp/files/src/port/port_ai.c:14-67` | Medium | **Practical to hard.** The PC already updates every live computer car each frame, so OpenTM2's throttle removal is not needed ([pilot 02](rosetta/02-ai-and-difficulty.md) F13). |
@@ -181,7 +181,7 @@ mod adds even 60/120/240 fps, window modes, and an outside dgVoodoo2 and ReShade
 | **Hor+ widescreen.** The field of view widens with the window, up to 3 times 4:3. OpenTM2 keeps drawing its 320x240 frame with the x axis squeezed by k (the window's aspect over 4:3) and the side cull planes opened, then shows the frame stretched by k (an "anamorphic" method). | `src/vplus/wide.c:1-12`, `:28-111`; [note 04](subsystems/04-rendering-core.md) | High | **Hard.** OpenTM2's patch site, the PlayStation view-mode table, does not exist in the PC exe ([pilot 05](rosetta/05-radar-views-hud.md) F15). But the method maps onto the PC's own levers: divide the projection's x scale (`0x9F7818`) by k and widen the clipper's side planes ([pilot 07](rosetta/07-draw-order-and-depth.md) F11-F12). The mod's DESKTOP 16:9 and FILL modes or dgVoodoo2 can then stretch the 640x480 frame, as OpenTM2 does. A render target wider than 640x480 would only add sharpness. The extra work: squeeze the HUD and other 2D back, and check for other side culls. |
 | **Sharp menus, presented like any frame.** The Options pages, the pause menu and the battle overlays are drawn at window resolution. | `src/ui/options.c:391-475`, `:15636-15883`; [note 08](subsystems/08-ui-options.md) | Medium | **Hard.** The PC front end draws 640x480 2D screens. ONE PLAYER and full-width menus are not presented as frames, so ReShade effects freeze there. This is a known problem that needs an exe change. |
 | **Photo mode and spectator cameras.** A free camera over a frozen battle, 30 s of rewind, and cinematic camera flights while spectating. | `src/ui/photo.c:101-493`, `src/vplus/killcam.c:865-1052`; [note 09](subsystems/09-ui-modes-local-play.md) | Medium | **Free camera over a paused game: hard.** The camera code is mapped ([pilot 05](rosetta/05-radar-views-hud.md) F10-F15). **Rewind: impractical (adopt).** |
-| **Final kill cam and replays.** Every match is recorded; replays play at 50-400% speed, with any camera. | `src/vplus/killcam.c:1-17`, `src/vplus/replay.c:1-17`; [note 11](subsystems/11-vplus-features-routes-hud.md) | Medium | **Impractical (adopt).** Both re-run the game from whole-machine snapshots of a deterministic runtime (`src/vplus/killcam.c:1-17`, `src/vplus/replay.c:1-7`). That is an assessment; [note 11](subsystems/11-vplus-features-routes-hud.md) sees only a death or spectator camera, without replay, as realistic in the PC exe. |
+| **Final kill cam and replays.** Every match is recorded; replays play at 50-400% speed, with any camera. | `src/vplus/killcam.c:1-17`, `src/vplus/replay.c:1-17`; [note 11](subsystems/11-vplus-features-routes-hud.md) | Medium | **Impractical (adopt).** Both re-run the game from whole-machine snapshots of a deterministic runtime. Porting that design to the PC exe is impractical (an assessment); [note 11](subsystems/11-vplus-features-routes-hud.md) sees only a death or spectator camera, without replay, as realistic there. |
 | **Seam and edge fixes.** Polygons grown 0.3 px along their edges, texels clamped to their own polygon, smooth cut-out edges. | patches `psyz-13` (the 0.3 px growth), refined in `psyz-16`; [note 04](subsystems/04-rendering-core.md) | Low | **Hard, partly relevant.** The PC's tunnel seam (D1) has another cause: the PC does not cut near polygons ([pilot 07](rosetta/07-draw-order-and-depth.md) F11). So only the texel and mesh-gap tests apply. |
 
 ### 1.5 Audio and video
@@ -274,9 +274,9 @@ These look like gaps but are not, because the PC version or the mod already has 
 | Online menu | RESUME, OPTIONS, PLAYERS, TEXT CHAT, QUIT; the match keeps running (`src/ui/options.c:17679-17800`) | ONLINE MENU with RESUME and LEAVE MATCH, kept short by decision; the match keeps running (x96e) | Owner's choice |
 | Build check online | A hash of the whole exe, refused in the lobby handshake (`src/net/lobby.c:93-114`) | A mod tag in the DirectPlay session, checked on joining ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). Kit results carry the exe MD5. | A whole-exe hash |
 | Host change | Migration (above) | The stock exe sets DirectPlay's host-migration flag; the mod's HOST LEFT page ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F14) | Keeping the match going |
-| Respawn matches | Deathmatch | Endurance, a stock PC network mode, respawns cars online ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F7) | Offline play and a kill goal |
+| Respawn matches | Deathmatch | Endurance, a stock PC network mode, respawns cars online ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F7). The x97n exe also has a mod respawn hook for local players, behind an option byte (pilot 08) | Offline rules: a kill goal and computer-car respawns |
 | New cars on a base car | Characters `0x20`+m (`src/vplus/mod_cars.c:1-35`) | Extended car numbers 15-63 on base types ([pilot 06](rosetta/06-car-slots-and-car-files.md)) | A data-driven mod system |
-| Arena mods | A new arena plays as level 13 through Holland's loader, with its own route files, starts, sky, teleporters and music, read from `arena.ini`; the level getter answers Holland's number (`src/mods/mod_arena.c:1-15`) | The mod's lab levels: level 9 and levels 13-20 load their own `TERRAIN\LABn.*` and `LEVELDB\LABn.*` files with Holland's rules; their counts, sky and start list are fixed in the mod's code ([pilot 04](rosetta/04-levels-and-routes.md) F14) | Counts and starts from a file, the level getter, music, and new geometry, which needs a model writer neither project has ([section 3](#3-features-neither-has-opportunities)) |
+| Arena mods | A new arena plays as level 13 through Holland's loader, with its own route files and music; its counts, starts, sky and teleporters come from `arena.ini`, and the level getter answers Holland's number (`src/mods/mod_arena.c:1-15`) | The mod's lab levels: level 9 and levels 13-20 load their own `TERRAIN\LABn.*` and `LEVELDB\LABn.*` files with Holland's rules; their counts, sky and start list are fixed in the mod's code ([pilot 04](rosetta/04-levels-and-routes.md) F14) | Counts and starts from a file, Holland's number from the level getter, music, and new geometry, which needs a model writer neither project has ([section 3](#3-features-neither-has-opportunities)) |
 | Two copies on one PC | `tools/test/net_lockstep.py` | One-PC two-window online tests passed for x96d-x96g | Comparing the two copies' state (health, kills, pickups) by event or time; per-frame hashes would differ ([1.1](#11-online-infrastructure)) |
 | Updates | In-game updater | The kit's UPDATE and CHECK tools | An automatic check |
 | Sharper textures | The PC version's 2x arena textures, borrowed (`src/vplus/hd_textures.c:1-13`) | The PC version has them natively. The mod has AI-upscaled banks within the game's limits. | A loader beyond the limits ([section 3](#3-features-neither-has-opportunities)) |
@@ -306,15 +306,17 @@ Each absence below was checked in the OpenTM2 source:
 | **Readable text.** TEXT SIZE for menus and messages (to 200% or AUTO); HUD TEXT size and colour. | A HUD size of 50-150%; menus drawn sharp at window resolution; no text colour option | **Partly moot.** OpenTM2's menus are already sharp. HUD text colour is lost. |
 | **Name tags.** Over the targeted car within missile range, in health colour; hidden after the car is fully behind scenery; white while the player is away; player names; 32-character kill lines. | Markers with health and names, off by default, with no occlusion test (`src/vplus/world_marks.c:1-30`) | **A small, clear contribution** (occlusion and the away state). |
 | **DEBUG and CHEATS pages.** TIME, CAMERA, GRAPHICS, ONLINE, CAR FX and OPPONENT AI pages; INFINITE HEALTH, AMMO and TURBO; GOD MODE; RC CAR TEST; FLY MODE. | No such pages. Tests use nearly 500 `TM2PC_*` environment switches (484 are read in `src/`, [note 16](subsystems/16-tests-qa-perf.md)); the game's own cheat codes still work (`src/runtime/input.c:337-341`). | **Lost** as pages. |
-| **The 1997 PC version itself.** It needs no PlayStation disc. It keeps the PC's own content and tuning: Santa, the 2x arena art, 60 Hz timers, the longer machine-gun range. | Needs the player's own PlayStation USA disc image. The PC version is optional, used for sharper art and Santa (`README.md:14`, `:33-37`; `src/main.c:484-485`). | **Every player needs a PlayStation USA disc image.** |
-| **Car import pipeline.** Session B's converters turn Head-On, Harbor City and Rogue Trip vehicles into PC car files for a test slot (the Rogue Trip converter builds all 16); extended car numbers 15-63; an 8 MB model block (BIGDPC). | No model converter; it is "planned" (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`). Characters need PlayStation model files. | **Portable in principle.** The PC model files keep the PlayStation's model header layout ([pilot 06](rosetta/06-car-slots-and-car-files.md)). A strong contribution. |
+| **The 1997 PC version itself.** It needs no PlayStation disc. It keeps the PC's own content and tuning: Santa, the 2x arena art, 60 Hz timers, the longer machine-gun range. | Needs the player's own PlayStation USA disc image. It refuses any disc whose executable is not the retail one (737,280 bytes) and reads the game's data from it; the release build then runs its own executable image. The PC version is optional, used for sharper art and Santa (`README.md:14`, `:33-37`; `src/main.c:482-564`). | **Every player needs a PlayStation USA disc image.** |
+| **Car import pipeline.** The converters written in the mod's model build chain turn Head-On, Harbor City and Rogue Trip vehicles into PC car files for a test slot (the Rogue Trip converter builds all 16); extended car numbers 15-63; a bigger, 8 MB block for the match's car models (the x97m "BIGDPC" build; DPC is the PC model file type). | No model converter; it is "planned" (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`). Characters need PlayStation model files. | **The converter code is portable in principle; its output is not.** The PC model files keep the PlayStation's model header layout ([pilot 06](rosetta/06-car-slots-and-car-files.md)). The vehicles come from other commercial games, so only the converters can be offered, for each player to run on their own files. |
 | **Black-box game tests.** SendInput keys, read-only memory reads, screenshots, launchers that restore the registry, identity-checked stock cars, a test lock while the owner plays. Also offline level renders with per-face light, zone sheets and pixel-diff checks. | An in-process harness driven by environment switches. Its route tools write data but draw no maps. | **Keep either way.** The level renderer would help OpenTM2's arena modders. |
 | **Release kit tools:** INSTALL, UPDATE, CHECK (313 game files), FIREWALL, DIAGNOSTIC, HANG_REPORT. | An in-game updater, disc validation, logs, UPnP | **Mostly superseded.** |
 | **Fixes for DirectPlay play:** NET PAUSE FIX, NET PICKUP FIX, ONLINE HUD, cheats off online, ONLINE MENU, HOST LEFT. Not yet tested on two PCs. | Its own design covers these: nothing pauses online, the rules are forced online, the host migrates. | **Moot** under OpenTM2. The knowledge stays useful for the PC exe. |
 
 **What switching would cost:**
 - **Discs.** The owner and every online partner need the PlayStation USA disc image.
-- **Graphics.** The mod's graphics layer is lost until it is rebuilt: lighting, colours, CRT and the FX Studio watcher.
+- **Graphics.** The mod's in-exe graphics layer is lost until it is rebuilt: lighting, colours, the in-game CRT and
+  B&W filters, and HUD text colour. So are FX Studio's watcher, dgVoodoo profiles and HUD guard. Its ReShade effects
+  would probably still run (untested).
 - **PC knowledge.** The mod's PC-exe addresses and patching know-how no longer apply.
 
 **What switching would bring:**
@@ -326,7 +328,8 @@ Each absence below was checked in the OpenTM2 source:
 [H12](handoffs/H12-collaboration-and-upstream.md)):
 - the lighting and colour features as switchable options;
 - name-tag occlusion;
-- the car converters and the upscaled texture banks;
+- the car converters and the texture-upscaling pipeline, as code each player runs on their own files (never the
+  converted cars or the upscaled banks, which are made from commercial games' files);
 - the PC file-format and PC-exe knowledge;
 - the black-box testing method.
 
@@ -340,8 +343,8 @@ Each "OpenTM2 lacks it" below was checked in its source: no matches, or the feat
 | **A test bot that plays like a human** (N14, N15) | Measures AI strength and level difficulty. | OpenTM2 has pad scripts, a stuck-car rule, an AI trace and a match schema, but no bot that plays like a human ([note 16](subsystems/16-tests-qa-perf.md)). The PC mod has the scripted kit and the watcher. | PC mod. Medium to large ([H10](handoffs/H10-ai-playtest-bot-on-opentm2.md)). |
 | **A rating ladder for AI settings** | Turns "harder" into numbers. | OpenTM2's OpenSkill `rate()` (`tools/master/ranked_stats.c:177-218`) | Either. Small to medium. |
 | **A training mode:** hit boxes, damage numbers, frozen enemies | Practice. | PC: GOD MODE and the OPPONENT AI rows. OpenTM2: infinite-ammo game types, photo mode. | PC mod. Small to medium. |
-| **A level editor and new arena geometry** (N17) | New arenas, not just copies of Holland. | OpenTM2: route generators (`tools/routes/`) and the level-13 loader, but no model writer. PC: the same `TERRAIN` route files. | Both; route tools first. XL ([H04](handoffs/H04-level-formats-and-structure-study.md)). |
-| **A level survey tool** (N18) | Measured path widths, heights and sightlines. | OpenTM2: route readers. PC mod: the offline level renderer. | PC mod. Medium. |
+| **A level editor and new arena geometry** (N17) | New arenas, not just copies of Holland. | OpenTM2: route generators (`tools/routes/`) and the level-13 loader, but no model writer. PC: the same `TERRAIN` route files; the mod's lab levels already load their own files ([1.11](#111-partial-overlaps-not-counted-as-gaps)), and [pilot 04](rosetta/04-levels-and-routes.md) maps the formats, limits and loaders, with a reader script. | Both; route tools first. XL ([H04](handoffs/H04-level-formats-and-structure-study.md)). |
+| **A level survey tool** (N18) | Measured path widths, heights and sightlines. | OpenTM2: route readers. PC mod: the offline level renderer. [Pilot 04](rosetta/04-levels-and-routes.md): every arena's counts, starts and fall heights, and `terrain_dump.py` (not yet run on real files). | PC mod. Medium. |
 | **Blender vehicle templates and a 3D-format converter** (F9) | New cars without hand-made model files. | OpenTM2: planned only. PC mod: converters for other games' vehicles. | Both. Large ([H05](handoffs/H05-car-pipeline-and-new-car-slots.md)). |
 | **Dynamic lights:** headlights and tail lights at night, soft circular fire light | Wanted by the owner. | PC: fire light on whole level faces, with hard edges; three circle-glow side builds. OpenTM2: none, but it has a depth buffer. | PC mod, after the depth buffer. Large ([H06](handoffs/H06-rendering-fixes-transfer.md)). |
 | **In-engine fog and weather** | Atmosphere. | The game never uses fog (`docs/RENDER_PLAN.md:54`). FX Studio's fog and rain are screen effects only. | Either. Medium to large. |
@@ -356,36 +359,41 @@ Each "OpenTM2 lacks it" below was checked in its source: no matches, or the feat
 ## 4. Priorities: value x effort
 
 Effort is for the PC mod. *S* is one or two builds, *M* a few builds, *L* a build chain of a week or more, *XL*
-open-ended. *Adopt* means only by adopting OpenTM2. A build takes about 2-2.5 hours when it passes first time.
+open-ended. *Adopt* means only by adopting OpenTM2. A build takes about 2-2.5 hours when it passes first time. The
+order follows the owner's stated priorities first, then value against effort.
 
 | Rank | Item | Section | Value | Effort | First step |
 |---|---|---|---|---|---|
-| 1 | Music from files, with music and effects volumes | [1.5](#15-audio-and-video) | High | S-M | Prototype route A (a `winmm` wrapper) with looping WAV; keep the Dark Tooth alternation ([pilot 09](rosetta/09-audio-and-music.md)) |
-| 2 | Per-frame car-record hashes on two PCs, and a build check, before the two-PC test | [1.1](#11-online-infrastructure) | High | S | Hash the records at known offsets from the kit; compare the logs |
-| 3 | Deterministic test mode: input tape, fixed seed, hash log | [1.8](#18-qa-and-tooling) | Indirect (high) | M | Work through [H08](handoffs/H08-deterministic-testing.md) |
-| 4 | AI difficulty 1-10 | [3](#3-features-neither-has-opportunities) | High | M | Turn [pilot 02](rosetta/02-ai-and-difficulty.md)'s levers into a spec ([H02](handoffs/H02-ai-difficulty-system.md)) |
-| 5 | Offline Deathmatch with respawns | [1.2](#12-game-modes-rules-and-fixes) | High | M-L | Find the respawn's car reset (Endurance); add a DEBUG row |
-| 6 | Retail-bug fixes as switchable rows with ORIGINAL | [1.2](#12-game-modes-rules-and-fixes) | Medium | S each | Take [pilot 03](rosetta/03-weapons-and-specials.md)'s Vanilla Plus table one row at a time |
-| 7 | Depth buffer | [1.4](#14-rendering-and-display) | High | M (cars only), L-XL (full) | A car-only depth test for car flicker (D11), then full depth ([pilot 07](rosetta/07-draw-order-and-depth.md), [note 05](subsystems/05-rendering-patches-late.md)) |
-| 8 | Gun Game, King of the Hill, Juggernaut, teams | [1.2](#12-game-modes-rules-and-fixes) | Medium | M each | After Deathmatch; [H14](handoffs/H14-match-modes-and-local-multiplayer.md) |
-| 9 | Kits that ship a patch, and a hash-checked update | [1.9](#19-distribution-and-updater) | Medium | S-M | [H13](handoffs/H13-distribution-without-game-files.md) |
-| 10 | The secret arenas with computer cars | [1.2](#12-game-modes-rules-and-fixes) | Medium | M | Read the PC `TERRAIN` files of the three arenas first ([H04](handoffs/H04-level-formats-and-structure-study.md)) |
-| 11 | An outside stats tracker with feats | [1.7](#17-profiles-and-progression) | Medium | S-M | Reuse OpenTM2's match tally schema with the watcher's reads |
-| 12 | A human-like test bot and an AI rating ladder | [3](#3-features-neither-has-opportunities) | Indirect (high) | M-L | Bot metrics from the death and damage sites |
-| 13 | Easy Energy Attacks | [1.10](#110-accessibility-and-ux) | Medium | S-M | Check how the PC reads the energy-attack codes |
-| 14 | Discord presence helper | [1.1](#11-online-infrastructure) | Low | S | Port the IPC framing (MIT, credit OpenTM2) |
-| 15 | Host migration that keeps the match going | [1.1](#11-online-infrastructure) | High | L-XL | After the two-PC test; [H07](handoffs/H07-online-architecture.md) |
-| 16 | 16-car matches | [1.3](#13-local-multiplayer) | Medium | L | Lift the limits in [pilot 08](rosetta/08-players-cars-and-match-rules.md)'s list, in order |
-| 17 | Hor+ widescreen in the exe | [1.4](#14-rendering-and-display) | High | L | Widen the projection's x scale and the side planes on a wider render target |
-| 18 | Data-driven character mods | [1.6](#16-mods) | High | L | Build on the extended car table ([H05](handoffs/H05-car-pipeline-and-new-car-slots.md)) |
-| 19 | 3-4 player split screen | [1.3](#13-local-multiplayer) | High | XL | Only if couch play becomes a goal |
-| 20 | Rollback, resync, rejoining, more than 8 online players, kill cam, replays | [1.1](#11-online-infrastructure), [1.4](#14-rendering-and-display) | High | Adopt | A hands-on test first ([H09](handoffs/H09-hands-on-opentm2-evaluation.md)); [STRATEGY.md](STRATEGY.md) |
+| 1 | AI difficulty 1-10 (roadmap N13, F2) | [3](#3-features-neither-has-opportunities) | High | M | Turn [pilot 02](rosetta/02-ai-and-difficulty.md)'s levers into a spec ([H02](handoffs/H02-ai-difficulty-system.md)) |
+| 2 | A level survey tool (roadmap N18) | [3](#3-features-neither-has-opportunities) | Indirect (high) | M | Run [pilot 04](rosetta/04-levels-and-routes.md)'s `terrain_dump.py` on the owner's PC `TERRAIN` files (output kept local); add the measurements to the offline level renderer |
+| 3 | A two-PC state log and a build check, before the two-PC test (N12) | [1.1](#11-online-infrastructure) | High | S-M | Read how the PCs sync ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F15); log health, kills and pickups on both PCs by event and time; compare the logs |
+| 4 | Deterministic test mode: input tape, fixed seed and frame ticks, hash log | [1.8](#18-qa-and-tooling) | Indirect (high) | M | Fix the seed and each frame's ticks, feed inputs at the input read, keep the view and draw distance ([H08](handoffs/H08-deterministic-testing.md)) |
+| 5 | Music from files, with music and effects volumes | [1.5](#15-audio-and-video) | High | S-M | Ask the owner first (no audio wish is recorded); then prototype route A (a `winmm` wrapper) with looping WAV, keeping the Dark Tooth alternation ([pilot 09](rosetta/09-audio-and-music.md)) |
+| 6 | Offline Deathmatch with respawns | [1.2](#12-game-modes-rules-and-fixes) | High | M | Confirm the car reset (`0x437850`, [pilot 08](rosetta/08-players-cars-and-match-rules.md)); add a DEBUG row |
+| 7 | Retail-bug fixes as switchable rows with ORIGINAL | [1.2](#12-game-modes-rules-and-fixes) | Medium | S each | Take [pilot 03](rosetta/03-weapons-and-specials.md)'s Vanilla Plus table one row at a time |
+| 8 | Depth buffer | [1.4](#14-rendering-and-display) | High | M (cars only), L-XL (full) | A car-only depth test for car flicker (D11), then full depth ([pilot 07](rosetta/07-draw-order-and-depth.md), [note 05](subsystems/05-rendering-patches-late.md)) |
+| 9 | Gun Game, King of the Hill, Juggernaut, teams | [1.2](#12-game-modes-rules-and-fixes) | Medium | M each | After Deathmatch; [H14](handoffs/H14-match-modes-and-local-multiplayer.md) |
+| 10 | Kits that ship a patch, and a hash-checked update | [1.9](#19-distribution-and-updater) | Medium | S-M | [H13](handoffs/H13-distribution-without-game-files.md) |
+| 11 | The secret arenas with computer cars | [1.2](#12-game-modes-rules-and-fixes) | Medium | M | Run [pilot 04](rosetta/04-levels-and-routes.md)'s `terrain_dump.py` on the three arenas' `TERRAIN` files, then patch their loaders' counts and start lists ([H04](handoffs/H04-level-formats-and-structure-study.md)) |
+| 12 | An outside stats tracker with feats | [1.7](#17-profiles-and-progression) | Medium | S-M | Reuse OpenTM2's match tally schema with the watcher's reads |
+| 13 | A human-like test bot and an AI rating ladder | [3](#3-features-neither-has-opportunities) | Indirect (high) | M-L | Bot metrics from the death and damage sites |
+| 14 | Easy Energy Attacks | [1.10](#110-accessibility-and-ux) | Medium | S-M | Check how the PC reads the energy-attack codes |
+| 15 | Discord presence helper | [1.1](#11-online-infrastructure) | Low | S | Port the IPC framing (see 1.1; MIT, credit OpenTM2) |
+| 16 | Host migration that keeps the match going | [1.1](#11-online-infrastructure) | High | L | After the two-PC test and a study of how the PCs sync; [H07](handoffs/H07-online-architecture.md) |
+| 17 | 16-car matches | [1.3](#13-local-multiplayer) | Medium | L | Lift the limits in [pilot 08](rosetta/08-players-cars-and-match-rules.md)'s list, in order |
+| 18 | Hor+ widescreen in the exe | [1.4](#14-rendering-and-display) | High | L | Divide the projection's x scale by k and widen the side planes; stretch the frame and squeeze the HUD back |
+| 19 | Data-driven character mods | [1.6](#16-mods) | High | L | Build on the extended car table ([H05](handoffs/H05-car-pipeline-and-new-car-slots.md)) |
+| 20 | 3-4 player split screen | [1.3](#13-local-multiplayer) | High | L | Only if couch play becomes a goal; start from the 13 view guards ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F16) |
+| 21 | Rollback, resync, joining a running match, more than 8 online players, kill cam, replays | [1.1](#11-online-infrastructure), [1.4](#14-rendering-and-display) | High | Adopt | A hands-on test first ([H09](handoffs/H09-hands-on-opentm2-evaluation.md)); [STRATEGY.md](STRATEGY.md) |
 
 How to read the table:
-- **Ranks 1-11 fit the current roadmap.** Most are small or medium, and nearly all start from patch points or helpers
-  the pilots already found.
-- **Ranks 15-19 are large,** with clear first steps.
-- **Rank 20 is the line** between patching the PC exe and adopting OpenTM2.
+- **Ranks 1-2 follow the owner's order.** The roadmap marks N13 (the AI difficulty research) "do first" and N18 (the
+  level study) "first task".
+- **Ranks 3-12 are mostly small or medium,** and nearly all start from patch points or helpers the pilots already found.
+  Rank 3 serves the two-PC test (N12) and rank 4 the build chains (F8). Music (rank 5) ranks on value and effort
+  alone: the owner has recorded no audio wish, so it is an offer, not a roadmap item.
+- **Ranks 16-20 are large,** with clear first steps.
+- **Rank 21 is the line** between patching the PC exe and adopting OpenTM2.
 
 ## Sources
 
@@ -394,6 +402,7 @@ How to read the table:
   - [01 car stats](rosetta/01-car-stats.md) (done firsthand);
   - [02 AI and difficulty](rosetta/02-ai-and-difficulty.md);
   - [03 weapons](rosetta/03-weapons-and-specials.md);
+  - [04 levels and routes](rosetta/04-levels-and-routes.md);
   - [05 radar, views and HUD](rosetta/05-radar-views-hud.md);
   - [06 car slots](rosetta/06-car-slots-and-car-files.md);
   - [07 draw order and depth](rosetta/07-draw-order-and-depth.md);
