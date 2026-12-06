@@ -1,16 +1,20 @@
 # Pilot 05: the radar, the camera views and the HUD text in the 1997 PC exe
 
 **Verdict: the PlayStation radar carries over to the PC exe almost unchanged, the camera view code is mapped, and the
-"view 4 freezes online" report has a simple cause in the 1997 code.** The PC plots radar blips with the PS1's rule:
-a car 400 or more higher or lower than the radar's owner shows on 1 frame in 5 (`rand() % 5`). The blips go into the
-same 0x370-byte radar records, with the count at `+0x360`, two lines per blip, and are coloured by car type from a
-table of immediates at `0x436CB1`. The radar box colour (17, 38, 5) is exactly OpenTM2's. The frame colour is
-(36, 150, 36), but the stock draw never sends the frame. In a network game the stock camera code skips view 4's
-update (`0x43CDF8: call 0x4632B0; test al, al; jne 0x43DA61`), so the far view stops following the car. This is the
-TM2 PC mod's lead at `0x43CDF8`, and it is stock code. Neither the computer-car update gate nor the battle draw path
-reads the camera. But `rand()` is one generator shared by about 400 call sites. It is seeded from the clock when a
-battle starts, and the radar draws from it every frame a car is far above or below another. The HUD's text-colour
-call, the PS1's `fontSetColor`, is an empty function on the PC.
+"view 4 freezes online" report has a likely simple cause in the 1997 code.** The PC plots radar blips with the PS1's
+rule: a car 400 or more higher or lower than the radar's owner shows on 1 frame in 5 (`rand() % 5`). The blips go
+into the same 0x370-byte radar records, with the count at `+0x360`, two lines per blip, and are coloured by car type
+from a table of immediates at `0x436CB1`. The radar box colour (17, 38, 5) is exactly OpenTM2's. The frame colour is
+(36, 150, 36), but the stock draw never sends the frame. In a network game the camera code skips view 4's update
+(`0x43CDF8: call 0x4632B0; test al, al; jne 0x43DA61`), so the far view most likely stops following the car. This is
+the TM2 PC mod's lead at `0x43CDF8`. By its layout it is stock code (no stock exe was available to prove it), and the
+freeze is a hypothesis for the in-game test. The computer-car update gate does not read the camera. The battle frame's
+3D scene walk does: it culls by camera depth and steps the scene's animations, and their random modes call `rand()`,
+like the PS1's `animStepWeightedRandom`. A catch-up loop steps the animations the walk skipped, so the number of
+random draws per frame is probably the same on every PC, but their order depends on what is visible. `rand()` is one
+generator shared by about 400 call sites. It is seeded from the clock when a battle starts, and the radar draws from
+it every frame a car is far above or below another. The HUD's text-colour call, the PS1's `fontSetColor`, is an empty
+function on the PC.
 
 This was a desk check made on 2026-12-06, the fifth Rosetta pilot. The exe was disassembled, never run, and nothing
 was patched. The in-game checks are listed under [Next steps](#next-steps).
@@ -20,19 +24,19 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | Item | Value |
 |---|---|
 | File | the x97n test-kit exe, `TM2_V148x97n_windowed.exe` (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
-| Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000` |
+| Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000` |
 | Method | Static only, with Python, `pefile` and `capstone`: a linear disassembly of `BEGTEXT` and of the mod's code sections, direct-call cross-references, and the exe's base relocations as an exact index of the references to stock globals (with pilot 02's `ai_relocrefs.py`). `rand() % N` sites were listed with [`tools/hud_callmod.py`](tools/hud_callmod.py) |
-| OpenTM2 v1.1.11 (MIT licence), read as data | `decomp/files/src/port/port_radar.c:5-8,25-33,45-54` (the radar rule); `src/vplus/four.c:365-380` (view shapes), `:629-648` (camera update), `:657,696-716` (radar and list keys), `:761` (record size), `:826-850` (radar plot); `src/vplus/fixes.c:6494-6505,6665-6680,6736-6746` (radar colours and lines), `:4641` (view hotkeys), `:2670,2706` (view mode, `carSetViewMode`), `:3622-3628` (view 7), `:4656-4662` (AI throttle), `:6039` (HUD text colour), `:259-264` (font colours, the menus' orange); `src/vplus/interp.c:794,822,831,852` (radar draw); `src/vplus/hud_styles.c:208,622` (`fontSetColor`); `src/ui/options.c:7273,7309-7317` (radar preview colours); `src/runtime/rebase_table.h:25,33,56,64` and `src/runtime/runtime.h:143` (record sizes); `decomp/patches/0001-port-hooks.patch:38-61,113-123,127-129` (camera update, AI gate, view-mode table); `docs/HYBRID.md:160-168,220-223`, `docs/HARDENING.md:47-49`, `docs/ONLINE_PLAN.md:85` (simulation tied to drawing) |
-| Searched for | `cmp eax, 0x190` next to `rand() % 5`; the record stride `0x370` and its end `0x6E0`; the preview colours (17, 38, 5) and (37, 150, 36) as immediates; the `fontSetColor` arguments (2, 36, 150, 36); the words of the retail view-mode rows `0x092DF2E5`, `0x092D0D1B`, `0x05960000`, `0x0000F102`, `0x00000EFE`; the camera setters; DirectPlay; every reader of the radar's visibility byte and buffer index; `rand()` reachable from the draw code |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `decomp/files/src/port/port_radar.c:5-8,25-33,45-54` (the radar rule); `src/vplus/four.c:365-380` (view shapes), `:629-648` (camera update), `:657,696-716` (radar and list keys), `:761` (record size), `:826-850` (radar plot); `src/vplus/fixes.c:6494-6505,6665-6680,6736-6746` (radar colours and lines), `:4641` (view hotkeys), `:2670,2706` (view mode, `carSetViewMode`), `:3622-3628` (view 7), `:4656-4662` (AI throttle), `:6039` (HUD text colour), `:259-264` (font colours, the menus' orange); `src/vplus/interp.c:794,822,831,852` (radar draw); `src/vplus/hud_styles.c:208,622` (`fontSetColor`); `src/ui/options.c:7273,7309-7317` (radar preview colours); `src/runtime/rebase_table.h:25,33,56,64` and `src/runtime/runtime.h:143` (record sizes); `decomp/patches/0001-port-hooks.patch:38-61,113-123,127-129` (camera update, AI gate, view-mode table); `docs/HYBRID.md:160-168,220-223` (simulation tied to drawing); `docs/HARDENING.md:48` (the retail AI throttle) |
+| Searched for | `cmp eax, 0x190` next to `rand() % 5`; the record stride `0x370` and its end `0x6E0`; the preview colours (17, 38, 5) and (37, 150, 36) as immediates; the `fontSetColor` arguments (2, 36, 150, 36); the words of the retail view-mode rows `0x092DF2E5`, `0x092D0D1B`, `0x05960000`, `0x0000F102`, `0x00000EFE`; the camera setters; DirectPlay; every reader of the radar's visibility byte and buffer index; `rand()` reachable from the draw code (first through the 2D submit functions only; the 3D scene walk was found on a re-check, F17) |
 
 ## Findings
 
 | Id | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
 |---|---|---|---|---|
-| F1 | The game's `rand()` at `0x80138888` decides the faint blips (`src/vplus/four.c:830`); one more random number made the hybrid drift (`docs/HYBRID.md:160-168`); online needs one shared seed (`docs/ONLINE_PLAN.md:85`) | `rand()` `0x4899C2`, `srand()` `0x4899E6`; seeded with the clock `0x493038` at `0x457574`, `0x457780`, `0x457C99` | C library generator (`* 0x41C64E6D + 0x3039`, bits 16-30); 418 callers (417 stock, 1 in the mod); the clock reads `QueryPerformanceCounter` or `timeGetTime` | high |
+| F1 | The game's `rand()` at `0x80138888` decides the faint blips (`src/vplus/four.c:830`); one more random number made the hybrid drift (`docs/HYBRID.md:160-168`) | `rand()` `0x4899C2`, `srand()` `0x4899E6`; seeded with the clock `0x493038` at `0x457574`, `0x457780`, `0x457C99` | C library generator (`* 0x41C64E6D + 0x3039`, bits 16-30); 418 callers (417 stock, 1 in the mod); the clock reads `QueryPerformanceCounter` or `timeGetTime` | high |
 | F2 | Players 1 and 2 see each other by the rule "within 400 of the owner's height every frame, else `rand() % 5 == 0`" (`decomp/files/src/port/port_radar.c:5-8,25-33`); type `+0x90`, health `+0x1F0`, position `+0x6FC`, angle `+0x710` (`src/vplus/four.c:826-833,845`) | `0x4587BD`-`0x4588E3`, in the world update `0x458470` | `cmp eax, 0x190; jge` then `call 0x4899C2; mov ebx, 5; idiv ebx; test edx, edx; jne skip`; then `call 0x436A40` with type `+0x90`. PC health `+0x1D8`, position `+0x6E4`, angle `+0x6F8` | high |
 | F3 | The computer cars are on player 1's radar, and on player 2's in co-op (`gameMode == 2`) (`port_radar.c:50`; `four.c:839,847-850`: type `+0x30`, health `+0x5A0`, position `+0x73C`) | `0x4593DB`-`0x4594E9` | The same 0x190 / `rand() % 5` test; radar 0 always; radar 1 only after `cmp dword ptr [0x502FA4], 2; jne`. AI type `+0x30`, health `+0x58C`, position `+0x728` | high |
-| F4 | `hudRadarPlotCar(type, delta, angle, radar)` at `0x800FC928`: a 2x2 blip from two `LINE_F2`s (`src/vplus/fixes.c:6494`); area `nx + 36` in [0, 72), `ny + 22` in [0, 44) (`src/vplus/interp.c:831`); 12 blips (`src/runtime/runtime.h:143`) | `0x436A40`; the mod's range hook `0x436AD1 -> 0xE1F900`; the mod's origin hook `0x436BCC -> 0xE1D900` | Rotates by the owner's angle, divides by the scale at record `+0x368`; x in -35..35, y in -22..21, at most 0x18 lines (12 blips); 2 lines per blip at record `+0x30 + 16*count` | high |
+| F4 | `hudRadarPlotCar(type, delta, angle, radar)` at `0x800FC928`: a 2x2 blip from two `LINE_F2`s (`src/vplus/fixes.c:6494`); OpenTM2's own redraw hides a blip outside `nx + 36` in [0, 72), `ny + 22` in [0, 44) (`src/vplus/interp.c:831`, port code); 12 blips (`src/runtime/runtime.h:143`) | `0x436A40`; the mod's range hook `0x436AD1 -> 0xE1F900`; the mod's origin hook `0x436BCC -> 0xE1D900` | Rotates by the owner's angle, divides by the scale at record `+0x368`; 2 lines per blip at record `+0x30 + 16*count`. The range check is the mod's (the stock one was overwritten): x in -35..35 (the stock arrow code uses the same x window), y in -22..21, at most 0x18 lines (12 blips) | high (plotter); the y window and blip limit are the mod's |
 | F5 | The blip colour depends on the car type (`fixes.c:6494-6496`). OpenTM2's settings preview calls Mr. Slam's blip purple (170, 60, 220) (`src/ui/options.c:7273,7314`) | Colour switch `0x436CB1`-`0x436F4A`, one case per type from `0x436CF2` | Each case writes RGB as `mov byte ptr [edx/ebx + 4..6], imm8` into both lines. Mr. Slam is (200, 200, 0) yellow; (160, 5, 200) purple is Shadow; Dark Tooth is black | high (PC table); PS1 values open |
 | F6 | `hudRadars` at `0x801837C8`, `0x6E0` bytes = 2 records of 0x370 (`src/runtime/rebase_table.h:33,64`); lines at `+0x30`, count `+0x360`, buffer index `+0x36C`, lines at `buf + 2n` (`fixes.c:6497`) | Records at `0x4FAA3C + radar*0x370`, two of them | Init loop ends at `cmp ebx, 0x6E0`; count `+0x360`; range `+0x364` = 8000; scale `+0x368`; buffer index `+0x36C` is only ever set to 0, so there is no double buffering | high |
 | F7 | The settings preview draws the radar as a frame (37, 150, 36) 79x53 at half opacity and a box (17, 38, 5) 73x47 (`src/ui/options.c:7310-7311`) | Radar init `0x4367F4` | `mov cl, 0x26` / `dh, 0x11` / `ch, 5` into box `+4..+6`; `mov al, 0x24` / `ah, 0x96` into frame `+0x1C..+0x1E`; both code `0x28`; frame 79x51 from `(x-3, y-3)` | high (box); medium (frame) |
@@ -45,9 +49,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | F14 | No PS1 counterpart (the PS1 game has no network play) | Network-game test `0x4632B0` = `[0x50F9A8 + 0x18]` | Set to 1 at `0x4AA599` after `DirectPlayCreate` (`DPLAYX.dll` ordinal 1, `0x4D1908`), cleared at `0x4AA5EF`; 39 callers | high |
 | F15 | Each view's chase offsets go by its shape (one view, side by side, top and bottom) through `viewSplitScreenMode` `0x801809E4` (`src/vplus/four.c:365-369,380`); `mathEase(cur, target, p)` (`decomp/patches/0001-port-hooks.patch:38`); a 0x60-byte view-mode table (`patch:127-129`) | Offsets set at `0x43A844`, chosen at `0x43CF5E`-`0x43D04F`; split mode `[0x520E90]` read by `0x46CC54`; easing `0x43D1BA` | Views 1 and 4 use car `+0x5C` = (0, -1200, 800), the farthest; view 4 alone fixes the ease at 5 (`0x43D1A4`). The split-mode setter `0x46CC5C` is never called. The PS1 view-mode table words are absent | high |
 | F16 | `aiCarShouldUpdate` (`0x8011B7D8`) begins `r = 1`, skips wrecks (state 4) outside the attract demo, then has a "can't be seen" throttle (`decomp/patches/0001-port-hooks.patch:113-123`; `src/vplus/fixes.c:4656-4662`; `docs/HARDENING.md:48`) | Inline gate `0x45916F`-`0x45918C` in the AI loop | Reads only the demo flag `0x502F9C` and the wreck byte `+0x4F1`: no camera, view or draw input. Agrees with pilot 02's F13 | high |
-| F17 | The PS1 draws random numbers while drawing: animations (`docs/HYBRID.md:220-223`), effects per drawn view and radar blips per local view (`docs/HARDENING.md:47-49`) | Radar `rand()` in the world update (F2, F3); the shell's animation step `0x46AB34` | The radar's `rand()` runs whether or not the radar is shown; no battle draw function reaches `rand()` through direct calls; the only draw loop with `rand()` is a front-end one | medium |
+| F17 | The PS1's animations draw `rand()` as they are drawn (`animStepWeightedRandom`), so the same battle with another draw distance plays out differently (`docs/HYBRID.md:220-223`) | Battle scene walk `0x4A0E20` / `0x49F59C` (every frame at `0x46C8E8`, through the mod's wrapper `0x12BDF00`); random animation steps `0x4A0B08`, `0x4A0B7C`; catch-up loop `0x4A104B`; radar `rand()` in the world update (F2, F3); the shell's animation step `0x46AB34` | The walk culls nodes by camera-space depth (`0x4A043C`) and steps the animation nodes it reaches (`0x49FEA3`); modes 2 and 3 call `rand()` (`0x4A0B2B`, `0x4A0BBF`). In battle the catch-up loop steps every animation the walk skipped, once per frame, so the count of draws is probably the same on every PC, but the order is not. The radar's `rand()` runs whether or not the radar is shown | medium |
 | F18 | `fontSetColor(font, r, g, b)` at `0x80114284` tints text: (2, 36, 150, 36) is "the HUD's green", 128 means the font's own colour, and the menus use (255, 161, 0) (`src/vplus/fixes.c:259-261,6039`; `src/vplus/hud_styles.c:208,622`) | `0x452D28` | A lone `ret` (`c3`). Its 15 callers pass `EAX` = font, `EDX`/`EBX`/`ECX` = R, G, B: (2, 0x24, 0x96, 0x24) from the HUD at `0x434891`, and R 255, G 161 from six menu screens | high |
-| F19 | The PS1 keeps each font's colour as RGB in its sprite template: 7 templates of 20 bytes at retail `0x80187238`, RGB at `+4` (`src/vplus/fixes.c:259-264`) | Per-font colour index bytes `0x502818 + font`; 16-bit font palette `0x5025F8` | The index bytes are written at font load and by `0x452D48` after HUD text, and never read. The palette's entries 230-255 are set from RGB at `0x452A9F`-`0x452D16` | low (lead) |
+| F19 | The PS1 keeps each font's colour as RGB in its sprite template: 7 templates of 20 bytes at retail `0x80187238`, RGB at `+4` (`src/vplus/fixes.c:259-264`) | Per-font colour index bytes `0x502818 + font`; 16-bit font palette `0x5025F8` | The index bytes are written at font load and by `0x452D48` after HUD text; no direct read was found. The palette's entries 230-255 are set from RGB at `0x452A9F`-`0x452D16` | low (lead) |
 
 ### F1. The random number generator and its seed
 
@@ -108,8 +112,10 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   PS1's offset. Health `+0x1D8` is stats block `+0xA0`, where the PS1 has `+0xA4`: the same 4-byte shift pilot 01
   found for acceleration. Position `+0x6E4` (PS1 `+0x6FC`; the test kit's `0x50378C` is car 0's x) and angle `+0x6F8`
   (PS1 `+0x710`) differ by `0x18`.
-- **Where it runs.** In the world update `0x458470`, which the battle frame `0x46C6FC` calls at `0x46C738`, before its
-  draw section.
+- **Where it runs.** In the world update `0x458470`. The battle frame `0x46C6FC` calls it once at `0x46C738`, before
+  its frame loop, then once per frame at `0x46C8FF` through the mod's wrapper `0xE12E30`, which jumps to `0x12A0A00`
+  (clear both radars, F6) when `[0x510DC4]` is 0. That call comes after the frame's scene walk (`0x46C8E8`, F17) and
+  before its draw section, and runs when `[0x510DC4]` is 0 (`0x46BE2C`) or in a network game (`0x4632B0`, F14).
 
 ### F3. The computer cars on the radar
 
@@ -167,8 +173,13 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 00e1d93f  mov eax, dword ptr [0x4e6710] / add eax, 0x17 / add edi, eax   ; y += radar y + 23
 ```
 
-- **Why it matches.** The y window -22..21 is OpenTM2's `ny + 22` in [0, 44) exactly. The x window is -35..35 against
-  the PS1's -36..35. The limit of 12 blips is the PS1 record's (`runtime.h:143`).
+- **Why it matches.** The mod's range check matches OpenTM2. Its y window -22..21 is exactly the area OpenTM2's own
+  redraw keeps (`ny + 22` in [0, 44), `interp.c:831`; that line is OpenTM2's port code, not a retail fact). Its x
+  window is -35..35 against OpenTM2's -36..35. Its limit of 12 blips is the PS1 record's (`runtime.h:143`).
+- **What is stock.** The rotation, the scale and the two lines per blip are original code: the only jumps into the
+  mod between `0x436A40` and `0x436F60` are the two hooks above. The range check is not: the mod overwrote the stock
+  bytes `0x436AD1`-`0x436AF6` with its `jmp` and NOPs, so the PC's stock y window and blip limit are unknown. The stock arrow code at `0x436AF7` (`cmp ecx, -0x23; jl; cmp ecx, 0x24; jge`) uses the same x
+  window, -35..35.
 - **The mod's extended mode.** With the mod's flags (`0x129C001`, `0x129E900`, `0x129C050`), y may reach -35..35 and
   the count 0x30 lines (24 blips). That uses the second half of the 48 line slots (F6).
 - **The lines.** Each blip takes the next two 16-byte line slots at record `+0x30 + 16*count`, and the count rises by
@@ -254,7 +265,11 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   `+0x30`, and the buffer index is only ever set to 0. The stock writes are the init (`0x436891`), a reset
   (`0x4361AA`) and the end of the draw (`0x4367C5`). The relocation index lists no other writer.
 - **The mod's patch.** The mod turned that end-of-draw reset into `jmp 0x4367EB` (`eb 24` over the first two bytes of
-  `mov [eax+0x4FADA8], edx`). It clears radar 0 itself at `0x12A0A00` and `0xE1D85F`-`0xE1D887`.
+  `mov [eax+0x4FADA8], edx`). It clears both radars' buffer index, count and arrow flags itself, at `0x12A0A00`
+  (before the world update `0x458470`) and `0xE1D85F`-`0xE1D89B`: `0x4FADA8`, `0x4FAD9C`, `0x4FAD98` for radar 0 and
+  `0x4FB118`, `0x4FB10C`, `0x4FB108` for radar 1 (base `0x4FADAC`, `+0x36C`/`+0x360`/`+0x35C`). The stock reset at
+  `0x4361AA` is in `0x436198` (reset the radar in `EAX`, stride 0x370), which has no direct or pointer callers in this
+  exe.
 
 ### F7. The radar's colours and sizes
 
@@ -319,9 +334,12 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **Two paths.** The renderer flag is `[0xC85008]`, read through `0x4958AC`. When it is set, the frame code drives the
   renderer object at `0xC84840` (`0x46C990`), most likely the Direct3D path. That path sends the box first and
   semi-transparent. With the flag clear, the box is sent last and opaque (`0x436697`-`0x4367B0`).
-- **The frame is never sent.** The quad at `+0x18` is set up at init (F7). But every send uses record + 24 x buffer
-  index (`0x43630E`-`0x43632E`), and the index is always 0 (F6). The record base is loaded only at `0x436324`,
-  `0x43667E` and `0x436C10`. Whether the mod's own radar (`0xE1FA0E`, size `[0x129C06C]`) draws a frame is open.
+- **The frame is never sent.** The quad at `+0x18` is set up at init (F7). But both quad sends address record + 24 x
+  buffer index (`0x43630E`-`0x43632E`, and `0x436799`-`0x4367AD` on the other path), and the index is always 0 (F6),
+  so only the box at `+0` goes out. The lines are addressed on their own: the centre mark at `+0x330` and `+0x340`,
+  the blips at `+0x30 + 16n`. The record base is loaded only at `0x436324` (box and centre mark), `0x43667E` (centre
+  mark, blip lines and the other path's box) and `0x436C10` (the plotter's line writes). Whether the mod's own radar
+  (`0xE1FA0E`, size `[0x129C06C]`) draws a frame is open.
 - **The position.** The HUD fills a table of 12 screen positions, `0x18` bytes apart, from fractions of the screen size
   (`0x43478B`-`0x4347C6`, with the mod's adjustments `0xE1E7E0`, `0xE19B00`). The radar is entry 0: x `[0x4E670C]`,
   y `[0x4E6710]`. The HUD function is `0x434710` (view in `EAX`), and only the mod calls it (`0xE1D616`-`0xE1D82A`,
@@ -419,8 +437,10 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **The cycle.** The mod's tables are `0xE102C0` = `02 06 03 04 01 02 07 02` (next) and `0xE102D0` =
   `04 04 07 02 03 04 01 06` (previous). Indexed by the current view, they give 2, 3, 4, 1, 6, 7, then 2 again. View 5
   is skipped.
-- **No key re-selects the current view.** Neither table maps a view to itself, and the direct key skips the view
-  already shown (`0x4585D8`). This matters for F13.
+- **No key re-selects view 4.** Neither table maps a view to itself, and the direct key is ignored when its value
+  equals the view shown (`0x4585D8`). That comparison comes before the mapping, though: a key value other than 2, 3
+  or 4 maps to view 2 (`0x458603`), so it could re-select view 2. View 4 comes only from the value 4, which the
+  comparison rejects while view 4 is shown. This matters for F13.
 - **PS1 link.** OpenTM2 names the PS1 handler `carViewHotkeys` (`fixes.c:4641`) but does not give its key offsets.
   So this match rests on the call to the set-view function, and the confidence is medium.
 
@@ -450,12 +470,14 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   `viewSetPosition(c->cam_pos, c->player)`, and calls `GetCurTics()` again (`patch:55-61`). The PC function calls the
   clock first and last, jumps on the view, and ends by setting the camera from the car's stored position.
 - **What view 4 does online.** In a network game (F14), view 4 never reaches the chase-camera code. Every frame the
-  tail re-sends the position and rotation stored in the car, which nothing updates any more. The picture stays where
-  the camera was when the view changed, while the car drives on. If view 4 is chosen again while active, the set-view
-  code moves the camera onto the car (`0x4226B9`-`0x4226DA`), but the view keys never re-select the current view (F12).
-- **It is stock code.** The test sits between the mod's hooks. The mod's camera entry (`0x12A2C00` and `0xE15E00`)
-  checks its own per-player modes (`0x129E000`, `0x129CA00`). When they are off, it returns to `0x43CDEB` after a
-  bound check (`cmp al, 7; ja 0x43DA61`).
+  tail re-sends the position and rotation stored in the car. If nothing else updates them, the picture stays where
+  the camera was when the view changed, while the car drives on. That last step is inferred: no exhaustive search was
+  made for writers of car `+0xC` and `+0x14`, so the freeze cause is a hypothesis to test (Next steps). If view 4 is
+  chosen again while active, the set-view code moves the camera onto the car (`0x4226B9`-`0x4226DA`), but the view
+  keys never re-select view 4 (F12).
+- **It looks like stock code.** No stock exe was available to prove it (see Not found). The test sits between the
+  mod's hooks. The mod's camera entry (`0x12A2C00` and `0xE15E00`) checks its own per-player modes (`0x129E000`,
+  `0x129CA00`). When they are off, it returns to `0x43CDEB` after a bound check (`cmp al, 7; ja 0x43DA61`).
 - **The mod's displaced code** also sets the camera index used by the tail: 1 for the car whose player word (`+0`) is
   1, the second player, when the mod flag `0x129C001` is set, and 0 otherwise (`0xE19640`-`0xE19656`).
 

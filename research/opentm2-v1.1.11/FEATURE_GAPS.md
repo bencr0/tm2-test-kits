@@ -20,8 +20,8 @@ that OpenTM2 lacks.**
 
   The depth buffer is practical to hard: the PC's Direct3D vertices already carry depth.
 - **A key group is impractical in the exe:** rollback, automatic resync, rejoining a match, the kill cam, replays and
-  rewind. They all re-run the game from whole-state snapshots, which needs a deterministic game. The PC
-  mod gets them only by adopting OpenTM2.
+  rewind. They all depend on saving and restoring the whole game state, and on a deterministic game. The PC mod gets
+  them only by adopting OpenTM2.
 - **The PC mod's own lead:**
   - day and night, tunnel light and fire glow;
   - the COLORS page and in-game CRT;
@@ -96,10 +96,11 @@ LEFT page. Builds x96d-x96p are not yet tested on two PCs. OpenTM2 replaced the 
 
 | Feature | Where in OpenTM2 | Value | In the PC mod |
 |---|---|---|---|
-| **Rollback netcode.** 16 input slots; a PC may run up to 8 steps (400 ms) ahead; 1 step of input delay. Lockstep only in builds without the decomp's rollback pieces. | [note 12](subsystems/12-netcode.md); `src/net/rollback.h:16-21`, `src/net/game_tm2.c:907-911` | High | **Impractical (adopt).** Rollback saves and reloads the whole game state many times a second. The 1997 exe has no snapshot mechanism, and DirectPlay runs a different model ([note 12](subsystems/12-netcode.md)). |
-| **Desync detection and resync.** Clients send a state hash every 8th step. The host compares them and resends its state: about 3.5 MB to a joiner, or a delta of about 300 KB. | `src/net/session.h:17`, `src/net/session.c:1094-1155`, `src/net/game_tm2.c:477-480` | High | **Detection: practical (external).** Hash the car records each frame on both PCs; the record layouts are known ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). **Resync: impractical (adopt).** |
+| **Rollback netcode.** 16 input slots; a PC may run up to 8 steps (400 ms) ahead; 1 step of input delay. Lockstep only in builds without the decomp's rollback pieces. | [note 12](subsystems/12-netcode.md); `src/net/rollback.h:16-21`, `src/net/game_tm2.c:907-911` | High | **Impractical (adopt).** Rollback saves and reloads the whole game state many times a second. The 1997 exe has no way to do that, and its DirectPlay netcode was not built for it ([note 12](subsystems/12-netcode.md)). |
+| **Desync detection and resync.** Clients send a state hash every 8th step. The host compares them and resends its state: about 3.5 MB to a joiner, or a delta of about 300 KB. | `src/net/session.h:17`, `src/net/session.c:1094-1155`, `src/net/game_tm2.c:477-480` | High | **Detection: practical (external).** Log a hash of the car records with the frame counter on both PCs; the record layouts are known ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). **Resync: impractical (adopt).** |
 | **Host migration that keeps the match going.** A fixed successor rule: the host's chosen machine, else the lowest-numbered one, spectators last. Inputs are gathered for 400 ms. A PC that was cut off notices it and leaves. | `src/net/session.c:634-674`, `:897-921` | High | **Hard.** The stock exe opens DirectPlay sessions with the host-migration flag and handles the host-change message ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F14-F15). Keeping the match state consistent is the open part (roadmap F1). Today the HOST LEFT page ends the match. |
 | **Leavers and joiners.** A leaver's car (from a CPU/Open slot) passes to a computer driver and back on rejoining; a late joiner watches the running match and plays the next. | `src/net/game_tm2.c:1201-1253`, `:1797-1896` | Medium | **Impractical.** Player and computer-car records have different layouts (`0x898` and `0x880` bytes), so a computer driver cannot take over a player's car ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F1, F2). |
+| **Up to 16 players online:** 16 machines and 16 input slots, with 1-4 local players per machine. | `src/net/session.h:15`, `src/net/rollback.h:17` | Medium | **Impractical for now.** 8 players is the PC's design: 8-entry player arrays, 8 car bytes in the settings, and DirectPlay's player limit ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). |
 | **Internet server browser.** Hosts register with a master server every 4 s; listings expire after 15 s; only servers of the same build are listed; an online player count. | `tools/master/master.c:160-200`; [note 13](subsystems/13-master-server-ranked.md) | High | **Hard.** A list server could publish DirectPlay hosts' addresses for the game's join box ([note 13](subsystems/13-master-server-ranked.md): medium effort). Players would still need open ports or the VPN. |
 | **NAT traversal.** Hole punching through the master; a relay for a joiner unanswered after 3 s; UPnP port mapping. | `src/net/lobby.c:857-921`, `:1073-1081`; `src/net/upnp.c:1-11` | High | **Hard.** A relay needs a Winsock shim (XL, [note 13](subsystems/13-master-server-ranked.md)). A UPnP helper is practical (external), but whether DirectPlay's ports work through it is unverified. |
 | **Lobby tools.** Vote-kick, 3-hour bans, a back-to-lobby vote, playlists of up to 16 matches with a vote. | `src/net/lobby.c:326-418`, `src/net/session.c:1191-1249`, `src/profile/battle.c:655` | Medium | **Hard.** New network messages over DirectPlay, and new pages. |
@@ -114,7 +115,7 @@ What is realistic for the PC mod's two-PC test (roadmap N12):
 - **A refusal on mismatched builds.** The mod already tags its DirectPlay session; see [1.11](#111-partial-overlaps-not-counted-as-gaps).
 - **A lag and loss simulator** as a local proxy, like OpenTM2's `src/net/game_tm2.c:1072-1133`.
 
-Everything else in this table comes only with OpenTM2.
+The rest of the table is hard in the exe, or comes only with OpenTM2.
 
 ### 1.2 Game modes, rules and fixes
 
@@ -210,7 +211,7 @@ game from inside ([note 16](subsystems/16-tests-qa-perf.md)).
 
 | Feature | Where in OpenTM2 | Value | In the PC mod |
 |---|---|---|---|
-| **Input tapes and fixed seeds.** Inputs keyed to game frames; headless runs at 1,200 frames in 0.8 s. | `src/main.c:158-470`, `src/runtime/hle.c:92-152` | Indirect (high) | **Practical to hard.** A test-mode patch would feed inputs at the game's input read and fix the seed. `rand()` (`0x4899C2`) is seeded from the clock at battle start ([note 16](subsystems/16-tests-qa-perf.md), [pilot 05](rosetta/05-radar-views-hud.md)). It does not depend on window focus ([H08](handoffs/H08-deterministic-testing.md)). |
+| **Input tapes and fixed seeds.** Inputs keyed to game frames; headless runs at 1,200 frames in 0.8 s. | `src/main.c:158-470`, `src/runtime/hle.c:92-152` | Indirect (high) | **Practical to hard.** A test-mode patch would feed inputs at the game's input read and fix the seed. `rand()` (`0x4899C2`) is seeded from the clock at battle start ([pilot 02](rosetta/02-ai-and-difficulty.md), [pilot 05](rosetta/05-radar-views-hud.md)). Unlike sent keys, it would not depend on window focus ([H08](handoffs/H08-deterministic-testing.md)). |
 | **Per-frame state hash and baselines.** A hash of the car records each frame; about 114 scripted scenarios, 29 of them in the baseline set. | `src/main.c:286-336`, `tools/test/compare_builds.py:63`, `:394` | Indirect (high) | **Practical**, since the record layouts are known ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). A failing run then names its first differing frame. |
 | **Network fault injection:** lag, jitter, loss, spikes and cuts. | `src/net/game_tm2.c:1072-1133` | Indirect | **Practical** as a local proxy. |
 | **Crash report and freeze watchdog.** Return addresses in the log; a "FROZEN" line after 10 s without a frame; a frame-time split. | `src/main.c:42-59`, `:623-644` | Indirect | **Practical.** The watchdog can be outside; the crash filter goes in the exe. The kit's HANG_REPORT tool covers part of this. |
@@ -246,7 +247,7 @@ These look like gaps but are not, because the PC version or the mod already has 
 | Render resolution | 1-8 times the PlayStation's, set in game (`src/runtime/gpu_psyz.c:320-367`) | dgVoodoo renders at 2880x1800 with 8x AA. The fullscreen copy reaches a true 3x render size. The windowed exe draws 640x480. | Resolution inside the exe and its menus |
 | Frame rate | 60 fps of in-between frames, or uncapped (`src/vplus/interp.c:1-29`) | Even 60/120/240 fps (x97j) | Nothing |
 | Split screen | 1-4 players | 2 players, mod-added ([pilot 08](rosetta/08-players-cars-and-match-rules.md) F16) | Players 3-4 ([1.3](#13-local-multiplayer)) |
-| Kill feed | Pictures, streak messages, YOU KILLED (`src/vplus/hud_styles.c:295-385`) | A text kill feed with "FRAGGED", "SCOOPED" and "is on a KILLING SPREE" ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). Note 14 calls it missing, but the x97n disassembly shows it. | Pictures |
+| Kill feed | Pictures, streak messages, YOU KILLED (`src/vplus/hud_styles.c:295-385`) | A text kill feed with "FRAGGED", "SCOOPED" and "is on a KILLING SPREE" ([pilot 08](rosetta/08-players-cars-and-match-rules.md)). [Note 14](subsystems/14-profiles-feats.md) calls it missing, but the x97n disassembly shows it. | Pictures |
 | Name tags | Markers with health and names: off by default, with no occlusion test (`src/settings.c:277-284`) | Health-coloured tags that hide behind scenery and turn white when the player is away | None: the mod leads |
 | HUD size | 50-150% per profile | TEXT SIZE for menus and messages; HUD TEXT size | Layout and styles |
 | Online menu | RESUME, OPTIONS, PLAYERS, TEXT CHAT, QUIT; the match keeps running (`src/ui/options.c:17679-17800`) | ONLINE MENU with RESUME and LEAVE MATCH, kept short by decision; the match keeps running (x96e) | Owner's choice |
@@ -274,9 +275,9 @@ Each absence below was checked in the OpenTM2 source:
 | **Tunnel light.** TUNNEL SHADE, per-tunnel car tints, TUNNEL ALWAYS LIT, LAMP OUTAGES; dark tunnel walls in preview. | None | **Lost.** The zone data may carry over if the PlayStation and PC levels share coordinates (unverified). |
 | **Fire light.** HEAT GLOW lights nearby cars, walls and ground; glowing fire sprites; FIRE FLICKER; the GLOW FX page. | None | **Lost.** OpenTM2's depth buffer would make soft light pools easier there. |
 | **The COLORS page.** Six-digit colour codes per level for sky, glows, lamps, lava, fire, frozen and burning cars, CRT and HUD text. TINT or HUE SWAP; presets; copy to all levels; ORIGINAL on every row. Colours stay local online. | None | **Lost.** A natural contribution (medium). |
-| **In-game screen filters:** CRT FILTER, CRT STYLE and B&W FILTER. | None. The only full-screen effect is a dimmed backdrop behind the online menu (patch `psyz-31`). | **Lost.** Easy to rebuild as a shader pass there. |
+| **In-game screen filters:** CRT FILTER, CRT STYLE and B&W FILTER. | None. The only full-screen effect is a dimmed backdrop behind the online menu (patch `psyz-31`). | **Lost.** Likely simple to rebuild there as a shader pass (an assessment). |
 | **FX Studio** (dgVoodoo2 and ReShade): 116 effects in 17 groups, 19 themes, reactive effects driven by a read-only memory watcher, 13 dgVoodoo profiles, FP16 HDR output. | None | **Partly portable.** ReShade also hooks Direct3D 12 and Vulkan (general knowledge, untested with OpenTM2). But the watcher's memory map, the HUD guard and the dgVoodoo profiles are tied to the PC exe. |
-| **AI-upscaled texture banks** (Real-ESRGAN, reduced to the game's limits). | A CRC-matched HD texture mechanism, fed only the PC version's 2x textures and a few pictures (`src/vplus/hd_textures.c:1-13`; 208 slots, [note 05](subsystems/05-rendering-patches-late.md)) | **Portable, and a good contribution.** OpenTM2's slots can take pictures larger than the PC game allows. |
+| **AI-upscaled texture banks** (Real-ESRGAN, reduced to the game's limits). | A CRC-matched HD texture mechanism, fed only the PC version's 2x textures and a few pictures (`src/vplus/hd_textures.c:1-13`; 208 slots, [note 05](subsystems/05-rendering-patches-late.md)) | **Portable, and a good contribution.** OpenTM2's atlas has 16 cells of 512 pixels and 192 of 256 ([note 05](subsystems/05-rendering-patches-late.md)); the PC arena textures it uses today are at most 256x256 ([note 07](subsystems/07-assets-disc-uibuild.md)). |
 | **Readable text.** TEXT SIZE for menus and messages (to 200% or AUTO); HUD TEXT size and colour. | A HUD size of 50-150%; menus drawn sharp at window resolution; no text colour option | **Partly moot.** OpenTM2's menus are already sharp. HUD text colour is lost. |
 | **Name tags.** In health colour; hidden after the car is fully behind scenery; white while the player is away; player names; 32-character kill lines. | Markers with health and names, off by default, with no occlusion test (`src/vplus/world_marks.c:1-30`) | **A small, clear contribution** (occlusion and the away state). |
 | **DEBUG and CHEATS pages.** TIME, CAMERA, GRAPHICS, ONLINE, CAR FX and OPPONENT AI pages; INFINITE HEALTH, AMMO and TURBO; GOD MODE; RC CAR TEST; FLY MODE. | No such pages. Tests use about 480 environment switches; the game's own cheat codes still work (`src/runtime/input.c:337-341`). | **Lost** as pages. |
@@ -338,9 +339,9 @@ open-ended. *Adopt* means only by adopting OpenTM2. A build takes about 2-2.5 ho
 | 2 | Per-frame car-record hashes on two PCs, and a build check, before the two-PC test | [1.1](#11-online-infrastructure) | High | S | Hash the records at known offsets from the kit; compare the logs |
 | 3 | Deterministic test mode: input tape, fixed seed, hash log | [1.8](#18-qa-and-tooling) | Indirect (high) | M | Work through [H08](handoffs/H08-deterministic-testing.md) |
 | 4 | AI difficulty 1-10 | [3](#3-features-neither-has-opportunities) | High | M | Turn [pilot 02](rosetta/02-ai-and-difficulty.md)'s levers into a spec ([H02](handoffs/H02-ai-difficulty-system.md)) |
-| 5 | Offline Deathmatch with respawns | [1.2](#12-game-modes-rules-and-fixes) | High | M | Find the respawn's car reset (Endurance); add a DEBUG row |
+| 5 | Offline Deathmatch with respawns | [1.2](#12-game-modes-rules-and-fixes) | High | M-L | Find the respawn's car reset (Endurance); add a DEBUG row |
 | 6 | Retail-bug fixes as switchable rows with ORIGINAL | [1.2](#12-game-modes-rules-and-fixes) | Medium | S each | Take [pilot 03](rosetta/03-weapons-and-specials.md)'s Vanilla Plus table one row at a time |
-| 7 | Depth buffer | [1.4](#14-rendering-and-display) | High | M-L | A car-only depth test for car flicker (D11), then full depth ([pilot 07](rosetta/07-draw-order-and-depth.md)) |
+| 7 | Depth buffer | [1.4](#14-rendering-and-display) | High | M (cars only), L-XL (full) | A car-only depth test for car flicker (D11), then full depth ([pilot 07](rosetta/07-draw-order-and-depth.md), [note 05](subsystems/05-rendering-patches-late.md)) |
 | 8 | Gun Game, King of the Hill, Juggernaut, teams | [1.2](#12-game-modes-rules-and-fixes) | Medium | M each | After Deathmatch; [H14](handoffs/H14-match-modes-and-local-multiplayer.md) |
 | 9 | Kits that ship a patch, and a hash-checked update | [1.9](#19-distribution-and-updater) | Medium | S-M | [H13](handoffs/H13-distribution-without-game-files.md) |
 | 10 | The secret arenas with computer cars | [1.2](#12-game-modes-rules-and-fixes) | Medium | M | Read the PC `TERRAIN` files of the three arenas first ([H04](handoffs/H04-level-formats-and-structure-study.md)) |
@@ -353,10 +354,11 @@ open-ended. *Adopt* means only by adopting OpenTM2. A build takes about 2-2.5 ho
 | 17 | Hor+ widescreen in the exe | [1.4](#14-rendering-and-display) | High | L | Widen the projection's x scale and the side planes on a wider render target |
 | 18 | Data-driven character mods | [1.6](#16-mods) | High | L | Build on the extended car table ([H05](handoffs/H05-car-pipeline-and-new-car-slots.md)) |
 | 19 | 3-4 player split screen | [1.3](#13-local-multiplayer) | High | XL | Only if couch play becomes a goal |
-| 20 | Rollback, resync, rejoining, kill cam, replays, online mod sync | [1.1](#11-online-infrastructure), [1.4](#14-rendering-and-display) | High | Adopt | A hands-on test first ([H09](handoffs/H09-hands-on-opentm2-evaluation.md)); [STRATEGY.md](STRATEGY.md) |
+| 20 | Rollback, resync, rejoining, more than 8 online players, kill cam, replays | [1.1](#11-online-infrastructure), [1.4](#14-rendering-and-display) | High | Adopt | A hands-on test first ([H09](handoffs/H09-hands-on-opentm2-evaluation.md)); [STRATEGY.md](STRATEGY.md) |
 
 How to read the table:
-- **Ranks 1-11 fit the current roadmap.** Each is small or medium, and practical with known patch points.
+- **Ranks 1-11 fit the current roadmap.** Most are small or medium, and nearly all start from patch points or helpers
+  the pilots already found.
 - **Ranks 15-19 are large,** with clear first steps.
 - **Rank 20 is the line** between patching the PC exe and adopting OpenTM2.
 

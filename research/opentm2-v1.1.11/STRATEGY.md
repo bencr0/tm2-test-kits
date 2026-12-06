@@ -15,10 +15,10 @@ The reasons, in short:
 - **The knowledge transfers, so option A just became much cheaper.** Nine desk checks of the mod's own exe (the
   "Rosetta pilots") found the PlayStation game's structures in the 1997 PC exe: car stats, the computer drivers'
   personalities and difficulty, weapons, route files, radar, draw order, car slots, match rules and audio. Several
-  wishes the roadmap filed as "blocked by the closed exe" now have a concrete path. A depth buffer is one of them.
+  wishes that looked blocked by the closed exe now have a concrete path. A depth buffer is one of them.
 - **What only OpenTM2 can give is a short list.** Rollback online play, four-player split screen, more than 8 online
-  players, kill cams and replays, and fast deterministic test runs are impractical or very hard in the closed exe.
-  Most other roadmap items have a path in the PC exe.
+  players, and kill cams with replays are impractical or very hard in the closed exe. Most other roadmap items have a
+  path in the PC exe, and OpenTM2's test methods can be rebuilt there.
 - **Adopting would cost the mod what makes it unique.** OpenTM2 has none of the mod's lighting and colour work: time
   of day, TUNNEL SHADE, GLOW FX, COLORS, the CRT look. It runs the PlayStation game, not the PC one, and every player
   needs the PlayStation USA disc.
@@ -33,9 +33,9 @@ The reasons, in short:
 
 | Term | Meaning |
 |---|---|
-| Decomp (decompilation) | C source code, rewritten by hand, that compiles back to the same machine code as the original game. OpenTM2 builds on TM2-Decomp, by the same author. |
+| Decomp (decompilation) | C source code, reconstructed from the game's machine code, that compiles back to the same machine code. OpenTM2 builds on TM2-Decomp, by the same author: 1947 of its 1948 functions compile to the retail bytes (`docs/HYBRID.md:54`). |
 | Recompiler | A tool that turns the PlayStation's MIPS machine code into C automatically ([02](subsystems/02-recompiler-runtime.md)). |
-| Hybrid build | OpenTM2's release build: the decomp's C plus OpenTM2's hooks, compiled for the PC ([03](subsystems/03-hybrid-decomp.md)). |
+| Hybrid build | OpenTM2's release build. The decomp's C, with OpenTM2's hooks, is built into a PlayStation executable, which the recompiler then turns into PC code ([03](subsystems/03-hybrid-decomp.md)). |
 | Rollback netcode | Each PC guesses the inputs it has not yet received, runs on, and re-runs the last few steps when a guess was wrong, so the game never waits. Lockstep instead waits for every input before each step. |
 | Ordering table | The PlayStation's list of draw slots by depth. Polygons are drawn from far to near ("painter's order"). |
 | Depth buffer | A per-pixel depth image, so near surfaces hide far ones whatever order they are drawn in. |
@@ -61,8 +61,8 @@ The options can be combined. D goes with any of the others, and C is a mix of A 
 ## What changed: the PC exe is the PlayStation game underneath
 
 The 1997 PC version was ported from the same game code as the PlayStation version. The pilots tested how far that
-holds. Each was a desk check: the mod's x97n test-kit exe was disassembled, never run. The in-game checks are still
-to do.
+holds. Each was a desk check: the mod's x97n test-kit exe was disassembled, never run. Pilot 01 was done firsthand;
+the others were verified by independent agents. The in-game checks are still to do.
 
 | Pilot | What carried over to the PC exe | What differs | What it unlocks in option A |
 |---|---|---|---|
@@ -102,13 +102,13 @@ Two lessons come with this:
 
 | Goal (roadmap) | Best fit | Why |
 |---|---|---|
-| Lighting, colours, glow, CRT, readable text (N1, N5-N10, D2) | A | These exist only in the mod. OpenTM2 has no CRT or scanline code ([05](subsystems/05-rendering-patches-late.md)), and a search of its `src/` and `docs/` finds no time-of-day, tunnel-lighting or colour-code feature. It has HUD styles, team colours and markers over cars. |
+| Lighting, colours, glow, CRT, readable text (N1, N5-N10, D2) | A | These exist only in the mod. OpenTM2 has no CRT or scanline code ([05](subsystems/05-rendering-patches-late.md)), and a search of its `src/` and `docs/` finds no time-of-day, tunnel-lighting or colour-code feature ([feature gaps](FEATURE_GAPS.md), section 2). It has HUD styles, team colours and markers over cars. |
 | Picture quality: depth, HD textures, menus as frames | B today; A now has a path for depth | OpenTM2 has a depth buffer and the PC version's sharper arena textures (`docs/FIRST_RUN_SETUP.md:78-79`). The PC exe's vertices already carry depth ([rosetta/07](rosetta/07-draw-order-and-depth.md)). |
 | External FX: dgVoodoo2, ReShade, FX Studio | A | dgVoodoo2 wraps old DirectX games; OpenTM2 draws with Direct3D 12 or Vulkan (`src/main.c:792`). Whether ReShade works on OpenTM2 is untested. |
 | AI difficulty 1-10, smarter AI (N13-N16, F2) | A, with OpenTM2 as the reference | The PC AI differs exactly where difficulty works: the performance percent, the fire interval and the missing visibility throttle ([rosetta/02](rosetta/02-ai-and-difficulty.md)). Tuning done on OpenTM2 would need redoing on the PC. |
 | Level study, prototype levels (N17, N18) | A, with OpenTM2's route tools | The same route files; the mod's lab levels already load them ([rosetta/04](rosetta/04-levels-and-routes.md), [11](subsystems/11-vplus-features-routes-hud.md)). |
-| Online with the friend (N12, F1, F3, F4) | A works today; C is the stronger technology | The PC session already sets DirectPlay's host-migration flag, and F4 has a known cause. OpenTM2 has rollback, but both players need the disc. |
-| Online with a wider community | B or C, upstream only | OpenTM2 has public servers; the PC mod has none. |
+| Online with the friend (N12, F1, F3, F4) | A (DirectPlay over a VPN, already in use); C has the stronger technology | The PC session already sets DirectPlay's host-migration flag, and F4 has a known cause. OpenTM2 has rollback, but both players need the disc. |
+| Online with a wider community | B or C, on the official build | OpenTM2 has public servers; the PC mod has none. |
 | New match types | A (practical), or C (already in OpenTM2) | [rosetta/08](rosetta/08-players-cars-and-match-rules.md) rates most of them practical in the PC exe. |
 | Four-player split screen | C or B | XL in the PC exe. |
 | Imported cars (D9, D10, F6, F9) | A, or B as character mods | Both use the base-car method. |
@@ -147,8 +147,15 @@ hashes, a freeze watchdog, build-identity checks) are rebuilt in the mod's own e
 and replays, 16 online players, and its community. The owner can still play those in OpenTM2, just not inside the
 mod.
 
-**Effort.** Ongoing, as today. The research step is S-M per topic. Known big items, from the pilots: a depth buffer
-M-L, music from files M, each new match type M, 16-car matches L, four-player split screen XL.
+**Effort.** Ongoing, as today. The research step is S-M per topic. The known big items, with the notes' estimates:
+
+- a depth buffer: M for a depth pass on cars only, L-XL for full depth ([05](subsystems/05-rendering-patches-late.md),
+  [rosetta/07](rosetta/07-draw-order-and-depth.md));
+- music from files: practical ([rosetta/09](rosetta/09-audio-and-music.md));
+- new match types: practical, about L for a first Deathmatch ([09](subsystems/09-ui-modes-local-play.md),
+  [rosetta/08](rosetta/08-players-cars-and-match-rules.md));
+- 16-car matches: hard but bounded;
+- four-player split screen: XL.
 
 **Prerequisites.** None new. Useful: read access to TM2-Decomp (handoff H01, owner approval), and a stock 1997 exe
 to recheck addresses against.
@@ -181,7 +188,8 @@ options or mods: in the official build if the author accepts contributions, othe
   [11](subsystems/11-vplus-features-routes-hud.md), [12](subsystems/12-netcode.md), [15](subsystems/15-mods-system.md)).
 - **A deterministic test harness:** input tapes, headless runs, per-frame state hashes, 114 scripted scenarios and 29
   recorded baselines ([16](subsystems/16-tests-qa-perf.md)).
-- **Clean distribution:** no game files in the releases (`LICENSE:28-30`).
+- **Clean distribution:** no files from the game's discs in the releases (`LICENSE:28-30`; see the nuance under
+  [Licensing and distribution](#licensing-and-distribution)).
 
 **Costs**
 
@@ -201,8 +209,8 @@ options or mods: in the official build if the author accepts contributions, othe
 **Risks**
 
 - **Online split.** OpenTM2's lobby identifies a build by an FNV-1a hash of the whole exe file
-  (`src/net/lobby.c:93-114`), and the master server lists only servers of the same build (`src/net/master.h:10`). A
-  fork plays only with copies of itself.
+  (`src/net/lobby.c:93-114`) and refuses a joining machine whose hash differs (`src/net/lobby.c:721-723`). The master
+  server lists only servers of the same build (`src/net/master.h:10`). A fork plays only with copies of itself.
 - **Fork drift.** Upstream went from v1.0.0 to v1.1.11 in 15 days, with two releases on 2026-12-04
   (`BALANCE_CHANGES.md:10,26,34,102`). A fork needs frequent merges.
 - **Decomp dependence.** Rollback needs the hybrid build's pieces; without them the netcode falls back to lockstep
@@ -217,8 +225,9 @@ options or mods: in the official build if the author accepts contributions, othe
 
 **What is lost**
 
-- **The PC game itself.** OpenTM2 runs the PlayStation code. PC-only behaviour, such as the difficulty performance
-  percent ([rosetta/02](rosetta/02-ai-and-difficulty.md)), goes unless it is recreated.
+- **The PC game itself.** OpenTM2 runs the PlayStation code. PC behaviour that OpenTM2 lacks, such as the
+  difficulty performance percent (possibly PC-only, [rosetta/02](rosetta/02-ai-and-difficulty.md)), goes unless it
+  is recreated.
 - **The PC work.** About a month of PC builds, and the PC-specific knowledge: addresses, the kit's memory map, the
   watcher.
 - **DirectPlay play** with the existing installs.
@@ -239,12 +248,13 @@ options or mods: in the official build if the author accepts contributions, othe
 
 **Licensing.** OpenTM2's code is MIT: a fork keeps its notice. The Flexure atlas may stay in a fork or mod "as long as
 the game stays free and non-commercial" (`assets/fonts/Flexure-NOTICE.txt:11-12`). PSY-Z's core is MPL-2.0
-(`CMakeLists.txt:20`), so changed PSY-Z files must be shared under the MPL. The kill-feed and heart art has no stated
-licence (`assets/art/CREDITS.txt:14-21`).
+(`CMakeLists.txt:20`), so a fork that distributes changed PSY-Z files must publish those changes under the MPL, as
+OpenTM2 does with its patch files. The kill-feed and heart art has no stated licence
+(`assets/art/CREDITS.txt:14-21`).
 
 **Community and online.** Upstream: OpenTM2's whole player base. A fork: only its own users.
 
-**Cadence.** Upstream's: up to two releases a day.
+**Cadence.** Upstream's: at least two releases on 2026-12-04 alone.
 
 **Fit with the build chains.** Good in principle. C changes are easier to review than x86 patches, and about 490
 `TM2PC_*` environment switches and headless runs suit scripted tests
@@ -261,7 +271,7 @@ C comes in three sizes:
 | Variant | What moves | Effort |
 |---|---|---|
 | **C1, online only** | The owner and the friend play OpenTM2 online. No code. | S |
-| **C2, OpenTM2 as a lab** | OpenTM2's AI-vs-AI mode and headless runs measure the PlayStation AI and routes; the results are re-verified on the PC. | M-L |
+| **C2, OpenTM2 as a lab** | OpenTM2's computer-versus-computer play (while spectating, or with "Everyone equal" targets: `src/vplus/fixes.c:4655-4667`) and headless runs measure the PlayStation AI and routes; the results are re-verified on the PC. | M-L |
 | **C3, full split** | New modes, levels and online features are built only in OpenTM2. | L, then ongoing |
 
 **Benefits**
@@ -313,12 +323,14 @@ outside contributions are welcome.
 
 - **PC-version facts.** OpenTM2 already adopts PC-version behaviour: machine-gun bullets fly 25% farther "as in the
   PC version" (`src/vplus/vplus.c:136`; `BALANCE_CHANGES.md:88`), the PC's Santa (`src/vplus/vplus.h:43`) and
-  Warthog's trim (`docs/VANILLA_PLUS.md:35`), plus the PC's art. The pilots found more PC-only rules, such as the
-  difficulty performance percent ([rosetta/02](rosetta/02-ai-and-difficulty.md)).
+  Warthog's trim (`docs/VANILLA_PLUS.md:35`), plus the PC's art. The pilots found PC rules that OpenTM2 does not
+  document, such as the difficulty performance percent ([rosetta/02](rosetta/02-ai-and-difficulty.md)).
 - **PC file formats.** The TPC header, its flag bit 4 and the DPC relocation, which OpenTM2's PC reader depends on
   ([07](subsystems/07-assets-disc-uibuild.md)).
 - **Model converters.** OpenTM2's mod guides announce a converter from common 3D formats as planned
   (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`). The mod's converters already write PC car files.
+- **Other candidates** from the [feature gaps](FEATURE_GAPS.md): the AI-upscaled texture banks, for OpenTM2's HD
+  texture slots, and name tags that hide behind walls.
 - **Bug reports and doc fixes** from the notes' checklists: updater edge cases
   ([01](subsystems/01-build-release-updater.md)), a possible radar limit in 16-car matches and a duplicated test
   scenario ([03](subsystems/03-hybrid-decomp.md), [16](subsystems/16-tests-qa-perf.md)), stale docs
@@ -380,7 +392,7 @@ the build chains. This is an inference; OpenTM2 does not say so.
 | OpenTM2's code and docs | MIT (`LICENSE:1-21`); credit when quoted or ported | A: reuse tools and snippets with credit. B: a fork keeps the notice. D: contributions become MIT. |
 | Flexure glyph atlas | Used by permission of T26, only in OpenTM2 and its derivatives, while free and non-commercial (`assets/fonts/Flexure-NOTICE.txt:4-14`) | A: not usable. B: may stay in a fork or mod. |
 | Community art (kill feed, heart) | No stated licence (`assets/art/CREDITS.txt:14-21`) | Ask before any reuse. |
-| PSY-Z renderer | MPL-2.0 core (`CMakeLists.txt:20`) | B: changed PSY-Z files must stay MPL and be shared. |
+| PSY-Z renderer | MPL-2.0 core (`CMakeLists.txt:20`) | B: a fork that distributes changed PSY-Z files must publish the changes under the MPL. |
 | TM2-Decomp | Licence unknown; not accessible to these sessions | B and C builds depend on it; A reads it as a reference. |
 | The game's code and content | © their owners (`LICENSE:25-30`) | All options. |
 
@@ -490,7 +502,7 @@ Reconsider adoption only if all of these hold:
 
 Even then, contribute the features to the official build rather than keeping a private fork, because a fork's exe
 hash cuts it off from OpenTM2's online players. Visual-only options fit OpenTM2's online model as long as they never
-change game memory or draw on the game's shared random numbers, which OpenTM2 warns that drawing can consume
+change game memory or use the game's shared random-number generator. OpenTM2 warns that drawing a view can consume it
 ([04](subsystems/04-rendering-core.md)).
 
 ## Decision points for the owner
@@ -534,5 +546,5 @@ change game memory or draw on the game's shared random numbers, which OpenTM2 wa
 - **Rosetta pilots** 01-09 and the address map: [rosetta/README.md](rosetta/README.md).
 - **OpenTM2 v1.1.11 source**, read as data and never built or run: cited inline as `path:line`.
 - **The mod's roadmap and build records**, for the goals, the build process and the build history.
-- **Related documents:** the [evaluation](EVALUATION.md), the [questions](QUESTIONS.md), the
-  [archive inventory](ARCHIVE_INVENTORY.md) and the [handoff index](README.md#handoffs).
+- **Related documents:** the [evaluation](EVALUATION.md), the [feature gaps](FEATURE_GAPS.md), the
+  [questions](QUESTIONS.md), the [archive inventory](ARCHIVE_INVENTORY.md) and the [handoff index](README.md#handoffs).
