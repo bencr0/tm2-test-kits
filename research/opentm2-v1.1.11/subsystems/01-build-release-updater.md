@@ -357,7 +357,7 @@ although later code clearly handles several (16 cars, online rules), so the stat
       versioned migration. Cover N5, N6, N7-N10 and F2.
 - [ ] Write a release script: one version source, one top folder named for the version, and a local fake-server test of
       any "new kit available" check.
-- [ ] Optional: a "new kit available" notice from the GitHub releases API (notice only, or verified by SHA-256).
-- [ ] If collaborating (H12): report the CMake build-type order, the stale `tm2pc.*` names, tag-name sanitising and the
-      update leftovers.
+- [ ] Optional: a "new kit available" notice from the GitHub releases API.
+- [ ] If collaborating (H12): report the build-type order, the stale `tm2pc.*` names, tag sanitising and update
+      leftovers.
 - [ ] Fact-check fix: `ARCHIVE_INVENTORY.md` says 36 patches; there are 35 (33 PSY-Z and 2 SDL).
