@@ -87,7 +87,7 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 - The TM2 PC mod's stats hook accepts player pointers from `0x5030A8` to `0x5097C8`, the size of 12 records. That is
   wider than the array but harmless (pilot 02 noted the same).
 
-### F2. Computer-car records: 9 in the stock layout, 16 places in the x97n exe
+### F2. Computer-car records: probably 9 in the stock layout, 16 places in the x97n exe
 
 ```
 004583a4  mov ecx, dword ptr [0x50c2b0]       ; computer-car count
@@ -121,11 +121,14 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   9-entry dword arrays: the per-car slot and object arrays that the mod also moved (`0xE20094`, `0xE20040`). The
   computer-car count `0x50C2B0` comes right after the gap. A second gap, `0x502FB4`-`0x502FD7` (9 dwords), fits the
   target array that the mod moved to `0xE200F4`. So the stock exe most likely held 9 computer cars, as the PS1 does.
-- **The stock menus agree.** The opponent screen (the loop at `0x481A23`, rows of 36 bytes from `0x4E808C`) has icon
-  positions for 1 to 9 opponents: a 3 x 3 grid for 9, nothing for 10 or more.
-- **The x97n capacity.** The mod's array has room for 16 records (`0xE2110C`-`0xE2990C`), the start-up loops clear 11,
-  and the getter accepts indexes 0 to 11. The test kit's scripts read at most 12 computer cars. The mod caps the
-  opponents of a match at 9 (`0xE11500`, `0xE11520`: `cmp al, 9; jbe; mov al, 9`; pilot 06 F13).
+- **The opponent screen agrees.** Its table (the loop at `0x481A23`, rows of 36 bytes from `0x4E808C`, indexed by the
+  opponent count minus 1) has icon positions for 1 to 9 opponents: a 3 x 3 grid for 9, nothing for 10 or more.
+- **The x97n capacity.** The mod's range check accepts 16 records (`0xE2110C`-`0xE2990C`), the three start-up loops
+  clear 11 (`0x45761F`, `0x4581F7`, `0x458218`), and the getter accepts indexes 0 to 11. The test kit's scripts read
+  at most 12 computer cars. The mod caps the opponents at 9 (`0xE11500`, `0xE11520`: `cmp al, 9; jbe; mov al, 9`;
+  pilot 06 F13), but only on three of the four paths that take the count from the level (`0x46ED9C`, `0x47A000`,
+  `0x48519C`). The level-select page in mode 3 (`0x47B8B2`-`0x47B8BF`) still stores 12 minus the players, with no cap
+  (F12).
 - **Players and computer cars do not share records.** Pilot 06 (F9 and "Not found / open") reads the 8 records of F1
   as the car objects of every car, and asks what makes room for a 9th or 10th car. The computer cars never use them:
   the add-computer-car path writes only the `0x880`-byte records (above), `carDestroyed` switches layouts by a flag

@@ -293,12 +293,15 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ### F8. The depth key is the polygon's deepest z
 
 ```
-0048f23b  test word ptr [eax + 0x1a], 0x7ff8   ; a fixed depth in the primitive?
+0048f237  mov eax, dword ptr [esp + 0x54]      ; the entry's mesh ([entry+0], stored only at 0x48EADB)
+0048f23b  test word ptr [eax + 0x1a], 0x7ff8   ; a fixed depth for the whole mesh?
 0048f243  mov eax, dword ptr [eax + 0x18]
 0048f246  add eax, eax
-0048f248  shr eax, 0x14                        ;   key = bits 19-30 of +0x18
+0048f248  shr eax, 0x14                        ;   key = bits 19-30 of the mesh's +0x18
 0048f250  mov dword ptr [0x9f7d48], 1          ;   "fixed" flag
-0048f265  mov ebx, dword ptr [ebx + 0x14]      ; else an object-wide fixed depth, if not 0
+0048f25f  mov ebx, dword ptr [0x9f7d4c]        ; else the entry ...
+0048f265  mov ebx, dword ptr [ebx + 0x14]      ;   ... its object ...
+0048f268  mov edx, dword ptr [ebx]             ;   ... its depth: if not 0, that is the key (flag 1)
 0048f281  ...max = 0, min = 32768.0
 0048f29c  fld dword ptr [edx + 8]              ; each vertex of the clipped polygon
 0048f29f  fcomp dword ptr [0x9f7d1c]
@@ -306,11 +309,15 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 0048f2de  push 0x9f7d58
 0048f2e3  fld dword ptr [0x9f7d1c]
 0048f2e9  pop eax
-0048f2ea  fistp dword ptr [eax]                ; key = round(largest z)
+0048f2ea  fistp dword ptr [eax]                ; key = largest z, rounded by the current x87 mode
 ```
 
 - **Why it matches.** OpenTM2: "the emitter's slot is the polygon's deepest SZ >> its mesh entry's shift"
   (`precise.c:18`). The PC key is the largest scaled z, which is z >> shift in floating point.
+- **The fixed key is per mesh, not per primitive.** `[esp+0x54]` is the entry's mesh pointer, the one that also
+  gives the vertices (`+4`) and the primitives (`+0xC`, `0x48EB0E`-`0x48EB3C`); the primitive pointer is
+  `[0x9F7CF4]`. So the test reads the mesh header, and a fixed key applies to every polygon of that mesh. The two
+  other emitters make the same test on their mesh pointer (`0x489ED6`, `0x48B24F`).
 - **Rounding.** The main emitter rounds with the current FPU mode. The two other emitters (`0x489E9F`-`0x489EC2`,
   `0x48B218`-`0x48B23B`) truncate (helper `0x4979A2` sets the rounding bits) and then `sar eax, cl` by the shift.
 - **The flag `0x9F7D48`** is cleared for each primitive (`0x48ECF9`) and makes the slot function treat the key as a
