@@ -25,7 +25,7 @@ The subsystem is mature, shipped and used online. Its attribution depends on PS1
 | `src/profile/battle.h` | 206 | `GameType`, `MatchSetup`, `CustomTour`, `BattlePlaylist`, the rule enums |
 | `src/profile/battle.c` | 726 | Built-in game types, rule defaults, INI read/write of `[battle]`, `[game_typeN]`, tournaments, playlist |
 | `docs/PROFILES.md` | 125 | Profile format, unlock rules, win detection, unlock flags, to-do list |
-| Supporting (read in the cited ranges only) | — | `src/overrides.json:20-88` (hook wiring); `src/runtime/hle.c:281-313` (frame hook); `src/runtime/runtime.h:128-149`; `src/runtime/rebase_table.h:16`; `src/vplus/cars.h:11-38`; `src/ui/options.c:494-496, 1462-1464, 15897-16058, 19880-19884`; `src/vplus/fixes.c:1298-1335, 1349-1407, 1428, 2879, 5582-5652`; `tools/test/changed_sites.py:1-15`; `tools/art/santa.py:1-17`; `docs/STATS_FORMAT.md`; `docs/PORTRAIT_UNLOCKS.md:1-30` |
+| Supporting (cited ranges only) | — | `src/overrides.json:20-88`; `src/runtime/hle.c:281-313`; `src/runtime/runtime.h:128-149`; `src/runtime/rebase_table.h:16`; `src/vplus/cars.h:11-38`; `src/ui/options.c` (ranges cited inline); `src/vplus/fixes.c` (ranges cited inline); `tools/test/changed_sites.py`; `tools/art/santa.py`; `docs/STATS_FORMAT.md`; `docs/PORTRAIT_UNLOCKS.md` |
 
 All nine slice files were read in full.
 
@@ -264,15 +264,15 @@ The block-relative column is the part that may carry over to the PC exe. The hum
 
 ## Open questions
 
-1. Does the PC car object keep these stats-block fields: killer +0x07, frozen +0x1C, burn time +0x22, HP +0xA4, speed cap +0xB8? Pilot 01 found acceleration 4 bytes off (`+0xA8` against `+0xAC`), right next to HP.
-2. Does the PC use one car object type for humans and computer cars (`$CAR` `0x5030A8`)? Where are its state and weapons blocks?
+1. Does the PC car object keep the stats-block fields killer +0x07, frozen +0x1C, burn time +0x22, HP +0xA4 and speed cap +0xB8? Pilot 01 found acceleration 4 bytes off (`+0xA8` against `+0xAC`), next to HP.
+2. Does the PC use one car object for humans and computer cars (`$CAR` `0x5030A8`)? Where are its state and weapons blocks?
 3. Does the PC carDestroyed leave the killer byte stale, as the PS1 does?
-4. Does the PC version also quarter hits between computer cars, credit lightning to the last taser user, and stop ground fires at 5 HP?
-5. Does the stock PC game keep any progress (files, registry)? Are there PC equivalents of the Sweet Tooth and Minion flags?
+4. Does the PC also quarter hits between computer cars, credit lightning to the last taser user, and stop ground fires at 5 HP?
+5. Does the stock PC game keep any progress? Where are its Sweet Tooth and Minion flags?
 6. Is Santa (516 #2) placed and killable in the stock PC Antarctica?
-7. Does the PC damage function have the same callers (ram, crush, weapon hit, splash, arcs, specials, wreck blasts)?
-8. What is settings `+20`? OpenTM2 writes 0 there after a scripted loss (`options.c:16035`).
-9. Which cars fire projectile types 43, 49, 51 and 61? Is Sweet Tooth's special booked as napalm?
+7. Does the PC damage function have the same callers as the PS1 one?
+8. What is settings `+20` (OpenTM2 zeroes it after a scripted loss, `options.c:16035`)?
+9. Which cars fire projectile types 43, 49, 51, 61? Is Sweet Tooth's special booked as napalm?
 
 ## Task checklist for a future session
 

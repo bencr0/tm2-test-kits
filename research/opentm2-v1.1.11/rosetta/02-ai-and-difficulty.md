@@ -3,7 +3,7 @@
 **Verdict: the PlayStation knowledge of the AI carries over to the PC exe, and the PC difficulty system is now
 mapped.** The PC computer-driver code reads the personality fields at the same stats-block offsets as the
 PlayStation game. It rolls the mood with the same rule and keeps it at the same record offsets (`+0x01` mood, `+0x10`
-clock, `+0x12` time). It applies the same rules on the same levels: Paris (3), New York (5), Antarctica (6) and level 8.
+clock, `+0x12` time). It applies the same rules on the same levels: Paris (3), New York (5), Antarctica (6) and Hong Kong (8).
 The difficulty setting is byte `+0x28` of the settings block at `0x624EA8`, so it lives at `0x624ED0` (0 Easy, 1 Medium,
 2 Hard). When a match starts, the game copies it to `0x502F98`. From there it drives three things.
 First, a performance percent (75, 120 or 140) that scales every computer car's acceleration, steering and route
@@ -26,14 +26,15 @@ disassembled, never run, and nothing was patched. The in-game checks are listed 
 | File | `TM2_V148x97n_windowed.exe`, the x97n test-kit exe (MD5 `c4128b3ae5cd3172788f9174036a1f13`, SHA-256 `5e27c415c2060b47558c5ab6551c8df73f6ff1fa84afb4000bd9511d922d0e9d`) |
 | Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000` |
 | Method | Static only, with Python, `pefile` and `capstone`. The exe's 24,184 base relocations served as an exact index of the references to each global. Other inputs: a linear disassembly of `BEGTEXT` and of the mod's sections, and a recursive-descent call graph. Scripts: [`tools/`](tools/) (`ai_*.py`, plus the pilot's `dis.py`, `xref.py`, `dataref.py`) |
-| OpenTM2 v1.1.11 (MIT licence), read as data | `src/mods/mods.c:175-201` (the `[ai]` keys), `src/mods/mod_arena.c:1-14,272-285` (level formulas, fire timers), `docs/ARENA_LOADING.md:39-44,81-88` (level numbers, formulas, level rules), `docs/MODDING.md:49-54` (fire chance), `src/vplus/fixes.c` (moods `3468-3483`, `aiUpdateMood` `5437-5459`, AI vs AI and the update gate `4656-4668,4803-4809`, fire decision `5806-5826`, record offsets `2866-2885`), `src/vplus/secret_routes.c:69-146` (level rules, cooldown), `src/vplus/cars.h:23-38` (record sizes), `src/ui/options.c:130,538,13004-13039` (difficulty), `src/profile/profile_hooks.c:5-12` (settings block), `decomp/patches/0001-port-hooks.patch:113-123` (`aiCarShouldUpdate`) |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `src/mods/mods.c:175-201` (the `[ai]` keys), `src/mods/mod_arena.c:1-14,272-285` (level formulas, fire timers), `docs/ARENA_LOADING.md:39-44,81-88` (level numbers, formulas, level rules), `docs/MODDING.md:49-54` (fire chance), `src/vplus/fixes.c` (moods `3468-3483`, `aiUpdateMood` `5437-5459`, AI vs AI and the update gate `4656-4668,4803-4809`, fire decision `5806-5826`, record offsets `2866-2885`), `src/vplus/secret_routes.c:69-146` (level rules, cooldown), `src/vplus/cars.h:23-38` (record sizes), `src/ui/options.c:130,494-496,538,13004-13039` (difficulty, level names), `src/profile/profile_hooks.c:5-12` (settings block), `decomp/patches/0001-port-hooks.patch:113-123` (`aiCarShouldUpdate`) |
 
 Conventions in this document:
 
 - **Addresses** are virtual addresses in the x97n test-kit exe.
 - **AI record fields** are written `rec+0x...`, from the start of a computer car's record.
 - **Stats-block fields** are written `stats+0x...`. On the PC, the stats block of a computer car is at `rec+0x4EC`.
-- **`L`** is the level number (1-8 the arenas, 10-12 the secret arenas). **`D`** is the difficulty (0-2).
+- **`L`** is the level number: 1 Los Angeles, 2 Moscow, 3 Paris, 4 Amazonia, 5 New York, 6 Antarctica, 7 Holland,
+  8 Hong Kong, 10-12 the secret arenas (`src/ui/options.c:494-496`). **`D`** is the difficulty (0-2).
 
 ## Findings
 
@@ -50,7 +51,7 @@ Conventions in this document:
 | F9 | `aiUpdateMood` (800E8A84): mood `+0x01`, clock `+0x10`, time `+0x12`; chances blend from full health to hurt (`src/vplus/fixes.c:5437-5459`, `src/mods/mods.c:175-185`) | Inline at `0x42332D`-`0x4234A7` in `0x422E08`; an unused out-of-line copy at `0x425818` | Same record offsets, same stats fields, `rand()%100` against the health-blended chances | high |
 | F10 | `retaliate` = the share of its health one car may take before it attacks; a "derived retaliation budget" in the record (`src/mods/mods.c:186`, `docs/MODDING.md:50-51`) | Budget `stats+0x8C` = armor x retaliate / 100 at `0x4385AE`; lowered by hits at `0x4214D3`; checked at `0x423338` | A negative budget turns a hunting car to attack for `attack_time x (1 + rand()&3)` | high |
 | F11 | `pass` (chance to pass a car in its way) and `patience` (how long a target may pull away before a new plan) (`src/mods/mods.c:187-188`) | Pass roll `0x424E22`; patience test `0x424FCA` | `pass > rand()%100` sets `rec+0x44E`; `patience < rec+0x460` calls the re-plan `0x427838` | medium |
-| F12 | Level rules: New York straight chase for melee specials, the 480 section-edge rule on New York and Antarctica; rules on levels 3/5/6/8 (`src/vplus/secret_routes.c:69-71,82-85`, `docs/ARENA_LOADING.md:88`) | `0x4295FC` (`aiShouldChaseDirect`), `0x42CE2C` (`aiNearSectionEdge`), `0x427838` | Level 5 plus the melee set `0x45B3FC`; levels 5 or 6 and `0x1E0`; level 8 always, level 5 by difficulty (1/16, 1/8, 1/4), level 3 high ground | high (5, 6); medium (3, 8) |
+| F12 | Level rules: New York straight chase for melee specials, the 480 section-edge rule on New York and Antarctica; rules on levels 3/5/6/8 (`src/vplus/secret_routes.c:69-71,82-85`, `docs/ARENA_LOADING.md:88`) | `0x4295FC` (`aiShouldChaseDirect`), `0x42CE2C` (`aiNearSectionEdge`), `0x427838` | Level 5 plus the melee set `0x45B3FC`; levels 5 or 6 and `0x1E0`; Hong Kong (8) always, New York by difficulty (1/16, 1/8, 1/4), Paris (3) on high ground | high (5, 6); medium (3, 8) |
 | F13 | `aiCarShouldUpdate` (8011B7D8): `r = 1`; outside the demo, wreck state 4 never updates; then a "can't be seen" throttle (`decomp/patches/0001-port-hooks.patch:113-123`, `src/vplus/fixes.c:4656-4662,4807`) | Out-of-line copy `0x459F3C` (no callers); inline copy at `0x45916F` in the AI loop | Same two tests, demo flag `0x502F9C` and wreck state `rec+0x4F1` (= `stats+5`, as the PS1's `+0x501`); nothing else: no throttle | high |
 | F14 | AI records `0x854` bytes, stats `+0x4FC`, weapons `+0x808`, position `+0x73C`; `aiCarTargets` (-1 = nearest player); `aiCarCount` (`src/vplus/cars.h:23-38`, `src/vplus/fixes.c:1973,2868-2885`, `src/vplus/secret_routes.c:82-98`) | Records `0x880` bytes from `0xE2110C`; stats `+0x4EC`; weapons `+0x834`; position `+0x728`; targets `0xE200F4`; count `0x50C2B0`; `aiGetTargetCar` `0x45AFC8` | Strides, lookups and the field uses agree; `0xE2110C` and `0x50C2B0` are already in the test kit's address list | high |
 | F15 | (The mod's own feature; it builds on F8, F13, F14) | OPPONENT AI rows: flags `0x12923B1`-`0x12923BB`, `0x12923F8`; 24 wrappers `0xE178B9`-`0xE17AF4`; predicate `0xE1769A` | The rows act only when `[0xE127C4] == 3` and settings mode `== 1`; NO ATTACKING and NO DRIVING leave direct paths open | high (code); behaviour to confirm in game |
@@ -106,7 +107,7 @@ The rule "Easy only up to level 4" matches OpenTM2's "Easy is raised to Medium f
 00485242  mov edx, 0x4e2abb                 ; "SHELLDB2\STOP.TIM"
 ```
 
-Why it matches: the PlayStation and PC both stop an Easy tournament after level 4. On the PC the message promises
+Why it matches: the PlayStation and PC both stop an Easy tournament after Amazonia (level 4). On the PC the message promises
 the change to Medium, but no write to `0x624ED0` follows it (see [Not found / open](#not-found--open)).
 
 ### F2. The level getter
@@ -353,7 +354,7 @@ Why it matches:
 00423cf1  cmp edx, eax
 00423cf3  jle 0x423d8d                      ; not yet: counter += ticks (0x423D92)
 00423cf9  call 0x474508
-00423cfe  cmp al, 8                         ; level 8 or Hammerhead (0x20): pick weapon 6/5/2/1
+00423cfe  cmp al, 8                         ; Hong Kong or Hammerhead (0x20): pick weapon 6/5/2/1
 ...
 00423d72  mov word ptr [edi + 0x86a], 0
 00423d7b  mov byte ptr [edi + 0x5b], 1      ; fire
@@ -550,7 +551,7 @@ Why it matches: "New York and Antarctica: braking within 480 of a section's edge
 0042797a  call 0x474508
 0042797f  cmp al, 8
 00427981  jne 0x42798a
-00427983  mov cl, 1                         ; level 8: always
+00427983  mov cl, 1                         ; Hong Kong (8): always
 ...
 00427990  call 0x45b3fc                     ; melee cars: not here
 0042799d  call 0x474508
@@ -751,8 +752,8 @@ example. Three facts matter for N4:
 | Fire interval (cooldown reload) | `0x447B70` | `300 - 4L` | `(300 - 4L)/2` | `(300 - 4L)/4` | `-4` per level |
 | Fire chance | `0x4102F4` | `17 + 3L` | `29 + 3L` | `41 + 3L` | `+3` per level; `+45` on levels 5 and 6 |
 | Fire timers | `0x423A11`, `0x423CCC` | none | none | none | `(8 - L)*60 + 180` / `+ 120` |
-| New York straight chase | `0x4279A6` | 1/16 | 1/8 | 1/4 | level 5 only |
-| Tournament stop | `0x48521B`, `0x46EDD8` | stops after level 4 | none | none | none |
+| New York straight chase | `0x4279A6` | 1/16 | 1/8 | 1/4 | New York (5) only |
+| Tournament stop | `0x48521B`, `0x46EDD8` | stops after Amazonia (4) | none | none | none |
 
 - **The personality fields.** On top of these come the mood chances and times (F9), the retaliation budget (F10) and
   pass and patience (F11), all per car (pilot 01).
