@@ -224,18 +224,12 @@ The block-relative column is the part that may carry over to the PC exe. The hum
 
 ### Tournament, specials and modes
 
-- **Arenas** (`options.c:494-496`): 1 Los Angeles, 2 Moscow, 3 Paris, 4 Amazonia, 5 New York, 6 Antarctica, 7 Holland, 8 Hong Kong; secret: 10 Suicide Swamp, 11 Cyburbia, 12 Roof Tops.
-- **Tournament structure.** The eight arenas are played in order. Minion arrives in stage 4 (Amazonia) once its enemies are out, and Dark Tooth in stage 8 (`battle.c:309-321`).
-- **Lives** (`battle.h:173-176`). Players get 3 lives, one less for each player past 2. Computer cars get 1.
-- **Ending movies**, by car-select index (`docs/PROFILES.md:72-92`):
-  - MONSTERT, COPCAR, HUMVEE, MRGRIM, DUNE, IMPALLA, VETTE, ROADKILL, INDY, AXEL, FRONTL, HEARSE, SWEET, MINION;
-  - `YOUWON.STR` plays after each, except Grasshopper's;
-  - a co-op tournament shows `SHELLDB2\COWIN.TIM` instead.
-- **Specials any car can fire** (Gun Game; `battle.h:86-90`):
-  - mask `0x6BBA` (bit per `type >> 4`): every special except Hammerhead's, Grasshopper's, Twister's, Mr. Slam's and Dark Tooth's;
-  - mask `0x2B22`: the specials whose car file must be loaded even when that car is not in the match (Sweet Tooth, Mr. Grimm, Spectre, Roadkill, Axel, Shadow).
+- **Arenas** (`options.c:494-496`): 1 Los Angeles, 2 Moscow, 3 Paris, 4 Amazonia, 5 New York, 6 Antarctica, 7 Holland, 8 Hong Kong; secret 10 Suicide Swamp, 11 Cyburbia, 12 Roof Tops.
+- **Tournament:** the eight arenas in order; Minion arrives in stage 4 (Amazonia) once its enemies are out, Dark Tooth in stage 8 (`battle.c:309-321`). Players have 3 lives, one less per player past 2; computer cars 1 (`battle.h:173-176`).
+- **Endings** by car-select index: MONSTERT, COPCAR, HUMVEE, MRGRIM, DUNE, IMPALLA, VETTE, ROADKILL, INDY, AXEL, FRONTL, HEARSE, SWEET, MINION, then `YOUWON.STR` (not for Grasshopper); co-op shows `SHELLDB2\COWIN.TIM` instead (`docs/PROFILES.md:72-92`).
+- **Specials any car can fire** (Gun Game; `battle.h:86-90`): mask `0x6BBA` (bit per `type >> 4`) is every special except Hammerhead's, Grasshopper's, Twister's, Mr. Slam's and Dark Tooth's; mask `0x2B22` lists those whose car file must be loaded even without that car (Sweet Tooth, Mr. Grimm, Spectre, Roadkill, Axel, Shadow).
 - **Most damage one special does to one car** (decomp `CAR_STATS.md` 6; `battle.h:92-93`): Thumper 47, Mr. Grimm 40, Roadkill 40, Minion 37, Shadow 25, Outlaw 2 20, Warthog 18, Sweet Tooth 15, Axel 15, Spectre 12.
-- **Energy attacks** (`battle.h:15-17`): freeze, mines, napalm, shield, invisibility, Minion's volley, and trading weapons for health (Down, Up, Right, Left, Up, Up, Down, Down).
+- **Energy attacks** (`battle.h:15-17`): freeze, mines, napalm, shield, invisibility, Minion's volley, trading weapons for health (Down, Up, Right, Left, Up, Up, Down, Down).
 
 ## Quality, maturity and risks
 
@@ -251,14 +245,14 @@ The block-relative column is the part that may carry over to the PC exe. The hum
 ## Relevance to the TM2 PC mod
 
 - **N14 (bot metrics). High; technique to port, plus knowledge.** `MatchCar` (kills, deaths, place, damage dealt, lives) and `MatchKill` (victim, killer, attack, seconds) are a ready schema for kills/min, deaths and win rate; damage taken is the sum of HP drops. The attribution rules can be copied: killer byte at death, 6-s last-hit credit for falls and suicides, burn damage to whoever set the fire, a Deathmatch suicide or teamkill costing a kill. The pitfalls become harness checks: the stale retail killer byte, burn/lava/sinking drains outside the damage function, wreck blasts that are not hits, quartered hits between computer cars, replays not counted twice. Use attack codes 0-13 so results compare with OpenTM2's online stats.
-- **N13 / F2 (difficulty). Medium; knowledge.** Difficulty is a 3-value byte (settings `+36`); endings need Medium or Hard; Survival forces Hard. Also: tournament lives (3 for players, 1 for computer cars), the max-special-damage list, quartered AI-on-AI hits. The AI formulas are in subsystem 10.
-- **N4 (debug freeze). Low; a technique to try.** Write the computer cars' frozen field (stats +0x1C) each frame; they may stop as after a freeze missile. Holding computer cars at 1 HP (`TM2PC_FEAT_DEBUG=2`) is a cheap way to test kills.
+- **N13 / F2 (difficulty). Medium; knowledge.** A 3-value difficulty byte (settings `+36`), tournament lives, the special-damage list and quartered AI-on-AI hits. The AI formulas are in subsystem 10.
+- **N4 (debug freeze). Low; a technique to try.** Write the computer cars' frozen field (stats +0x1C) each frame; they may stop as after a freeze missile. Holding them at 1 HP is a cheap kill test.
 - **N7-N10 (fire). Medium; knowledge and tooling.** The burning flag (state +0x1A) and burn timer (stats +0x22) are the car-on-fire state; holding them, as `TM2PC_TEST_BURN` does, gives a steady burning car for visual tuning.
-- **N15 / N17 / N18 (levels). Medium; tooling to port.** Level ids, hazards, destructibles, the Eiffel flag and LA quake records; the section-grid technique (sample the game's own section lookup on a 200-unit grid); teleport and grid-scan probes; Santa as PC-only content on Antarctica.
-- **N16 / F9 (prototype enemies). Medium; knowledge.** Car type codes; which specials any car can fire (`0x6BBA`) and which need their car file loaded (`0x2B22`); the special damage ranking.
+- **N15 / N17 / N18 (levels). Medium; tooling to port.** The section-grid technique (sample the game's own section lookup on a 200-unit grid), teleport and grid-scan probes, level ids, destructible flags, Santa as PC-only content.
+- **N16 / F9 (prototype enemies). Medium; knowledge.** Type codes, the portable-special masks (`0x6BBA`, `0x2B22`) and the special damage ranking.
 - **D9 / F6 / D10 (car slots). Low to medium; knowledge.** Car-select order and type-code order differ; the ending table is indexed by car-select index, and Dark Tooth (14) has none; OpenTM2 gives mod characters endings by uid instead of adding car slots.
-- **N12 / F1 (online). Low; knowledge.** Online results count only when two machines report the same result; counters are rollback-safe; the unlock flags are kept out of the synchronised state (a lesson for any per-PC option the mod adds online).
-- **F4 (far view). Low; tooling.** The `TM2PC_CAM_TRACE` columns (view, camera, look-at, car, yaw).
+- **N12 / F1 (online). Low; knowledge.** Results count only when two machines agree; per-PC options (here the unlock flags) are kept out of the synchronised state.
+- **F4 (far view). Low; tooling.** The `TM2PC_CAM_TRACE` columns.
 - **What the PC mod lacks entirely.** Profiles and persistent unlocks (Sweet Tooth and Minion would need the PC's equivalent of `D_80180D04/05`), achievements, a stats screen, a kill feed, Deathmatch/Juggernaut/Gun Game/Hunted/King of the Hill/teams/sudden death, tournament saves. An external stats tracker in the test kit is cheap, a kill feed could reuse the mod's HUD text and name tags, and the game modes are XL.
 - **Adopting or contributing.** OpenTM2 already uses PC-version data (Santa); the TM2 PC mod's PC-layout findings could be offered back. Code reuse is limited to generic MIT parts, such as the crash-safe INI save and the SipHash check pattern for kit outputs.
 

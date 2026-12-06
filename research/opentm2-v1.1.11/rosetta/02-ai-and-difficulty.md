@@ -40,7 +40,7 @@ Conventions in this document:
 
 | ID | PS1 fact (OpenTM2 source) | PC exe location | Evidence summary | Confidence |
 |---|---|---|---|---|
-| F1 | Settings block `0x8016475C`: `+36` difficulty 0 Easy/1 Medium/2 Hard, `+0x18` level, `+0` mode; Easy is raised to Medium from level 5 (`src/profile/profile_hooks.c:8-10`, `src/vplus/secret_routes.c:72`, `src/ui/options.c:13005-13008,13039`) | Block `0x624EA8`: difficulty `0x624ED0` (`+0x28`), level `0x624EC7` (`+0x1F`), mode `0x624EA8` (`+0`) | Game start `0x475D34` gets `0x624EA8` and passes byte `+0x28` to setDifficulty; the load path refuses Easy past level 4 with a message box; level 4 on Easy shows `STOP.TIM` | high |
+| F1 | Settings block `0x8016475C`: `+36` difficulty 0 Easy/1 Medium/2 Hard, `+0x18` level, `+0` mode; Easy is raised to Medium from level 5 (`src/profile/profile_hooks.c:8-10`, `src/vplus/secret_routes.c:72`, `src/ui/options.c:13005-13008,13039`) | Block `0x624EA8`: difficulty `0x624ED0` (`+0x28`), level `0x624EC7` (`+0x1F`), mode `0x624EA8` (`+0`) | Game start `0x475D34` gets `0x624EA8` and passes byte `+0x28` to setDifficulty; the load path warns about Easy past level 4 with a message box; level 4 on Easy loads `STOP.TIM` | high |
 | F2 | `gameGetLevel` (80129AF8) feeds the AI's level formulas and rules (`src/mods/mod_arena.c:8-9`) | `0x474508` (`mov al, [0x624EC7]; ret`), 89 callers; mode getter `0x474500` | Every level rule below calls it; the secret-arena code writes 10, 11, 12 to the same byte | high |
 | F3 | Three difficulty levels (`src/ui/options.c:538`); no PS1 performance table is documented | setDifficulty `0x45B370` -> `0x502F98`; percent 75/120/140 written to `stats+0x76/+0x78` of every computer car via `0x43A93C`; humans get 100 (`0x437F02`) | The percent scales acceleration force `stats+0xB0`, a steering rate `stats+0x62` and the route speed `rec+0x478` | high (PC code); new, not in OpenTM2 |
 | F4 | `weaponFireInterval = (80 - 4*level) >> diff` (`docs/ARENA_LOADING.md:82`) | `0x447B70` -> `0x4FFED8` = `(300 - 4*L) >> min(D, 2)`; reloads the AI cooldown `rec+0x85A` at `0x43E8B2`, `0x43E959` | Same shape and shift; the base constant is 300 (`0x12C`), not 80 | medium |
@@ -68,9 +68,9 @@ Conventions in this document:
   - the initialisation (`0x4772D9`);
   - the two checks below.
 - **The level byte is `+0x1F` = `0x624EC7`, and the mode byte is `+0` = `0x624EA8`.** These offsets differ from the
-  PlayStation's (`+0x18` level, `+36` = `+0x24` difficulty). The PC settings block is laid out differently. Its fields
-  still follow each other in the same order: the byte after the difficulty, `0x624ED1`, is the next option in the menu
-  code at `0x4841C1`, as `+37` follows `+36` on the PS1.
+  PlayStation's (`+0x18` level, `+36` = `+0x24` difficulty), so the PC settings block is laid out differently. Some
+  order survives: the options menu handles `0x624ED1`, the byte after the difficulty, right after it (`0x4841C1`), as
+  the PS1's `+37` (the map setting) follows `+36`.
 
 ```
 00475da7  mov edx, dword ptr [ebp - 0x4c]   ; the settings block (0x624EA8)
@@ -107,8 +107,11 @@ The rule "Easy only up to level 4" matches OpenTM2's "Easy is raised to Medium f
 00485242  mov edx, 0x4e2abb                 ; "SHELLDB2\STOP.TIM"
 ```
 
-Why it matches: the PlayStation and PC both stop an Easy tournament after Amazonia (level 4). On the PC the message promises
-the change to Medium, but no write to `0x624ED0` follows it (see [Not found / open](#not-found--open)).
+Why it matches: on both machines Easy ends at Amazonia (level 4). OpenTM2 raises a loaded Easy save to Medium from
+level 5, "as the game does for a password". The PC checks the same boundary (level above 4 on Easy) when a game is
+loaded. When an Easy tournament reaches level 4, it loads `SHELLDB2\STOP.TIM`, presumably the "stop here" screen. The PC
+message promises the change to Medium, but no write to `0x624ED0` follows it (see
+[Not found / open](#not-found--open)).
 
 ### F2. The level getter
 
