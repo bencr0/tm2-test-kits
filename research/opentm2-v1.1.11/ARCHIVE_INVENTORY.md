@@ -43,7 +43,7 @@ tree. Only `assets/icon/` (the icon and its `.rc`) is source-only, since it is c
 |---|---|---|
 | `src/` | 130 | The PC runtime, menus, netcode, Vanilla Plus, profiles, mods, settings |
 | `tools/` | 108 | The MIPS-to-C recompiler, disc/art/audio tools, master server, net simulator, tests, perf tools |
-| `third_party/` | 46 | Single-file libraries (dr_flac/dr_mp3, miniz, pl_mpeg, stb_truetype/stb_vorbis) and 36 patches for PSY-Z and SDL |
+| `third_party/` | 46 | Single-file libraries (dr_flac/dr_mp3, miniz, pl_mpeg, stb_truetype/stb_vorbis) and 35 patches (33 for PSY-Z, 2 for SDL); the 36th patch is `decomp/patches/0001-port-hooks.patch` |
 | `tests/` | 29 | Recorded test baselines (JSON) |
 | `docs/` | 28 | 24 design documents, the function inventory JSON, stats samples, images |
 | `assets/` | 20 | Fonts, art, icon, mod templates |

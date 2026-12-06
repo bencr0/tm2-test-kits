@@ -12,21 +12,21 @@
 ## Summary
 
 OpenTM2 builds with CMake and Ninja for Windows x64, using an llvm-mingw clang. At build time a Python recompiler turns
-a PlayStation executable into 20 generated C files (16 of them hold the functions). For a plain build that executable
-is the retail `SCUS_943.06`; for releases it is the "hybrid" image that TM2-Decomp builds from C. The C files are
-linked with the native runtime, PSY-Z/SDL3, Opus and miniz; 35 ordered patch files are applied to PSY-Z and SDL at every configure. `src/main.c` is a
-short, well-commented boot sequence: logging, a crash filter, a freeze watchdog, settings, an update offer, first-run
-setup, a disc check, and finally a PS-X EXE loader into 16 MB of guest RAM. It also exposes a large test surface: input
-tapes, frame limits, headless runs, per-frame state hashes, screenshots, and about 490 `TM2PC_*` environment switches
-project-wide. Settings live in a self-documenting `OpenTM2.ini` with 12 sections (it replaced `tm2pc.ini` in v1.0.25).
-The first-run setup builds the menu art from the player's own PS1 disc and, optionally, the 1997 PC version, so
-releases carry no game data. The self-updater is shipped, with an end-to-end test script that predates the v1.0.25
-rename: it uses the GitHub "releases/latest" API, WinHTTP and a `.new`/`.old` swap with rollback, but it has no hash or
-signature check. The subsystem is mature, although
-several docs still use the pre-v1.0.25 names. For the TM2 PC mod its value is mostly technique and knowledge, not code:
-the distribution model (no game files, a validated user copy), build-identity hashing for online play, crash and freeze
-diagnostics, a deterministic test harness, the INI design, and a set of PS1 addresses and engine limits that feed the
-PS1-to-PC rosetta work.
+a PlayStation executable into 20 generated C files (16 of them hold the functions). For a plain build that executable is
+the retail `SCUS_943.06`; for releases it is the "hybrid" image that TM2-Decomp builds from C. The C files are linked
+with the native runtime, PSY-Z/SDL3, Opus and miniz; 35 ordered patch files are applied to PSY-Z and SDL at every
+configure. `src/main.c` is a short, well-commented boot sequence: logging, a crash filter, a freeze watchdog, settings,
+an update offer, first-run setup, a disc check, and finally a PS-X EXE loader into 16 MB of guest RAM. It also exposes a
+large test surface: input tapes, frame limits, headless runs, per-frame state hashes, screenshots, and about 490
+`TM2PC_*` environment switches project-wide. Settings live in a self-documenting `OpenTM2.ini` with 12 sections (it
+replaced `tm2pc.ini` in v1.0.25). The first-run setup builds the menu art from the player's own PS1 disc and,
+optionally, the 1997 PC version, so releases carry no game data. The self-updater is shipped, with an end-to-end test
+script that predates the v1.0.25 rename: it uses the GitHub "releases/latest" API, WinHTTP and a `.new`/`.old` swap with
+rollback, but it has no hash or signature check. The subsystem is mature, although several docs still use the
+pre-v1.0.25 names. For the TM2 PC mod its value is mostly technique and knowledge, not code: the distribution model (no
+game files, a validated user copy), build-identity hashing for online play, crash and freeze diagnostics, a
+deterministic test harness, the INI design, and a set of PS1 addresses and engine limits that feed the PS1-to-PC rosetta
+work.
 
 ## Files
 
