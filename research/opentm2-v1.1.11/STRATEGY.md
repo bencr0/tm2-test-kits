@@ -68,8 +68,8 @@ the others were verified by independent agents. The in-game checks are still to 
 | Pilot | What carried over to the PC exe | What differs | What it unlocks in option A |
 |---|---|---|---|
 | [01 Car stats](rosetta/01-car-stats.md) (firsthand) | The stats block: 23 of 24 documented fields at the same offsets, with the PlayStation values; the same 15 car type codes | Acceleration sits at `+0xA8`, not `+0xAC` | Enemy prototypes (N16): the stats are immediates in the stats switch at `0x43846C`, except two that the compiler writes from a register |
-| [02 AI and difficulty](rosetta/02-ai-and-difficulty.md) | The personality fields, the mood rule, the per-level rules | A performance percent (75, 120, 140) that OpenTM2 does not document; no "can't be seen" update throttle; AI record `0x880` bytes instead of `0x854`, with its fields at other offsets; possibly the fire interval (base 300 against OpenTM2's 80: medium confidence and still open, since PC ticks are a third of a PlayStation frame) | AI DIFFICULTY 1-10 (N13, F2): the difficulty byte (`0x624ED0`) and its three effects are mapped, and so are N4's fix points |
-| [03 Weapons](rosetta/03-weapons-and-specials.md) | The weapon block, ids, damage numbers and recharge | PC timers count 60 Hz ticks, three per PlayStation frame | Balance work; the retail bugs OpenTM2 fixes have their mechanism in the PC exe |
+| [02 AI and difficulty](rosetta/02-ai-and-difficulty.md) | The personality fields, the mood rule, the per-level rules | A performance percent (75, 120, 140) that OpenTM2 does not document; no "can't be seen" update throttle; AI record `0x880` bytes instead of `0x854`, with its stats, weapon and position fields at other offsets (the mood fields keep theirs); possibly the fire interval (base 300 against OpenTM2's 80: medium confidence, still open until the decomp settles the PlayStation value) | AI DIFFICULTY 1-10 (N13, F2): the difficulty byte (`0x624ED0`) and its three effects are mapped, and so are N4's fix points |
+| [03 Weapons](rosetta/03-weapons-and-specials.md) | The weapon block, ids, damage numbers and recharge | PC countdown timers count 60 Hz ticks, three per PlayStation frame; counters that step once per frame keep OpenTM2's numbers | Balance work; the three retail bugs checked, which OpenTM2 fixes, have their mechanism in the PC exe |
 | [04 Levels and routes](rosetta/04-levels-and-routes.md) | The same `TERRAIN\<stem>.PTS/.GRP/.RMP` files for the same 11 arenas; the route walk line for line | One teleporter height (544 on the PC, 520 in OpenTM2) | The level study (N18) and prototype levels (N17): the mod's lab levels already load `TERRAIN\LABn.*` |
 | [05 Radar, views, HUD](rosetta/05-radar-views-hud.md) | The radar records, the blip rule and the box colour | The HUD text-colour call is an empty function on the PC | Radar colours (N5); the far-view freeze online (F4): the mod's own lead, the code at `0x43CDF8`, skips view 4's camera update in network games. That is the likely cause (stock by its layout, unproven; to confirm in the two-PC test) |
 | [06 Car slots](rosetta/06-car-slots-and-car-files.md) | The car pipeline, car numbers and type codes | The PC's own model and texture containers (`DCPM`, `TCPM`), with the PlayStation header layout | New cars (D9, F6): the mod already uses a "base car" method like OpenTM2's, but two cars on the same base cannot meet in one match |
@@ -83,8 +83,8 @@ Two lessons come with this:
   acceleration offset differs, the records around it are laid out differently (the AI record is `0x880` bytes, not
   `0x854`; the player record `0x898`, not `0x814`; the settings block has other offsets), and the difficulty system
   has a part that OpenTM2 does not document.
-- **The checks are cheap.** The nine pilots took two days of parallel sessions, using the static scripts in
-  [`rosetta/tools/`](rosetta/tools/).
+- **The checks are cheap.** The nine pilots were made by parallel sessions on 2026-12-05 and 2026-12-06, using the
+  static scripts in [`rosetta/tools/`](rosetta/tools/).
 
 ## What OpenTM2 has that the PC exe cannot easily get
 
@@ -92,9 +92,9 @@ Two lessons come with this:
 |---|---|---|
 | Rollback online play, resync, joining a running match | `src/net/` ([12](subsystems/12-netcode.md)) | Impractical: rollback needs a game state that can be saved and re-run without drawing |
 | Server browser, hole punching, relay, no VPN needed | `tools/master/`, `src/net/` ([13](subsystems/13-master-server-ranked.md)) | A list server is M; a relay needs a network shim (XL) |
-| More than 8 online players (up to 16) | `src/net/session.h:15` | Impractical for now: 8 is the PC's design ([rosetta/08](rosetta/08-players-cars-and-match-rules.md)) |
+| More than 8 online players (up to 16) | `src/net/session.h:15` (16 machines), `src/vplus/cars.h:12` (16 players) | Impractical for now: 8 is the PC's design ([rosetta/08](rosetta/08-players-cars-and-match-rules.md)) |
 | Four-player split screen | `src/vplus/four.c` ([09](subsystems/09-ui-modes-local-play.md)) | Hard (XL): 13 places refuse a view index above 1 |
-| 16-car matches | The decomp's `TM2_PORT_CARS=16` (`tools/decomp/wc.py:165-168`) | Hard but bounded: eight groups of fixed limits, mostly in the car module. Cars bind by type, so each car also needs its own slot and model, or 16 different types are needed, and a new type is a large job ([rosetta/08](rosetta/08-players-cars-and-match-rules.md), [rosetta/06](rosetta/06-car-slots-and-car-files.md)) |
+| 16-car matches | The decomp's `TM2_PORT_CARS=16` (`tools/decomp/wc.py:167-169`) | Hard but bounded: eight groups of fixed limits, mostly in the car module. The last is that cars bind by type, so each car needs its own slot and model, or 16 different types are needed, and a new type is a large job ([rosetta/08](rosetta/08-players-cars-and-match-rules.md), [rosetta/06](rosetta/06-car-slots-and-car-files.md)) |
 | Kill cam, rewind, replays | `src/vplus/killcam.c`, `src/vplus/replay.c` ([11](subsystems/11-vplus-features-routes-hud.md)) | Impractical, except a death camera |
 | Deterministic scripted tests with state hashes | `src/main.c`, `tools/test/` ([16](subsystems/16-tests-qa-perf.md)) | Partly: an in-exe test mode (handoff H08) needs a virtual clock, a fixed seed, input at the game's own input layer and a per-frame state hash. The PC's `rand()` is seeded from the clock, shared by about 400 call sites, and drawn in an order that depends on what is visible ([rosetta/05](rosetta/05-radar-views-hud.md)) |
 | Depth buffer, widescreen, high resolution, 60 fps and uncapped frames | PSY-Z patches, `src/runtime/gpu.c` ([04](subsystems/04-rendering-core.md), [05](subsystems/05-rendering-patches-late.md)) | A depth buffer looks feasible ([rosetta/07](rosetta/07-draw-order-and-depth.md)); the mod already has window modes and 60/120/240 fps |
@@ -112,10 +112,10 @@ Two lessons come with this:
 | Level study, prototype levels (N17, N18) | A, with OpenTM2's route tools | The same route files; the mod's lab levels already load them ([rosetta/04](rosetta/04-levels-and-routes.md), [11](subsystems/11-vplus-features-routes-hud.md)). |
 | Online with the friend (N12, F1, F3, F4) | A (DirectPlay over a VPN: one two-PC session so far; the newer online builds still await their two-PC test, N12 and D4); C has the stronger technology | In the x97n exe the PC session sets DirectPlay's host-migration flag (a stock exe should confirm it), but the mod's HOST LEFT page still ends the match when the host leaves. F4 has a likely cause, to confirm in the two-PC test. OpenTM2 has rollback, but both players need the disc. |
 | Online with a wider community | B or C, on the official build | OpenTM2 has public servers; the PC mod has none. |
-| New match types | A (practical to hard, by mode), or C (already in OpenTM2) | [rosetta/08](rosetta/08-players-cars-and-match-rules.md) rates offline Deathmatch respawns and Gun Game practical, teams medium, and Juggernaut and King of the Hill practical for the rules but hard for the marker and the hill drawing. Playing them online over DirectPlay was not assessed. |
+| New match types | A (practical to hard, by mode), or C (already in OpenTM2) | [rosetta/08](rosetta/08-players-cars-and-match-rules.md) rates offline Deathmatch respawns and Gun Game practical, teams medium, and Juggernaut and King of the Hill practical for the rules but hard for the marker and the hill drawing. Playing them online over DirectPlay was not assessed, but the stock network mode "Endurance Match" already works like a deathmatch with respawns (medium confidence). |
 | Four-player split screen | C or B | XL in the PC exe. |
 | Imported cars (D9, D10, F6, F9) | A, or B as character mods | Both use the base-car method. |
-| Faster, more reliable build tests (F8) | A, borrowing OpenTM2's methods | Input tapes and state hashes inside the exe (H08). |
+| Faster, more reliable build tests (F8, the test rules) | A, borrowing OpenTM2's methods | Input tapes and state hashes inside the exe (H08). |
 | Kits without game files | B by design; A through patches | OpenTM2 ships no files from the discs; the mod can ship patches (H13). |
 
 ## Option A: keep patching the PC exe and mine OpenTM2
@@ -155,9 +155,10 @@ mod.
 - a depth buffer: M for a depth pass on cars only, L-XL for full depth ([05](subsystems/05-rendering-patches-late.md),
   [rosetta/07](rosetta/07-draw-order-and-depth.md));
 - music from files: practical ([rosetta/09](rosetta/09-audio-and-music.md));
-- new match types: practical to hard, by mode; about L for a first Deathmatch
-  ([09](subsystems/09-ui-modes-local-play.md), [rosetta/08](rosetta/08-players-cars-and-match-rules.md));
-- 16-car matches: hard but bounded (eight groups of fixed limits, plus a slot and model, or a type, for each car);
+- new match types: practical to hard, by mode; about M for a first offline Deathmatch, once the car reset is
+  confirmed ([rosetta/08](rosetta/08-players-cars-and-match-rules.md); [feature gaps](FEATURE_GAPS.md), section 4);
+- 16-car matches: hard but bounded (eight groups of fixed limits, the last being a slot and model, or a type, for
+  each car);
 - four-player split screen: XL.
 
 **Prerequisites.** None new. Useful: read access to TM2-Decomp (handoff H01, owner approval), and a stock 1997 exe
@@ -193,8 +194,8 @@ options or mods: in the official build if the author accepts contributions, othe
   [09](subsystems/09-ui-modes-local-play.md), [11](subsystems/11-vplus-features-routes-hud.md),
   [12](subsystems/12-netcode.md), [15](subsystems/15-mods-system.md)).
 - **A deterministic test harness:** input tapes, a headless mode, per-frame state hashes, 114 scripted scenarios
-  (113 distinct: one is defined twice) and 29 recorded baselines. The baseline runs themselves are real-time and
-  windowed ([16](subsystems/16-tests-qa-perf.md)).
+  (one name is defined twice, `tools/test/compare_builds.py:107,227`, and the later definition wins) and 29 recorded
+  baselines. The baseline runs themselves are real-time and windowed ([16](subsystems/16-tests-qa-perf.md)).
 - **Clean distribution:** no files from the game's discs in the releases (`LICENSE:28-30`; see the nuance under
   [Licensing and distribution](#licensing-and-distribution)).
 
@@ -223,7 +224,7 @@ options or mods: in the official build if the author accepts contributions, othe
 - **Decomp dependence.** Rollback needs the hybrid build's pieces; without them the netcode falls back to lockstep
   (`src/net/game_tm2.c:8-9,907-908`). 16 cars and mod cars also need decomp symbols
   ([09](subsystems/09-ui-modes-local-play.md), [15](subsystems/15-mods-system.md)). Many game changes live in the
-  decomp itself as numbered "decomp requests" (`tools/decomp/wc.py:165-196`). The decomp's licence is unknown.
+  decomp itself as numbered "decomp requests" (`tools/decomp/wc.py:167-196`). The decomp's licence is unknown.
 - **One author's direction.** The official build follows its author's choices. Online play always applies all of
   OpenTM2's balance rules (`src/vplus/vplus.c:306`; `BALANCE_CHANGES.md:3-4`), and they change between releases.
 - **Updater trust.** The self-updater installs the newest GitHub release with no hash or signature check
@@ -333,12 +334,14 @@ outside contributions are welcome.
   PC version" (`src/vplus/vplus.c:136`; `BALANCE_CHANGES.md:88`), the PC's Santa (`src/vplus/vplus.h:43`) and
   Warthog's trim (`docs/VANILLA_PLUS.md:35`), plus the PC's art. The pilots found PC rules that OpenTM2 does not
   document, such as the difficulty performance percent ([rosetta/02](rosetta/02-ai-and-difficulty.md)).
-- **PC file formats.** The TPC header, its flag bit 4 and the DPC relocation, which OpenTM2's PC reader depends on
+- **PC file formats.** The TPC and DPC headers and the DPC relocation, which pilot 06 found
+  ([rosetta/06](rosetta/06-car-slots-and-car-files.md)), and later the meaning of the TPC flag bit 4. OpenTM2's PC
+  reader works around all three: it skips the pack headers, accepts bit 4 unexplained and reads only one DPC
   ([07](subsystems/07-assets-disc-uibuild.md)).
 - **Model converters.** OpenTM2's mod guides announce a converter from common 3D formats as planned
   (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`). The mod's converters already write PC car files.
-- **Other candidates** from the [feature gaps](FEATURE_GAPS.md): the AI-upscaled texture banks, for OpenTM2's HD
-  texture slots, and name tags that hide behind walls.
+- **Other candidates** from the [feature gaps](FEATURE_GAPS.md): the texture-upscaling pipeline, for OpenTM2's HD
+  texture slots (not the upscaled banks, which are made from the game's files), and name tags that hide behind walls.
 - **Bug reports and doc fixes** from the notes' checklists: updater edge cases
   ([01](subsystems/01-build-release-updater.md)), a possible radar limit in 16-car matches and a duplicated test
   scenario ([03](subsystems/03-hybrid-decomp.md), [16](subsystems/16-tests-qa-perf.md)), stale docs
@@ -429,7 +432,7 @@ game's copyrighted files. What follows from it:
 |---|---|---|
 | Who plays online today | The owner and one friend, over a VPN | Unknown. The public infrastructure exists: two default master servers (`src/settings.h:102-105`), a server list posted to Discord, and ranked stats published as JSON since v1.1.0 ([13](subsystems/13-master-server-ranked.md)) |
 | Who can join | Anyone with the 1997 PC version, the kit and the VPN | Anyone with the PlayStation USA disc and the same OpenTM2 exe |
-| Players per match | Up to 8 (the DirectPlay session, [rosetta/08](rosetta/08-players-cars-and-match-rules.md)) | Up to 16 machines and players (`src/net/session.h:15`) |
+| Players per match | Up to 8 (the DirectPlay session, [rosetta/08](rosetta/08-players-cars-and-match-rules.md)) | Up to 16 machines and players (`src/net/session.h:15`; `src/vplus/cars.h:12`) |
 | Signs of a community | The public test-kit releases | A Discord and a website (`README.md:4-6`); bug reports credited to players in code comments within days of release (for example `src/ui/options.c:13350`, dated 2026-12-01); a server with more than 32 mods led to a higher limit in v1.1.3 (`src/net/lobby_mods.c:22`); community art (`assets/art/CREDITS.txt:14-21`) |
 | How to measure | Not needed | Look at the public server list and stats at a few times of day, with the owner's go-ahead for that web check |
 
@@ -466,7 +469,8 @@ only on clear triggers.**
 1. **Continue the roadmap on the PC exe**, each item starting from its pilot:
    - N13 and F2, AI difficulty: the difficulty byte and its three effects are mapped
      ([rosetta/02](rosetta/02-ai-and-difficulty.md)).
-   - N18, the level study: a reader for the `TERRAIN` files is ready ([rosetta/04](rosetta/04-levels-and-routes.md)).
+   - N18, the level study: a reader for the `TERRAIN` files is ready, but untested on real game files
+     ([rosetta/04](rosetta/04-levels-and-routes.md)).
    - N4, the OPPONENT AI fix: the fix points are listed ([rosetta/02](rosetta/02-ai-and-difficulty.md)).
    - N5, radar colours: the colour table and the frame the stock code never sends
      ([rosetta/05](rosetta/05-radar-views-hud.md)).
