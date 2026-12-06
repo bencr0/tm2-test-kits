@@ -165,11 +165,12 @@ finer slots. On the PC the shift also scales the near and far planes, so scale t
       no visible change and no lost frame rate.
 - [ ] 17. Depth step 2, cars only: remap `sz` at `0x491511` into 0..1 (for example 1 - 0.1 x `rhw`, from the near plane
       of 0.1), clear Z at each BeginScene (`0x4B5F94`) and per view (also in the mod's second pass,
-      `0xE19C97`-`0xE19D38`), and switch `ZENABLE` and `ZWRITEENABLE` on only for car meshes' code-`0x80` packets. Row:
-      DEPTH OFF / CARS.
+      `0xE19C97`-`0xE19D38`), and switch `ZENABLE` and `ZWRITEENABLE` on only for car meshes' code-`0x80` packets. The
+      dispatcher cannot tell a car's packet from another, so tag car packets when they are emitted (for example in
+      packet `+0x10`, once pilot 07's check that it is unused is done). Row: DEPTH OFF / CARS.
 - [ ] 18. Depth step 3, world: OpenTM2's rules on the PC. Opaque code-`0x80` packets test and write; see-through ones
-      (packet `+7` bit 2) test only; every other code, the sky and the HUD draw without a test; additive effects never
-      write; a small bias per slot keeps decals and shadows on their surfaces. Row value: WORLD.
+      (packet `+7` has bit `0x02` set) test only; every other code, the sky and the HUD draw without a test; additive
+      effects never write; a small bias per slot keeps decals and shadows on their surfaces. Row value: WORLD.
 - [ ] 19. Through dgVoodoo2: does the Z surface work, and can ReShade read the depth buffer for real depth effects?
       Record the frame time at 60, 120 and 240 fps for each row value.
 

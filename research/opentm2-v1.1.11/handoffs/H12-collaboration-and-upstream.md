@@ -1,9 +1,8 @@
 # H12: Collaboration with the OpenTM2 project (owner decision)
 
 Status: open (decision: QUESTIONS D1) | Created: 2026-12-06 | Source: OpenTM2 v1.1.11 evaluation
-Roadmap links: strategy option D; supports H01 (decomp access), H11 and the AI and format work (N13, F9) |
-Effort: 5-9 h | Needs: the owner's decision (QUESTIONS D1); best done after H13 (kits that ship a patch); a session
-drafts, only the owner sends
+Roadmap links: strategy option D; supports H01 (decomp access), H11, N13 and F9 | Effort: 5-9 h | Needs: the
+owner's decision (QUESTIONS D1); best done after H13 (kits that ship a patch); a session drafts, only the owner sends
 
 ## Goal
 

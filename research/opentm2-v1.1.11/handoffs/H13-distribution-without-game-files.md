@@ -1,9 +1,9 @@
 # H13: Release kits without shipping a modified game exe
 
 Status: open (decision: QUESTIONS D2) | Created: 2026-12-06 | Source: OpenTM2 v1.1.11 evaluation
-Roadmap links: release process (ROADMAP_MAPPING B10); helps N12 (both PCs prove the same build) and H12 |
-Effort: 10-18 h | Needs: the owner's decision (QUESTIONS D2); the owner's own retail game exe on a Windows PC (never
-committed or uploaded); Session A's patched exe for each build
+Roadmap links: release process (ROADMAP_MAPPING B10); helps N12 and H12 | Effort: 10-18 h | Needs: the owner's
+decision (QUESTIONS D2); the owner's own retail game exe on a Windows PC (never committed or uploaded); Session A's
+patched exe for each build
 
 ## Goal
 

@@ -72,7 +72,8 @@ machines.** Its code cannot go into the 1997 exe, but its design and its lessons
   set, which stops the match clock `0x58A944`. So in a network game, anything that sets `[0x510DC4]` stops that PC's
   world and clock while the other PC runs on. Check what the ONLINE MENU, the old Esc menu and an Alt-Tab do to this
   flag. Note too that the mod's own two-player pass sets the flag to 1 while it redraws view 1
-  (`0xE19CB0`-`0xE19D10`).
+  (`0xE19CB0`-`0xE19D10`); that mode is offline only, since its flag is set only when the game is not networked
+  (pilot 08 F16).
 - **Candidate DirectPlay calls** from the lead-finder script (to confirm): `Send` at `0x463E27`, `0x463EF0`,
   `0x463F65`; `Receive` at `0x463FDB`; `SetPlayerData` at `0x464111`, `0x464262`, `0x46604E`, `0x4660E1`,
   `0x4674CE`. If each PC publishes its own car as DirectPlay "player data", that is the sync model.
@@ -103,8 +104,8 @@ relay for DirectPlay would need a network shim (XL, [note 13](../subsystems/13-m
   [`rosetta/tools/`](../rosetta/tools/README.md) (`match_dpcalls.py`, `ai_relocrefs.py`, `dis.py`, `xref.py`). Run them
   with `python -I` from a folder that does not hold the exe. Re-find the mod's own addresses in a newer build first.
 - **Two-PC sessions** need both PCs on the same build (checked by exe hash and the kit's game-file check), the VPN, the
-  test lock on the owner's PC while it runs, and the friend's agreement and time. One of the two main installs was
-  several builds behind at the last count, so update both first.
+  test lock on the owner's PC while it runs, and the friend's agreement and time. At the last count both PCs' main
+  installs were several builds behind the newest release, so update both first.
 - **The logger is read-only.** It reads game memory and writes nothing to the game, as the kit's rules require. Any
   behaviour change goes into a test build with a DEBUG row.
 - **Option C** needs the PlayStation USA disc for both players, OpenTM2 installed as in
@@ -172,10 +173,10 @@ relay for DirectPlay would need a network shim (XL, [note 13](../subsystems/13-m
 
 **Phase 4: the options paper**
 
-- [ ] 19. Option A: list the fixes with evidence and effort: F4 patch, F3 advice (play online in DESKTOP FILL, a
-      borderless window), F1 design r1 (keep the match after a host change, with OpenTM2's successor and cut-off
-      rules), the menu-flag gate, the build gate, an optional server list (note 13 rates a list server M and a relay
-      XL).
+- [ ] 19. Option A: list the fixes with evidence and effort: F4 patch; F3 advice (play online in DESKTOP FILL, a
+      borderless window) and, if true fullscreen must work, keeping the loop and DirectPlay's receive running while
+      minimised; F1 design r1 (keep the match after a host change, with OpenTM2's successor and cut-off rules); the
+      menu-flag gate; the build gate; an optional server list (note 13 rates a list server M and a relay XL).
 - [ ] 20. Option B: write the determinism requirements and check each against the exe: a fixed tick per frame (tick
       word `[0x4E8300]`, getter `0x4931D4`), one seed for both PCs (the three seeding sites), input applied at the
       game's input read on the same frame (not located yet; see [H08](H08-deterministic-testing.md)), every random-number
