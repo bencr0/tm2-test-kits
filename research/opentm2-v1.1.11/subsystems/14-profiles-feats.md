@@ -139,27 +139,19 @@ Despite its name, this file holds no battle statistics. A `GameType` (`src/profi
 
 | Feature | What it does | Where | Maturity |
 |---|---|---|---|
-| Profiles | Per-player INI; create, rename, delete, list | `profile.c:1134-1292` | shipped |
-| Crash-safe saves | 5 rotating backups; write to `.new`/`.tmp` and rename; a broken file is restored | `profile.c:708-824`, `960-1004` | shipped |
-| Tamper checks | SipHash-2-4 over progress, saves, feats and stats | `profile.c:378-436`; `feats.c:142-161` | shipped (deters casual editing only) |
-| Endings and unlocks | Medium or Hard tournament wins; Sweet Tooth 1, Minion 7, Dark Tooth 14, secret arenas at 2/3/4 | `profile.c:100-110`, `1294-1323` | shipped |
-| Shared unlocks | Count everyone signed in together; everything in Network Play | `profile.c:80-98`, `1066-1110` | shipped |
-| Unlock flags into the game | Keeps `D_80180D04`/`D_80180D05` set each frame | `profile_hooks.c:51-85` | shipped |
-| Portrait goals (achievements) | 38 goals over feats and stats, shown with "n / N" progress | `profile.c:189-305` | shipped |
-| Feats | 12 counters, 35 flags | `feats.h:11-51` | shipped |
-| Stats | 49 stats in two sets (local, online) | `feats.h:55-79`; `feats.c:15-25` | shipped |
-| Combat-event hooks | 12 wraps, attribution by return address | `feat_hooks.c:113-776` | shipped |
-| Kill credit | Killing-blow attack; 6-s last-hit credit; burn credit to whoever set the fire | `feat_hooks.c:244-349`, `474-544` | shipped |
-| Match tally and kill list | Per car: kills, deaths, place, damage, lives, points; up to 512 kills with attack and second | `feat_hooks.c:351-454` | shipped |
+| Profiles and safe saving | Per-player INI; create, rename, delete, list; 5 rotating backups; `.new`/`.tmp` then rename; broken files restored | `profile.c:708-1292` | shipped |
+| Tamper checks | SipHash-2-4 over progress, saves, feats, stats | `profile.c:378-436`; `feats.c:142-161` | shipped (deterrent only) |
+| Endings and unlocks | Medium/Hard wins; Sweet Tooth 1, Minion 7, Dark Tooth 14, secret arenas 2/3/4; shared by everyone signed in; all in Network Play; game flags kept set each frame | `profile.c:80-110`, `1294-1323`; `profile_hooks.c:51-85` | shipped |
+| Portrait goals (achievements) | 38 goals over feats and stats with "n / N" progress | `profile.c:189-305` | shipped |
+| Feats and stats | 12 counters, 35 flags; 49 stats each local and online | `feats.h:11-79`; `feats.c:15-25` | shipped |
+| Combat-event hooks and kill credit | 12 wraps attributed by return address; killing-blow attack; 6-s last-hit credit; burn credit | `feat_hooks.c:113-776` | shipped |
+| Match tally and kill list | Per car kills, deaths, place, damage, lives, points; up to 512 kills with attack and second | `feat_hooks.c:351-454` | shipped |
 | Tournament saves | 5 slots: level, drivers, players, difficulty, who played | `profile.c:414-555` | shipped |
-| Mod-character endings | Each mod character's own ending, by its uid | `profile.c:1327-1345` | shipped |
-| Co-op duel ending | The duel winner's ending goes to every seat's profile | `profile.c:1356-1391`; `options.c:15990-16023` | shipped (the doc still calls it a proposal) |
-| Challenge Match rule sets | 7 built-in game types plus up to 24 of the player's own | `battle.c:161-176`, `413-564` | shipped |
-| Custom and Versus Tournament setups | 6 or 8 stages, bosses, roster, lives, sudden death | `battle.h:158-183` | shipped |
-| Host playlist | Up to 16 matches with full rules | `battle.c:652-726` | shipped (newest) |
-| Online identity | 5-byte friend code, 16-byte secret, opt-in to show the name in stats | `profile.c:640-674` | shipped |
-| Test hooks | Teleport, grid scan, camera trace, LA section map, burn, 1-HP computer cars | `feat_hooks.c:622-758` | experimental (environment variables only) |
-| Movies menu with locked entries | Video player under Options > Movies | `docs/PROFILES.md:107-108` | unknown (not checked) |
+| Mod-character and co-op duel endings | A mod character's own ending by uid; the duel winner's ending to every seat | `profile.c:1327-1391`; `options.c:15990-16023` | shipped (doc still says "proposed" for the duel) |
+| Challenge Match rule sets, tournaments, playlist | 7 built-in + 24 own game types; Custom/Versus Tournament stages; 16-match host playlist | `battle.c:161-726`; `battle.h:158-202` | shipped |
+| Online identity | 5-byte friend code, 16-byte secret, opt-in name in stats | `profile.c:640-674` | shipped |
+| Test hooks | Teleport, grid scan, camera trace, LA section map, burn, 1-HP computer cars | `feat_hooks.c:622-758` | experimental (env only) |
+| Movies menu | Video player with locked entries | `docs/PROFILES.md:107-108` | unknown (not checked) |
 
 ## Game knowledge harvested
 
