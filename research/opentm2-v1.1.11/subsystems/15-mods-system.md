@@ -208,8 +208,8 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
   recharge 360 (Sweet Tooth)..1600 (Thumper) frames; max specials 3..5 (character GUIDE `:97,106-107`).
 - AI personality fields, `[ai]` keys (2 bytes each; `mods.c:178-189`): `hunt` +0x7C (at full health; 20 Outlaw..100
   Hammerhead, Mr. Slam, Minion), `hunt_hurt` +0x7E, `attack` +0x80 (0..80 Outlaw), `attack_hurt` +0x82 (hunt + attack
-  ≤ 100, the rest is flee), `hunt_time` +0x86 (300..3600 Hammerhead), `attack_time` +0x88 (300..1800 Mr. Grimm),
-  `flee_time` +0x8A (300..600; most cars 600 ticks), `retaliate` +0x8E (7..100 % of its health one car may take),
+  ≤ 100, the rest is flee), `hunt_time` +0x86 (300..3600 Hammerhead; most cars 600 ticks, character GUIDE `:155`),
+  `attack_time` +0x88 (300..1800 Mr. Grimm), `flee_time` +0x8A (300..600), `retaliate` +0x8E (7..100 % of its health one car may take),
   `pass` +0x90 (0..90); mod limits 0..100 for chances, 150..3600 for times. The mood is re-rolled when its time is
   up, blending from the full-health to the hurt chances.
 - Fire chance: stock cars 35 in a Challenge Match; the game's first computer car always gets 100, whatever its car
@@ -225,7 +225,7 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
 - Load order: level TMS, the cars' TMS, then the level DMD (to 0x80019C40, objects walked by `worldLoadObject`); each
   `arenaLoad<Name>` keeps its section and surface counts in code, not in the files (`ARENA_LOADING.md:45-53`). More
   addresses: `levelFileStem` 8012ABD0, `levelDisplayName` 8012ACB8 ("UNKNOWN LEVEL" for unknown numbers),
-  `arenaLoadSwamp` 80119F4C, `arenaLoadRoofTops` 80119FDC (`src/overrides.json:139,141`).
+  `arenaLoadSwamp` 80119F4C, `arenaLoadRoofTops` 80119FDC (`ARENA_LOADING.md:59`; `src/overrides.json:139,141`).
 - Loaded tables (`mod_arena.c:28-44`): `sessionSettings` 0x8016475C; `aiRouteNodes` 0x801B1DE8 (140 × 24 bytes);
   `aiRouteNodeCount` 0x80180AD8; `startNodeList` 0x801B2B28 (15 s16 nodes, 15 "used" bytes, count at +0x2D);
   `worldSectionGrpFile` 0x801A9848 (6036 bytes); `terrainSectionCount` 0x80180AD4; `worldSurfaces` 0x801B0418
@@ -237,8 +237,8 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
 - GRP tables, [35][35] each: next node s8 at +0x354, next section s8 at +0x81D (`src/vplus/secret_routes.c:26-28`),
   link table at +0xCE6 (`cyburbia.py:462`), speed table at +0x1281 (`docs/SECRET_ROUTES.md:66`); the rest of the 6036
   bytes is not described here.
-- Limits: 140 route points, 35 sections, 225 surfaces, 15 start points (route points 0..14), 4 links per point,
-  3 teleporters, 50 pickups (arena GUIDE `:36,88-95`). The level DMD and the cars share 0x80019C40-0x800CDC54 (737,300
+- Limits: 140 route points, 35 sections, 225 surfaces, 15 start points (any route points, as Holland's list below
+  shows; `mods.c:343`), 4 links per point, 3 teleporters, 50 pickups (arena GUIDE `:36-37,44,88-95`). The level DMD and the cars share 0x80019C40-0x800CDC54 (737,300
   bytes); disc levels are 300-540 KB (`ARENA_LOADING.md:91`; arena GUIDE `:39-40`).
 - Computer cars chase the target inside its section; elsewhere they drive to `next[mine][theirs]`, then into
   `next_section`, taking at each point the link nearest their goal (arena GUIDE `:97-99`). Rules: points ≥ 700 from
@@ -256,7 +256,8 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
 - Level formulas (`ARENA_LOADING.md:81-89`): `weaponFireInterval = (80 - 4*level) >> diff` (decomp
   `round_reset.c:74`); AI strength `3*level` (`ai_route_nodes.c:45`); AI waits `(8 - level)*60`; AI rules keyed on
   levels 3, 5, 6 and 8. **Retail bug:** the two fire timers in `aiMovementUpdate` (800E8F38), `(8 - level)*60 + 180`
-  and `+ 120`, reach 0 or less past level 8, so on Roof Tops a lined-up computer car fired every frame (about 20
+  and `+ 120`, shrink past level 8 and reach 0 or less on levels 10-12 (both on 11 and 12), so on Roof Tops a
+  lined-up computer car fired every frame (about 20
   specials in a row); OpenTM2 treats levels above 8 as 7 inside that call (`mod_arena.c:272-285`;
   `secret_routes.c:118-131`, AI weapon cooldown at AI record +0x82E).
 
@@ -283,8 +284,8 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
   look" (`random_skins` exists); the character guide's 128 KB car-select limit (in-place loading lifts it);
   `ARENA_LOADING.md:34` lists health spot, AI exits and line-up picture as not done; `mod_files.c:11` says
   `<id>~<uid>`, the code uses the fingerprint (`:274`).
-- **Gaps:** no route-reachability, DMD/TMS parsing (only magic and size), shared-object or VRAM checks; nothing reads
-  `bio.txt`, `radar.bmp` or `wide.bmp` (grep); `--new-mod tournament` fails (no tournament `_TEMPLATE`); a custom
+- **Gaps:** no route-reachability, DMD/TMS parsing (only magic and size), shared-object or VRAM checks; nothing uses
+  `bio.txt`, `radar.bmp` or `wide.bmp` beyond `wide.bmp`'s size check (`mods.c:403`; grep); `--new-mod tournament` fails (no tournament `_TEMPLATE`); a custom
   tournament saves a mod arena by list position, which moves when mods are toggled (`ARENA_LOADING.md:34-36`).
 - **Limits that disagree:** a car DMD/TMS may be 16 MB locally (`mods.c:107`), 4 MB online (`mod_files.c:57-58`), and
   must fit ~1.6 MB of high RAM with the match's other mod cars (`mod_cars.c:402-404`). `MODDING.md:367-368` says signed
@@ -303,35 +304,36 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
   display, name and portrait. That avoids touching every per-car switch; true new car types (own special behaviour)
   stay out of reach, as in OpenTM2. Reason to adopt OpenTM2: it already ships this on the PS1 code, with 128 slots and
   online sync.
-- **D7/D8/D10 (imported Head-On Thumper).** Knowledge, high value: wheels, gun positions and special objects are found
+- **D7/D8/D10 (imported Head-On Thumper; Rogue Trip cars).** Knowledge, high value: wheels, gun positions and special objects are found
   by node number, so an imported model must carry the base car's node numbering; the hit box must be set through the
   size fields (+0x48, +0x4E, +0x50, +0x42, +0x46, rollover +0x3E scaled by track width).
 - **F9 (Blender vehicle templates).** Knowledge only: no DMD writer or spec exists in OpenTM2. It gives the export
   requirements: the base car's node tree and numbers, body texture as image 0 (8-bit CLUT, 128×128), colour 0
   transparent, team-paint palette ranges, size limits.
 - **N16 (prototype vehicles).** Knowledge + technique: the parameter list with offsets and safe ranges is a ready spec
-  for a PC prototype-car editor if the PC exe keeps the PS1 stats-block layout. Test first: find a block with +0x48 = 53,
-  +0x3E = 159, +0x3A = 65 (Mr. Grimm). Copy the clamped `{offset, width, value}` patch-list design.
+  for a PC prototype-car editor if the PC exe keeps the PS1 stats-block layout. The roadmap already has the PC stats as
+  fixed numbers in the exe's per-car-type stats switch, so test there: does Mr. Grimm's case write 53 at +0x48, 159 at
+  +0x3E and 65 at +0x3A? Copy the clamped `{offset, width, value}` patch-list design.
 - **N13/F2 (difficulty 1-10).** Knowledge, high value: the built-in difficulty is level-scaled formulas (fire interval
   `(80 - 4*level) >> diff`, strength `3*level`, waits `(8 - level)*60`), per-car AI personality fields and a fire
   chance (35 stock, 100 for the first AI car). A 1-10 scale can set a stand-in "level" plus scaled personality and fire chance.
-- **N4/N15 (AI fixes, stronger AI).** Knowledge: check whether the PC version has the fire-timer bug on levels above 8
+- **N15 (per-level AI notes, harder AI).** Knowledge: check whether the PC version has the fire-timer bug on levels above 8
   (AI firing every frame on Roof Tops); the route rules and the section/exit-point logic explain AI pathing per level.
 - **N17/N18 (prototype levels, level study).** Knowledge + technique, effort XL: the level file set (DMD, TMS, GRP
   6036 B, RMP 6300 B = 225 × 28, PTS ≤ 3360 B = 140 × 24), the record layouts above, the hard-coded per-level values,
   and the loader trick (an unused level number falling into Holland's default case, file names rewritten). The PC
   shares the level stems (`LEVELDB\DEN.TPC`). New geometry needs a DMD writer; start by editing Holland's files.
-- **N12/F1 (online).** Technique: uid + fingerprint identity, the server's order as shared numbering, staged and
+- **Online content sync (no roadmap item yet; would follow D9/F6).** Technique: uid + fingerprint identity, the server's order as shared numbering, staged and
   verified downloads, if the PC mod ever syncs custom cars or levels over DirectPlay.
 - **N14.** Tooling idea: env-driven scripted matches (`TM2PC_TEST_MOD_ARENA`) fit the PC mod's PowerShell tests.
 - **N5/N6.** Knowledge: the radar dot colour is a per-car value; arena sky is one `viewSetBgColor(r, g, b)` call per level.
 - **D5.** Knowledge: name buffers are fixed letter-sprite arrays (overflow overwrote the lives text): length-check names.
-- **F5 (TM1 content).** OpenTM2 plans Crimson Fury, Darkside and Yellow Jacket as characters and TM1 looks as skins
-  (`MODDING.md:213-218`); a community Darkside already exists. Reason to adopt/contribute.
+- **F5 (TM1 content).** OpenTM2's design makes TM1 drivers missing from TM2 (Crimson Fury, Darkside, Yellow Jacket)
+  characters and TM1 looks skins (`MODDING.md:213-218`); a community Darkside already exists. Reason to adopt/contribute.
 
 ## Open questions
 
-1. Does the 1997 PC exe keep the PS1 car stats-block layout (offsets above), so the 15 blocks can be found by value?
+1. Does the 1997 PC exe's per-car-type stats switch write the PS1 car stats-block layout (offsets above)?
 2. Are PC `.DPC` models the PS1 DMD format family, and what 4-byte magic do `.DPC`/`.TPC` start with?
 3. Does the PC data hold `TERRAIN\*.PTS/.GRP/.RMP` equivalents, or are routes and sections inside `LEVELDB` files?
 4. Does the PC version have the level > 8 fire-timer bug?
@@ -342,8 +344,8 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
 
 ## Task checklist for a future session
 
-- [ ] With the PC exe: search its data for the 15 stats blocks using the track-width / rollover / armor signature
-      (`mods.c:147,156-157`); record offsets and whether the layout matches.
+- [ ] With the PC exe: read its per-car-type stats switch for the track-width / rollover / armor values
+      (`mods.c:147,156-157`) as immediates; record the offsets each case writes and whether the layout matches.
 - [ ] If it matches, write a PC "car profile" spec: the 13 stat keys, step height, recharge, max specials and the
       `[ai]` fields, with OpenTM2's safe ranges, as the N16/F2 parameter set.
 - [ ] Hex-dump the first 64 bytes of a PC car `.DPC` and a `LEVELDB\*.TPC` (owner's copy, never committed) and
