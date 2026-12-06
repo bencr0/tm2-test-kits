@@ -59,12 +59,11 @@ adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) 
 ## How it works
 
 ### Patch stack
-- **Patch order:** CMake resets the PSY-Z submodule at every configure and applies `psyz-*.patch` in sorted order. It
-  first deletes the untracked shader files that psyz-30 adds, then applies `sdl-*.patch` to
-  `third_party/psyz/external/SDL` (`CMakeLists.txt:20-63`).
-- **Dependencies:** later patches rewrite earlier hunks (27 edits 20's draw loop; 31 needs 30; 32 needs 19).
-- **GL backend:** it gets stubs only: no depth, banks, blended overlay or dim (psyz-20:59-60, psyz-30:254,
-  psyz-31:75). psyz-19's colours-only call falls back to a whole replacement there (psyz-19:37-40).
+- At every configure, CMake resets the PSY-Z submodule, deletes the shader files psyz-30 adds, applies `psyz-*.patch`
+  in sorted order, then `sdl-*.patch` to `third_party/psyz/external/SDL` (`CMakeLists.txt:20-63`). Later patches
+  rewrite earlier hunks (27 edits 20's draw loop; 31 needs 30; 32 needs 19).
+- The GL backend gets stubs only: no depth, banks, blended overlay or dim (psyz-20:59-60, psyz-30:254, psyz-31:75);
+  colours-only falls back to a whole replacement (psyz-19:37-40).
 
 ### Depth buffer inside painter's order (psyz-20, psyz-24)
 **API.** `Psyz_GpuPushPreciseDepth(xyw, n, depth, bias)` queues one entry per polygon in GP0 order (psyz-20:9-23,
@@ -183,9 +182,9 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   extension, or when it spans more than 1023x511. A taser arc's end just in front of the camera had wrapped into a
   line across the screen (psyz-18:29-34, :66-71).
 - **psyz-23 and psyz-25:** PSY-Z's "flipped texture" +1 texel shift now needs both screen and UV change along an edge
-  (Hong Kong's temple wall). It is applied only when no precise entry is queued, that is to flat 2D, HUD and sprites;
-  Los Angeles' skyline panels had slid a texel. `TM2PC_FLIP_3D=1` restores it, read once: a `getenv` per polygon had
-  cost 50 ms per 4K frame (psyz-23:9-35, psyz-25:7-26).
+  (Hong Kong's temple wall), and applies only to flat 2D, HUD and sprites, not precise 3D (Los Angeles' skyline panels
+  slid a texel). `TM2PC_FLIP_3D=1` restores it; a `getenv` per polygon had cost 50 ms per 4K frame (psyz-23:9-35,
+  psyz-25:7-26).
 
 ### Performance and driver robustness
 - **psyz-26:** vertex, index and transfer buffers are 32 slots. SDL "cycles" only at slot 0. Cycling every flush grew
@@ -264,12 +263,10 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
     (psyz-17:143-148).
   - After a battle every voice is keyed off: the lava burn and engine had looped under the scoreboard
     (`hw.c:185-194`).
-- **TM2 sounds and textures:**
-  - With more than 11 cars or a duplicated type, each car's engine gets its own voice, and far engines drop first
-    (`src/vplus/four.c:191-193`).
-  - Each car can have its own texture bank when the arena VRAM cannot hold the types, a type appears twice, Dark Tooth
-    is present, or a mod car is used (`four.c:163-187`). At most 16 cars (`src/vplus/cars.h:11`). Car select uses
-    banks 124-127 (psyz-21:13).
+- **TM2 sounds and textures:** with more than 11 cars or a duplicated type, each car's engine gets its own voice and far
+  engines drop first (`src/vplus/four.c:191-193`). Each car gets its own texture bank when the arena VRAM cannot hold
+  the types, a type appears twice, Dark Tooth is present, or a mod car is used (`four.c:163-187`); at most 16 cars
+  (`src/vplus/cars.h:11`); car select uses banks 124-127 (psyz-21:13).
 - **Order table:** the slot is the deepest SZ >> shift, with shift 3 = 8 depth units per slot. A car spans about 25
   slots, so a small part and the body share a slot and swap as the car turns: the car-select flicker
   (`src/vplus/precise.c:17-21`). Sky and backdrops are slots 4090-4095. w = 8 units per world unit

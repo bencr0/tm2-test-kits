@@ -51,7 +51,7 @@ is `+0x138` and `+0x4EC`; the state block is `+0x9A` and `+0x68`.
 | F14 | The LA quake's finale end time is kept in a signed byte, so a quake whose lanes finish after frame 107 skips its finale; event `+1` alive, `+6`/`+7` lanes done, `+10` time, finale 20 frames, events 1 and 2 (`docs/VANILLA_PLUS.md:36`, `src/vplus/fixes.c:669-697`) | Level 1 events update `0x4116B0` (records 1-2 of `0xC4` bytes at `0x4F0420`); the bug at `0x41190D`-`0x41194B` | Identical code: `movsx` of byte `+2`, `add al,0x14`, byte store, compare with the time at `+0xA`, clear `+1` | high |
 | F15 | The ricochet bomb hits its own car right after launch, when fired while driving fast (`BALANCE_CHANGES.md:112`, `src/vplus/vplus.c:101-103`); its pool is "n slot pointers, then n shots of 48 bytes, life at +4", 32 in retail (`src/vplus/fixes.c:2933`, `BALANCE_CHANGES.md:46`) | Fire case `0x4427B3`; owner checks `0x44AF7B`-`0x44AF9C` (computer cars) and `0x44B9A9`-`0x44B9CA` (players); pool at `0x4FF8A8` | Same table shape with 10 slots; life starts at 1200 ticks; the owner is skipped only while life > 1195 (AI owner) or > 1020 (player owner), with no distance test | medium |
 | F16 | Weapon hit `sub_800DC65C(hit, kind, sub, amount, dir, shooter)`, hit 6000 and up = a pedestrian; car damage `sub_800E5628(victim id, amount, dir, type, attacker)` (`src/profile/feat_hooks.c:138`, `:193`, `:261`) | Weapon hit `0x415D1C` (`ret 8`); car damage `0x4210E4` | Same argument shapes (four registers plus two or one stack arguments); the pedestrian split at 6000 | high |
-| F17 | PC only: the TM2 PC mod's hooks in this code | `0x43785C`, `0x44229B`, `0x442849`, `0x443C7B`, `0x443903`, `0x44A041`, `0x44A1C3`, `0x44B130`, `0x46C855`-`0x46C8BC` | Read from the patched instructions and the mod's code | high |
+| F17 | PC only: the TM2 PC mod's hooks in this code | `0x43785C`, `0x44229B`, `0x442849`, `0x443C7B`, `0x443424`, `0x44A041`, `0x44A1C3`, `0x44B130`, `0x46C855`-`0x46C8BC` | Read from the patched instructions and the mod's code | high |
 | F18 | PC only: pilot 01's unknown stats fields `+0x44` and `+0xD4`-`+0xD8` | Gun fire `0x443E1E`-`0x443E68`; pickup launch height in `0x444004` | Machine-gun muzzle offset x, y, z = stats `+0xD4`, `+0xD6`, `+0xD8` (x mirrored each shot); launch height = car z + stats `+0x44` + 8 | medium |
 
 ### F1. The tick: PC timers count 60 Hz ticks
@@ -311,6 +311,10 @@ These are OpenTM2's taser reach 80, arc 40, shockwave radius 800 and height 200 
 weaponFireEnergyAttack's PC version (`0x44342C`) switches on the kind in block `+0x0C`:
 
 ```
+004434e6 mov ecx, dword ptr [esi + 9]   ; esi = weapon block
+004434ec sar ecx, 0x18                  ; byte +0x0C: the energy kind
+004434f7 cmp ecx, 0x6b                  ; 107: none
+...
 00443c75 lea eax, [ecx - 0x64]          ; kind - 100
 00443c78 cmp eax, 7
 00443c7b ja 0x12a0060                   ; the TM2 PC mod's handler for other kinds

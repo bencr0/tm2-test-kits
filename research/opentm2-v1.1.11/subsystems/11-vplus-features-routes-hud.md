@@ -156,15 +156,14 @@ Other rules:
 - **Holds.** Some cells have no drivable way: the target is in the street, the pit or D's 7400 level. They become a hold point on the car's own roof, chosen for the longest run-out. Before this, one falling car pulled every chaser off after it (`:253-285`).
 - **Speed edits.** 19 entries change (`:110-126`): 0 on flat crossings, 30 on drops, 40 up a ramp, 80 on two short jumps and 120 on one jump.
 
-**Independent check.** Our own script, outside the archive, re-ran the walk on the shipped Cyburbia tables, parsed as text.
+**Independent check.** Our own script, outside the archive, re-ran the walk on the shipped Cyburbia tables, confirming `docs/SECRET_ROUTES.md:47-48`:
 
-- All 16,002 trips arrive under both tie-break variants.
-- The median trip equals the shortest path, the 90th percentile is 1.212 times it, and the worst is 5.0 times.
-- There are no section loops.
-- Cyburbia has 324 directed links (2 one-way), with lanes {0: 44, 1: 32, 2: 248}.
-- Roof Tops has 131 links. 19 are one-way: jumps, drops, ramps and the pit exit. Its 3 pit points are reachable only by falling, as designed.
+- all 16,002 trips arrive under both tie-break variants, with no section loops;
+- the median trip equals the shortest path, the 90th percentile is 1.212 times it, the worst 5.0 times;
+- Cyburbia has 324 directed links (2 one-way), lanes {0: 44, 1: 32, 2: 248};
+- Roof Tops has 131 links, 19 one-way (jumps, drops, ramps, the pit exit), and its 3 pit points are reachable only by falling.
 
-This confirms `docs/SECRET_ROUTES.md:47-48`. Roof Tops was not simulated, because that needs the retail hasDrop flags.
+Roof Tops was not simulated: that needs the retail hasDrop flags.
 
 ### 4. The per-arena fixes
 
@@ -182,11 +181,7 @@ Retail's routes are unfinished. Every point's section byte is 6, so a car's sect
 
 ### 5. Kill cam, rewind and replays
 
-**Recording** (`src/vplus/killcam.c`):
-
-- Each frame logs each human's pad, steering, easy buttons and throttle (`killcam.c:100-102`).
-- It also logs an FNV-1a hash of the human records (camera bytes masked) and the AI records (`killcam.c:152-160`; `src/vplus/cars.h:28-37`).
-- Every 15 frames the machine is snapshotted, and 10 snapshots are kept (`killcam.c:43-58, 233-250, 814-821`). A snapshot holds the 16 MB guest RAM, scratchpad, CPU, clocks, interrupts, events, timers and registered host blocks.
+**Recording.** Each frame logs each human's pad, steering, easy buttons and throttle, plus an FNV-1a hash of the human records (camera bytes masked) and the AI records (`src/vplus/killcam.c:100-102, 152-160`; `src/vplus/cars.h:28-37`). Every 15 frames the machine is snapshotted, 10 kept: the 16 MB guest RAM, scratchpad, CPU, clocks, interrupts, events, timers and registered host blocks (`killcam.c:43-58, 233-250, 814-821`).
 
 **Kill cam.** It runs when the round ends within 120 frames of a kill (`killcam.c:219-221, 421-440, 482-484, 647-845`):
 
@@ -331,20 +326,18 @@ Risks:
 
 ## Relevance to the TM2 PC mod
 
-| Roadmap ID | Mode | What this slice offers |
-|---|---|---|
-| N17 | knowledge, tooling | Enough format and rules to write `.PTS` and `.GRP` files from scratch. Rule of thumb: "lay out every section so that heading for any of its points works from anywhere in it" (`GUIDE.txt:97-99`). Port the generator method (graph, greedy-convex sections, cost-model tables, trip simulation) as our own MIT-credited tool that emits files. Flat prototypes can reuse a retail level's ground sections, as Cyburbia did. Effort M; PC parity is pending (rosetta pilot 04, H04). |
-| N18 | tooling | Rewrite the `roof_tops_grp.py` readers and run them on the owner's PC `TERRAIN` files for all 11 stems. Record and plot sections, floors, shapes, route graph, starts and speed table. Keep game data local; commit summaries only. |
-| F5, D9 | technique port; maybe data reuse | Suicide Swamp is "the Jet Moto course" (`secret_routes.c:9`); Cyburbia and Roof Tops are TM1 arenas (general knowledge). If the PC files match and the PC game allows computer cars there, OpenTM2's routes could ship as replacement `TERRAIN` files. The fire-timer clamp and New York rules would need exe patches, and the data licence is open. |
-| N13, F2 | knowledge | The level drives AI strength (fire timers, "3 * level"). `ma_ai_rank` shows the technique: change the level the AI reads only during `aiMovementUpdate`. A 1-10 difficulty could map to levels the same way, with lane caps and speed-table values as extra speed controls (note 10, H02, rosetta pilot 02). |
-| N14 | knowledge, technique | Metrics: falls, stalls in VBlanks, mean speed, sections reached, fire requests (`secret_routes.c:127-137`). Trace fields to find on PC: `fixes.c:2871-2878`. The per-frame FNV-1a car hash is a cheap determinism probe (also N12, H08, H10). |
-| N15 | knowledge | Failure modes: walled chutes, little edge run-out, chasing off a roof, the cascade after a falling car. Fixes: hold points, lane caps, the own-roof chase rule. The 62 hill spots list each arena's main areas. |
-| N4 | knowledge | `aiMovementUpdate` (800E8F38) is the per-car update; its PC twin is where to look for the "AI frozen" gate (rosetta pilot 02). |
-| Name tags (built) | technique port | A health bar in the game's colours, distance-scaled size with clamps, culling by draw distance, a lock-on highlight that is never red in team games, and blending between steps for 120/240 fps. |
-| N1, D2, D6 | technique port, knowledge | TEXT SIZE can use the relayout technique: intercept HUD primitives, group by screen region, scale per group, round letters from the bottom. OpenTM2 caps HUD size at 150% (`src/settings.c:132-134`). D2: HUD text colour is a `fontSetColor` tint with 128 neutral, which PC menus must apply (rosetta pilot 05). |
-| N7-N10 | knowledge | The 150-sprite effect pool drops explosions when full; measure the PC pool before adding emitters. |
-| F4 | knowledge | The 0x60-byte view-mode rows (mode 4 = mirror) help rosetta pilot 05 find the PC view table. |
-| Features the mod lacks | adopt OpenTM2 | The kill cam, rewind, replays and split-screen mirrors need whole-machine snapshots of a deterministic runtime. On the PC exe only a death or spectator camera ported from `place_camera` (`killcam.c:1055-1158`) is realistic; the rest argues for H11 and H12 (QUESTIONS C1, D1). |
+- **N17 (knowledge, tooling).** The format and rules suffice to write `.PTS` and `.GRP` files from scratch. Rule of thumb: "lay out every section so that heading for any of its points works from anywhere in it" (`GUIDE.txt:97-99`). Port the generator method (graph, greedy-convex sections, cost-model tables, trip simulation) as our own MIT-credited tool that emits files. Flat prototypes can reuse a retail level's ground sections, as Cyburbia did. Effort M; PC parity is pending (rosetta pilot 04, H04).
+- **N18 (tooling).** Rewrite the `roof_tops_grp.py` readers, run them on the owner's PC `TERRAIN` files for all 11 stems, and plot each level's sections, floors, route graph, starts and speed table. Keep game data local.
+- **F5, D9 (technique port; maybe data reuse).** Suicide Swamp is "the Jet Moto course" (`secret_routes.c:9`); Cyburbia and Roof Tops are TM1 arenas (general knowledge). If the PC files match and the PC game allows computer cars there, OpenTM2's routes could ship as replacement `TERRAIN` files. The fire-timer clamp and New York rules would still need exe patches, and the data licence is open.
+- **N13, F2 (knowledge).** The level drives AI strength (fire timers, "3 * level"). `ma_ai_rank` shows the technique: change the level the AI reads only during `aiMovementUpdate`. A 1-10 difficulty could map to levels that way, with lane caps and speed-table values as speed controls (note 10, H02, rosetta pilot 02).
+- **N14 (knowledge, technique).** Metrics: falls, stalls in VBlanks, mean speed, sections reached, fire requests (`secret_routes.c:127-137`). Trace fields to find on PC: `fixes.c:2871-2878`. The per-frame car hash is a cheap determinism probe (also N12, H08, H10).
+- **N15 (knowledge).** Failure modes: walled chutes, little edge run-out, chasing off a roof, the cascade after a falling car. Fixes: hold points, lane caps, the own-roof chase rule. The 62 hill spots list each arena's main areas.
+- **N4 (knowledge).** `aiMovementUpdate` (800E8F38) is the per-car update; its PC twin is where to look for the "AI frozen" gate (rosetta pilot 02).
+- **Name tags, built (technique port).** Health bar in the game's colours, distance-scaled size with clamps, culling by draw distance, a lock-on highlight never red in team games, blending between steps for 120/240 fps.
+- **N1, D2, D6 (technique port, knowledge).** TEXT SIZE can reuse the relayout: intercept HUD primitives, group by screen region, scale per group, round letters from the bottom. OpenTM2 caps HUD size at 150% (`src/settings.c:132-134`). D2: HUD text colour is a `fontSetColor` tint with 128 neutral, which PC menus must apply (rosetta pilot 05).
+- **N7-N10 (knowledge).** The 150-sprite effect pool drops explosions when full; measure the PC pool before adding emitters.
+- **F4 (knowledge).** The 0x60-byte view-mode rows (mode 4 = mirror) help rosetta pilot 05 find the PC view table.
+- **Features the mod lacks (adopt OpenTM2).** The kill cam, rewind, replays and split-screen mirrors need whole-machine snapshots of a deterministic runtime. On the PC exe only a death or spectator camera ported from `place_camera` (`killcam.c:1055-1158`) is realistic; the rest argues for H11 and H12 (QUESTIONS C1, D1).
 
 ## Open questions
 
