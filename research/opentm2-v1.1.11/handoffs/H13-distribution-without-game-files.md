@@ -90,8 +90,9 @@ decide on, not a decision already made.
   - **b** a game file, unchanged;
   - **c** a game file the mod changed (the exe, data files);
   - **d** made from game files (texture banks, level renders, screenshots, converted levels);
-  - **e** other companies' content (vehicles converted from Head-On, Harbor City or Rogue Trip; TM1 cars such as the
-    `DS` and `CF` car files of [pilot 06](../rosetta/06-car-slots-and-car-files.md) F21);
+  - **e** content from other games (vehicles converted from Head-On, Harbor City or Rogue Trip, which belong to other
+    companies; TM1 cars such as the `DS` and `CF` car files of [pilot 06](../rosetta/06-car-slots-and-car-files.md)
+    F21, from a game the player may not own);
   - **f** third-party tools and their licences (dgVoodoo2, ReShade and shader packs, Real-ESRGAN);
   - **g** personal data (registry exports, logs, paths, hardware details).
 - [ ] Give each class an action: ship as is; ship as a patch against the player's own file; build on the player's PC

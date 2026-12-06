@@ -17,8 +17,9 @@ The features in scope, as the mod has them today:
 
 - **COLORS page:** six-digit colour codes per level for sky, background, fire, freeze and purple glow, wall glow,
   tunnel lamp and lamp flicker, lava glow and surface, fire sprites, frozen and burning cars, CRT phosphor and
-  scanline, and HUD text. Each row has TINT or HUE SWAP, an ORIGINAL value, presets (NEON, BLOOD MOON, ICE, TOXIC and
-  more), COPY TO ALL LEVELS and RESET ALL. Colours stay local online.
+  scanline, and HUD text. Every row has an ORIGINAL value; three rows (lava surface, fire sprites, HUD text) also
+  offer TINT or HUE SWAP. The page has presets (NEON, BLOOD MOON, ICE, TOXIC and more), COPY TO ALL LEVELS and RESET
+  ALL. Colours stay local online.
 - **GLOW FX:** HEAT GLOW (fire lights nearby cars, walls and ground), glowing fire sprites, TUNNEL ALWAYS LIT, LAMP
   OUTAGES and FIRE FLICKER.
 - **Time of day:** the TIME page (DAY/NIGHT, TIME, FREEZE TIME, DAY LENGTH, SUN SHADE), per-level default times, and
@@ -41,7 +42,7 @@ The features in scope, as the mod has them today:
 - **An open renderer.** In OpenTM2 a tint or a CRT pass is ordinary C or shader code, not an x86 code cave (an
   assessment). OpenTM2 also has a depth buffer, which the mod wants for soft fire light.
 - **Only the official build reaches OpenTM2's players.** Its lobby refuses a machine whose exe hash differs
-  (`src/net/lobby.c:93-96`, `:721-723`), and the master server lists only servers of the same build
+  (`src/net/lobby.c:93-114`, `:721-723`), and the master server lists only servers of the same build
   (`src/net/master.h:10`). A private fork plays only with copies of itself.
 - **It tests a strategy trigger.** The strategy reconsiders adoption only if "a one-feature pilot ... takes clearly
   less chain time than the same feature took in the PC exe"
@@ -150,7 +151,7 @@ checklist picks one or more of them.
 | HEAT GLOW, FIRE FLICKER, fire light on walls and ground | Fire positions read from the effect-sprite pool (150 sprites of 48 bytes; `src/vplus/interp.c:83-86`; when it is full, new explosions are skipped, `src/vplus/killcam.c:692-696`); light added per polygon (L), or a screen-space pass that uses the depth buffer for soft circular pools (XL) | Local only | L-XL |
 | CRT FILTER, CRT STYLE, B&W FILTER, LIGHT CRT | A new PSY-Z present pass after psyz-29/30/31, `[video]` keys and an Options > Video row | Local only | M |
 | TEXT SIZE (menus, messages) | Menus are already drawn sharp at window size (moot); message text as a group of the adaptive HUD (`src/vplus/hud_layout.c:47-180`); HUD size exists at 50-150% (`src/settings.h:45`) | Per player | S-M |
-| HUD TEXT colour | A per-player `[hud]` key; the tint applied where the HUD's font colour is set (`fontSetColor`, 128 neutral; `src/vplus/vplus.h:116-117`) | Per player | S-M |
+| HUD TEXT colour | A per-player `[hud]` key; the tint applied where the HUD's font colour is set (`fontSetColor`, 128 the font's own colour: `src/vplus/hud_styles.c:622`; the colour saved and put back: `src/vplus/vplus.h:116-117`) | Per player | S-M |
 | Name tags | Extend world marks with the mod's two lead features: an occlusion test and the away state; leave OpenTM2's markers as they are | The away state needs a small network addition | S-M (occlusion); M (away state online) |
 | DEBUG pages, GOD MODE, CHEATS | Offline-only Options pages; cheats as host wraps; OpenTM2's test cheats as rows (`src/vplus/fixes.c:2796-2975`); the game's own codes already pass through (`src/runtime/input.c:337-341`) | Refused online; UNRANKED tag (`src/ui/options.c:453`) | M |
 | FX Studio reactive effects | ReShade on OpenTM2 (untested; H09) fed by an event bridge built like `rumble.c` (`src/vplus/rumble.c:100-156`) | Local only; read-only | M-L |
@@ -161,8 +162,8 @@ checklist picks one or more of them.
 - [ ] **Zone data.** Check whether PC and PlayStation levels share coordinates. [Pilot 04](../rosetta/04-levels-and-routes.md)
       found the same `TERRAIN` route files, with Holland matching value for value. If they do, the mod's per-level
       tunnel zones and default times carry over as data.
-- [ ] **Game-changing rows (G).** Confirm each is refused online and marks a match UNRANKED, as OpenTM2's rows do
-      (`src/ui/options.c:453`).
+- [ ] **Game-changing rows (G).** Confirm each is refused online, as the mod's cheats are today. A G row that ever
+      runs online must mark the match UNRANKED, as OpenTM2's game-type rows do (`src/ui/options.c:452-453`).
 - [ ] **Name tags.** Write the design of the two contributions:
   - an occlusion test: reading the depth buffer back is costly, so compare a line-of-sight test on the arena's section
     and surface data, or the car's drawn state, and record the cost of each;
@@ -229,8 +230,9 @@ checklist picks one or more of them.
   apart because that code ran inside the game step (`src/vplus/port_config.c:115-123`). Keep every display feature in
   the renderer.
 - **Random numbers.** Drawing a view can consume the game's random numbers ([subsystem 04](../subsystems/04-rendering-core.md)).
-  A display feature must never call the game's `rand()`, and OpenTM2 also avoids its host random numbers where a pick
-  must match on every machine (`src/music/music.c:229`).
+  A display feature must never call the game's `rand()`. OpenTM2 even keeps a local-only pick off the shared random
+  sequence: the mod-arena music is drawn from the clock, not from `SDL_rand`, whose online sequence must stay the same
+  on every machine (`src/music/music.c:229`).
 - **The Original preset must stay exact.** Every ported option defaults to the original look (value 0 is the original,
   `src/vplus/vplus.h:89`). Balance rules are always on online (`README.md:25-26`; `src/vplus/vplus.c:306-308`), so a
   visual option never goes into a balance category.

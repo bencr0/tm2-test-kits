@@ -23,7 +23,7 @@ one ready to build. Deliver three things:
   teams and Survival (`src/profile/battle.h:10`; `docs/CUSTOM_BATTLE.md:33-39`; `src/profile/battle.c:161-176`). It
   also has 3-4 player split screen and up to 16 cars (`README.md:19-21`; `src/vplus/four.c`).
 - **What the original game already has.** Its two-player Deathmatch is settings mode 4: two players and no computer
-  cars; a death ends the round, the round restarts, and the code keeps a tally
+  cars (OpenTM2, `src/vplus/fixes.c:3366`); a death ends the round, the round restarts, and the code keeps a tally
   ([pilot 08](../rosetta/08-players-cars-and-match-rules.md) F7, F9, F11). The stock PC game has one local player, so
   mode 4 survives only in its code. The mod's two-player mode comes close: its option `0x129C000` set to 1 removes the
   computer cars, and 2 makes the match co-op mode 2 (pilot 08 F16); whether option 1 runs mode 4's rules is not traced.
@@ -43,7 +43,7 @@ one ready to build. Deliver three things:
   online kill-goal mode.
 - **OpenTM2 documents the rules in detail:** respawns at the start point farthest from other cars, kill credit,
   suicides, and the last hitter within 6 seconds (`docs/CUSTOM_BATTLE.md:170-266`; `src/vplus/fixes.c:1868-1878`,
-  `:2414-2511`). That saves design time, even though its code does not port.
+  `:2414-2500`). That saves design time, even though its code does not port.
 
 ## Inputs to read first
 
@@ -57,7 +57,7 @@ one ready to build. Deliver three things:
    mode's rules), `:379-404` (Survival's boss), `:504-560` (16 cars); `docs/CUSTOM_TOURNAMENT.md:1-54`.
 6. OpenTM2's code: `src/profile/battle.h:9-120` (the game type and the match settings), `src/profile/battle.c:161-176`
    (the 7 built-in game types), `src/vplus/fixes.c:1868-1878` (a lost life without a round restart), `:2414-2475` (the
-   round-end event filter), `:2477-2511` (the start point farthest from the others), `:3248-3458` (computer cars with
+   round-end event filter), `:2472-2500` (the start point farthest from the others), `:3248-3458` (computer cars with
    lives; `:3444` restarts one with `aiCarStart`), `src/vplus/hill_spots.c:1-97`, `src/vplus/four.c:1-30`,
    `:355-445` (players 3-16, views), `src/vplus/humans.c:1-60` (every player's input; hybrid build only),
    `src/profile/feat_hooks.c:351-454` (the match tally and kill list).

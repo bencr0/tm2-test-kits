@@ -33,7 +33,10 @@ No session contacts anyone. The owner sends, files or posts, if they choose to.
   ([pilot 06](../rosetta/06-car-slots-and-car-files.md) F6, F7).
 - **OpenTM2 wants a model tool.** Its skin guide says: "A converter from common 3D formats is planned; until then a
   new model needs a tool that writes the game's DMD format" (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`). The PC model
-  file is the PlayStation model layout with another magic word, so the mod's converters are close to that tool.
+  file keeps the PlayStation model's header layout under another magic word (pilot 06 F6), and OpenTM2's own Santa
+  converter copies the PC file's nodes as they are but rewrites its primitives into the PlayStation's form
+  (`tools/art/santa.py:11-15`; [subsystem 07](../subsystems/07-assets-disc-uibuild.md)). So the mod's converters are
+  close to that tool, not the same thing.
 - **It is cheap and helps under every strategy option** ([STRATEGY.md, option D](../STRATEGY.md#option-d-collaborate-with-the-opentm2-author)).
 
 ## Inputs to read first
@@ -92,15 +95,20 @@ No session contacts anyone. The owner sends, files or posts, if they choose to.
       from that base; texture files "TCPM", version `0x43`, count at `+0xC` ([pilot 06](../rosetta/06-car-slots-and-car-files.md)
       F6, F7). Say what is still open: the other fields of the 16-byte `.TPC` header and the meaning of flag bit 4.
       Facts only, no game data.
-- [ ] **PC-only rules OpenTM2 may want.** The difficulty's speed and handling percentage, 75/120/140 per difficulty
-      ([pilot 02](../rosetta/02-ai-and-difficulty.md) F3); timers counted in 60 Hz ticks, three per PlayStation frame
+- [ ] **PC rules OpenTM2 does not document.** The difficulty's speed and handling percentage, 75/120/140 per difficulty
+      ([pilot 02](../rosetta/02-ai-and-difficulty.md) F3; found in the PC exe, but whether the PlayStation game has it
+      too is unknown, so never call it PC-only); timers counted in 60 Hz ticks, three per PlayStation frame
       ([pilot 03](../rosetta/03-weapons-and-specials.md) F1); no "can't be seen" AI throttle (pilot 02 F13); a
-      player's bullet lives 15 frames on the PC against 12 (pilot 03 F12); one teleporter height, 544 against 520
-      ([pilot 04](../rosetta/04-levels-and-routes.md)). Mark each as a static finding, not yet checked in game.
+      player's bullet lives 15 frames on the PC against 12 (pilot 03 F12). Offer one open difference as a question, not
+      a rule: Holland's teleporter landing height, 544 in the PC exe against 520 in OpenTM2's `clone_arena.py`, either a
+      PC change or a slip in that script ([pilot 04](../rosetta/04-levels-and-routes.md) F9). Mark each as a static
+      finding, not yet checked in game.
 - [ ] **Model tools.** With Session B, list which converter code is the owner's to offer (its own code, its
-      dependencies, their licences). Describe a model writer for the game's model layout: the PC "DCPM" layout with the
-      PlayStation magic "DXSP" (pilot 06 F6). Offer it as code each player runs on their own files, for OpenTM2's
-      planned converter (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`).
+      dependencies, their licences). Describe a model writer for the game's model layout: the PlayStation "DXSP"
+      header, whose layout the PC "DCPM" header keeps (pilot 06 F6), and primitives in the PlayStation's own form, which
+      differ from the PC's (OpenTM2 rewrites the PC's billboard primitives into a 36-byte form,
+      `tools/art/santa.py:11-15`). Offer it as code each player runs on their own files, for OpenTM2's planned converter
+      (`assets/mods/skins/_TEMPLATE/GUIDE.txt:82`).
 - [ ] **Texture pipeline.** Describe the Real-ESRGAN upscaling pipeline for OpenTM2's 208 HD texture slots
       (`src/vplus/hd_textures.c:1-13`; patch psyz-19). The pipeline only: the upscaled banks are made from the game's
       files and cannot be shared. Check the licences of Real-ESRGAN's code and of the model weights used.
@@ -171,8 +179,8 @@ so your notes saved us a lot of work. Thank you; we credit OpenTM2 wherever we u
 
 Things we could share, if they are useful to you:
 - the PC version's model and texture containers (headers and relocation);
-- PC-only rules, such as the difficulty's speed and handling percentage (75/120/140);
-- a writer for the game's model format, for your planned 3D converter;
+- PC rules your notes do not cover, such as the difficulty's speed and handling percentage (75/120/140);
+- our car converters (they write the PC's model files), as a start for your planned 3D converter;
 - a short list of bug reports and doc fixes from reading v1.1.11.
 
 Two questions, if you have a moment:
@@ -202,7 +210,8 @@ Two questions, if you have a moment:
 
 - **Outward-facing steps are the owner's.** A session never opens an issue, a pull request, a Discord message or an
   email ([handoff rules](README.md#rules-for-every-handoff)).
-- **Stale facts.** OpenTM2 ships several versions a day; a bug found in v1.1.11 may be fixed already.
+- **Stale facts.** OpenTM2 ships new versions almost daily (23 versions in the 15 days to v1.1.11, two on
+  2026-12-04); a bug found in v1.1.11 may be fixed already.
 - **Offering what is not the owner's.** Converter code may embed third-party code; converted vehicles belong to other
   companies; Real-ESRGAN's weights have their own licence; FX Studio bundles third-party shaders with their own
   licences.
