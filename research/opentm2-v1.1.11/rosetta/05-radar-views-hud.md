@@ -628,8 +628,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   adds the frame time `[0xA81C48]` to its timer (`+0xE`) and acts only when the timer passes its period (`+6`). Mode 2
   (`0x4A0B08`) picks a random frame and mode 3 (`0x4A0B7C`) a weighted random one. Modes 0-2 then reset the timer;
   mode 3 does not (its only write to `+0xE` is the add at `0x4A0B97`), so once its period has passed it draws on
-  every step until the 16-bit timer wraps. The period helper `0x4A0C1C`, which modes 0-2 call, also draws `rand()` for a random period when its range
-  is wider than 1 (`0x4A0C3A`, `0x4A0C6F`).
+  every step until the 16-bit timer wraps. The period helper `0x4A0C1C`, which modes 0-2 call, also draws `rand()`
+  for a random period when its range is wider than 1 (`0x4A0C3A`, `0x4A0C6F`).
 - **Why the count is probably the same on every PC.** During a battle `[0xA81E30]` is 1 (set by `0x4A1494` at
   `0x46C73D`, cleared by `0x4A1488` at `0x46CA4E`). After each walk, the loop at `0x4A104B`-`0x4A10F0` steps every
   registered animation (`0xA81C9C`, count `[0xA81E2C]`) that the walk did not reach, with the same flags. So each
