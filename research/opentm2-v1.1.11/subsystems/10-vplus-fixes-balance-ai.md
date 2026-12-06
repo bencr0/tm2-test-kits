@@ -388,7 +388,7 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
 4. Where does the first computer car's fire_chance of 100 come from, and does it apply in tournaments?
 5. Does the PC version keep the in-range damage gate, the per-tick ammo refill and the divide-by-4 rule?
 6. Does the PC aiMovementUpdate use the same (8 − level) timers?
-7. Which levels are 1, 2 and 9?
+7. Does anything use level 9 (an empty slot in OpenTM2's arena table)?
 8. Can the decomp documents cited in the comments (AI_VS_AI.md, CAR_STATS.md, BALANCE.md) be obtained?
 9. Has `la_quake_finale` ever been verified in play?
 10. Does clearing the control block stop driving, or does the drive block (+0x448) refill it each tick?
@@ -398,7 +398,7 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
 - [ ] 1. Get the TM2-Decomp sources (URL in `.gitmodules`; the archive has no git metadata). Read the `portBalance` readers, ai_steps.c near lines 526 and 1451, and the readers of settings +36.
 - [ ] 2. In the TM2 PC mod's executable, find aiMovementUpdate, aiUpdateMood, aiWeaponFireDecide, carApplyDamage and aiCarShouldUpdate. Use the 0x854/0x814 strides and the (8 − level)·60 constants as signatures.
 - [ ] 3. Map the PC AI record and check it live: mood, in-range flag, HP, weapons.
-- [ ] 4. Prototype N4: a DEBUG-menu toggle that skips AI updates (fallback: zero the control block each tick).
+- [ ] 4. Prototype N4: make the existing DEBUG freeze rows skip AI updates (fallback: zero the control block each tick).
 - [ ] 5. Prototype N13/F2: map 1-10 onto the fire-timer offset, fire_chance, hunt/attack chances, hunter count and AI HP, starting with the timers.
 - [ ] 6. N14: log damage at carApplyDamage and a per-step AI trace (position, route node, mood, HP).
 - [ ] 7. N16/F9: write a per-car stats INI with OpenTM2's offsets and safe ranges, and check each field on PC.

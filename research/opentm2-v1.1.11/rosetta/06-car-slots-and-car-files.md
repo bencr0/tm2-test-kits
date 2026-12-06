@@ -545,6 +545,9 @@ records; their meaning was not checked.
   `0x50F8F4` (F18) have no direct callers of their accessor; the record bytes `+7`-`+0xB` at `0xE1B000`.
 - **The `.bss` raw data.** In this exe `.bss` has file bytes (a copy of runtime data, such as the extended records and
   the `RC_` names). Scans of raw values report false hits there. This pilot used relocated operands instead.
+- **Hook artifacts in relocation scans.** A plain relocation scan of `0x626000`-`0x9F7000` (`match_refgaps.py`) also
+  reports "references" at `0x9700B2`-`0x9E6D2F`. They are the mod's `call`/`jmp` displacements sitting on relocated
+  positions (for example `0x0099C566` at `0x4753B6`), not addresses. `cars_cleanrefs.py` drops and lists them.
 
 ## What this means for the roadmap
 
@@ -616,5 +619,6 @@ does not contain the exe. They read the exe named on the command line and never 
 | `cars_swscan.py EXE 0xe` | F3: the eleven switches |
 | `cars_sdis.py EXE 4753a4 0x6e0` | F4: the session loader, with strings |
 | `cars_relocs.py EXE 4753b5` | F5: the overwritten operand in the model-buffer hook |
+| `cars_cleanrefs.py EXE 626000 9f7000 0x10000` | F5: the two buffer gaps, 1,200,000 and 2,800,000 bytes |
 | `cars_relocs.py EXE 4852ac 4852e0` | F15: the six operands of the replaced ending block |
 | `weap_ptrtab.py EXE 4e8024 14` | F14: the CAR INFO picture table |

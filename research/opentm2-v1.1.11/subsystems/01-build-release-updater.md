@@ -238,7 +238,7 @@ All addresses are PS1 `SCUS-94306` (retail layout); none are PC-exe addresses.
 | Tick counter | u16 at `0x8017EBF8`: the ticks the game measured per frame | `src/main.c:285-287` |
 | Pad word | `8014A31C` PadDecode. The decoded word is the raw active-low halfword inverted and byte-swapped: bit 0 L2 .. bit 7 Square, bit 8 Select .. bit 15 Left | `src/main.c:164-171`; `src/overrides.json:8` |
 | Humans | `humanCarTotal` at `0x80181014`; a human car record is `0x814` (2,068) bytes, two in retail at `0x80187B10` | `src/main.c:303`; `src/vplus/cars.h:23`; `src/rebase.json:5-10` |
-| Car records | The cars' state is `0x80187B10-0x8018D674` | `src/main.c:297` |
+| Car records | `0x80187B10-0x8018D674` is hashed per frame as "the cars' records and the rand state" | `src/main.c:289-297` |
 | Car-pair tables | Five 15x15 tables: `0x8018D674` (12 B), `0x8018E100` (4), `0x8018E484` (12), `0x8018EF10` (2), `0x8018F0D4` (4), ending `0x8018F458` | `src/main.c:308-317` |
 | Packet buffers | `renderView0Frames` `0x8018118C`: six `0x80` records (views 1-2, mirror), +4 start, +8 cursor, +0xC end | `src/main.c:244-255` |
 | Noisy RAM | Sound pool/libsnd `0x17F400-0x180300`, libspu `0x17E100-0x17E200`, `0x1A5200-0x1A5B00`, stack bottom `0x1FE000-0x200000` | `src/main.c:325-330` |
@@ -247,9 +247,9 @@ All addresses are PS1 `SCUS-94306` (retail layout); none are PC-exe addresses.
 | HUD/radar arrays | `hudPlayerRecords` `0x801828F0` (2x1,900 B), `hudRadars` `0x801837C8` (2x880 B), radar arrow prims `0x80182308..`, `viewModeTable` `0x8017EC44` (864 B) | `src/rebase.json:117-201` |
 | AI entry points | AiCarDrive `800E7EDC`, AiMovementUpdate `800E8F38`, AiUpdateMood `800E8A84`, AiShouldChaseDirect `800EBB74`, AiNearSectionEdge `800F02D0`, AiFollowRouteTarget `800F7D54`, StartNodePick `800F636C`, AiFireDecide `80103CA0`, AiCarShouldUpdate `8011B7D8`, AiCarDamageUpdate `8011BBD4` | `src/overrides.json:3-128` |
 | Level hooks | LevelDmdFileName `8012A998`, LevelTmsFileName `8012AA5C`, WorldWarpsSetup `80115310`, WorldFallLimitZ/DeathZ `8011EC0C`/`8011ECC4` | `src/overrides.json:83-84,146-149` |
-| View-dependent simulation | Retail skips "unseen" AI updates; `rand()` per radar per car; mines, flames and lightning tick per drawn view; HUD settings written into game memory | `docs/HARDENING.md:47-50` |
-| Engine limits | 14 characters; car type = `type >> 4` (16 types); 15 opponent slots / 12 opponent cars; 8+3 arenas; 3 hills; pickups 32/50; 15 start points; AI loops capped at 9/11/13; retail AI damage update returns for computer car 9+ | `docs/HARDENING.md:24,62-69` |
-| Disc formats | PS1 needs `.cue/.bin` (Mode 2 XA plus CD audio); the PC disc is data only; a PC install is found by `TM2.EXE` | `docs/FIRST_RUN_SETUP.md:9-12` |
+| View-dependent simulation | Retail skips the AI updates of "unseen" cars, which depends on the local cameras (#18). The game's draw functions `streaksDraw`/`weaponArcsDraw` tick mines and flames and deal lightning damage per drawn view (#19). #17 and #20 are the port's own | `docs/HARDENING.md:47-50` |
+| Engine limits | From an audit of the port's C (several mirror retail data): 14 characters; car type = `type >> 4` (16 types); 15 opponent slots / 12 opponent cars; 8+3 arenas; 3 hills; pickups 32/50; 15 start points; loops capped at 9/11/13 computer cars | `docs/HARDENING.md:3,62-69` |
+| Disc formats | PS1 needs `.cue/.bin` (Mode 2 XA plus CD audio); the PC disc is data only. The doc names the PC install as the folder with `TM2.EXE`, but the code takes any readable disc or folder without `SCUS_943.06` | `docs/FIRST_RUN_SETUP.md:9-12`; `src/runtime/setup.c:125-133` |
 | PC art | `LEVELDB/*.TPC` vs PS1 `TMS/*.TMS`; `HONGKONG.TPC` (388 images) has no PS1 twin by name; `CARCARDS` only on PC; 108 PC arena textures are the PS1 picture at 2x; no car texture is sharper | `docs/FIRST_RUN_SETUP.md:44-50,76-84` |
 
 ## Quality, maturity and risks
@@ -316,9 +316,9 @@ none is marked fixed, even though later code clearly handles several (16 cars, o
 - **F3/F4 freezes online (knowledge + technique, M, medium/low confidence).** Port the freeze watchdog externally: the
   PowerShell kit reads a frame counter each second, logs `FROZEN` after 10 s and takes a dump. Copy the pacer's
   "resync, don't catch up" rule after a stall (`src/main.c:442-443`), which matters for Alt-Tab. Hypothesis for F4:
-  the shared engine runs simulation that depends on the view (HARDENING #17-19), and OpenTM2 had to force the draw
-  distance online, so a far camera on one PC may change game state on that PC only. Test it with per-frame car-state
-  hashes on both PCs.
+  retail code runs simulation that depends on the view (HARDENING #18-19), and OpenTM2 had to force the draw distance
+  online, so a far camera on one PC may change game state on that PC only. Test it with per-frame car-state hashes on
+  both PCs.
 - **N4 opponent AI freeze (knowledge, M).** The wrap points AiCarDrive, AiMovementUpdate, AiFireDecide and
   AiCarShouldUpdate are where OpenTM2 gates AI. Find their PC equivalents through the rosetta work (H03) and gate those
   for "freeze" and "no driving".

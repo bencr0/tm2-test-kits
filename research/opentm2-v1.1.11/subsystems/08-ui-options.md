@@ -266,20 +266,20 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 ## Quality, maturity and risks
 
 - **One 20k-line monolith.** File-wide static state and about 70 actions. It works, but it is hard to extract.
-- **Docs drift, 8 items:**
+- **Docs drift, at least 8 items:**
   1. The header (`:1-17`) still calls Mods "not made yet".
-  2. `docs/OPTIONS.md:28` misses Mod Skins in Random and the mod lists.
+  2. `docs/OPTIONS.md:28` misses Mod Skins in Random (of the Mods page it names only Mod Cars in Random and "each mod's switch by kind").
   3. OPTIONS.md:37 shows two binding columns; the code has three.
   4. Jump safety is 150 ms in the docs and 250 ms in the code (`:1000`).
   5. The docs miss the Uncapped frame rate and PHOTO MODE.
   6. `docs/MENUS_PLAN.md:153-162` says Load and Custom are not made.
   7. The SOON rows (`docs/OPTIONS.md:39`) are now only Duplicate cars.
   8. `docs/MENUS_PLAN.md:120` says `carsel_stats` where `src/vplus/vplus.c:76` says `carinfo_stats`.
-- **Draw distance.** `src/settings.h:52` says 4800/6000/8000; `docs/OPTIONS.md:32` says 16000/32000, which only the hybrid build uses (`src/vplus/fixes.c:1476-1494`).
+- **Draw distance.** `src/settings.h:52` says 4800/6000/8000, the values without the decomp's far distance; `docs/OPTIONS.md:32` and the INI comment (`src/settings.c:234`) say 16000/32000, which the hybrid build uses through `portFarDistance` (`src/vplus/fixes.c:1476-1494`). `docs/HYBRID.md:23` calls the hybrid the play build, so the docs match what players run and `settings.h` is the stale one.
 - **Platform.** The fiber exists on Windows only (`src/ui/menu_fiber.c:54-60`).
 - **Sound timing is fragile.** Direct SPU writes depend on the game's VBlank keying, and the comments record sounds being cut (`:10800-10806, 13436-13447`).
 - **Missing sources.** The knowledge cites decomp documents (`SIXTEEN_CARS.md`, `TOURNAMENT_PASSWORDS.md`, `CAR_STATS.md`, `SURVIVAL.md`) that are not in the archive.
-- **Not verified here.** The car order is inferred, the HUD defaults were not checked, and about a third of the file is unread.
+- **Not verified here.** The HUD defaults were not checked, and about a third of the file is unread.
 
 ## Relevance to the TM2 PC mod
 
