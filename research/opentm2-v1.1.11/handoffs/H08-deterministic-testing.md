@@ -50,8 +50,8 @@ driver, while state hashes do not.
 - It is careful: read-only memory except documented DEBUG bytes, a test lock, the game's registry keys exported and
   restored with an MD5 check, the exe's MD5 checked before every launch.
 - Its own comments record the flaky spots: a first key sometimes missed after launch (about 2 runs in 15), a key lost
-  during a menu walk, a desktop notification over the window that stopped a part, and a closed laptop lid that froze
-  the picture while the game ran on (the `LiveCheck` step was added for it). Keys only work while the game window is in
+  during a menu walk, a desktop notification over the window that stopped a part, and a dark screen that froze the
+  picture while the game ran on (the `LiveCheck` step was added for it). Keys only work while the game window is in
   front.
 
 **What the PC exe offers a test mode** (x97n test-kit exe, static, not yet checked in game):
@@ -61,7 +61,7 @@ driver, while state hashes do not.
 | Fixed seed | `rand()` `0x4899C2` and `srand()` `0x4899E6` are the C library generator; `srand` is called with the clock (`0x493038`) at `0x457574`, `0x457780` and `0x457C99`; the seed lives at `[0xC85BC0] + 0xC` ([pilot 05](../rosetta/05-radar-views-hud.md) F1) |
 | Fixed time step | The tick getter `0x4931D4` returns `[0x4E8300]`; the frame function sets it to 60 / fps (at least 1); the mod's frame-rate code writes `[0x4E8300]` and `[0x4E8304]` itself (for example at `0x12C7D55`-`0x12C7D5F`); the mod's tick hook `0xE13200` returns 0 ticks while `[0x510DC4]` is set; the match clock is `0x58A944` ([pilot 03](../rosetta/03-weapons-and-specials.md) F1, [pilot 08](../rosetta/08-players-cars-and-match-rules.md) F9) |
 | State to hash | 8 player records of `0x898` bytes from `0x5030A8`; computer-car records of `0x880` bytes from `0xE2110C` (count `0x50C2B0`); the five car-pair tables `0x50C2C8`-`0x50E0AB`, the same set OpenTM2 hashes ([pilot 08](../rosetta/08-players-cars-and-match-rules.md) F1, F2, F4) |
-| Inputs | The input-read function is not located yet. The game imports `DirectInputCreateA`; the per-car key bytes sit at player record `+0xD3` (view), `+0xD4`, `+0xD6` (radar), `+0xD7` ([pilot 05](../rosetta/05-radar-views-hud.md) F9, F12) |
+| Inputs | The input-read function is not located yet. The game imports `DirectInputCreateA`; the per-car key bytes sit at player record `+0xD3` (next view), `+0xD4` (direct view), `+0xD6` (radar), `+0xD7` (weapon list) ([pilot 05](../rosetta/05-radar-views-hud.md) F9, F12) |
 | Cheats | Car damage `0x4210E4` (victim, amount, direction, type, attacker); `carDestroyed` `0x45A39C`; health at player `+0x1D8` and computer car `+0x58C`; the won flag `0x502F94` ([pilot 03](../rosetta/03-weapons-and-specials.md) F16, [pilot 08](../rosetta/08-players-cars-and-match-rules.md) F6, F8) |
 | Hazards | The scene walk culls by camera depth and steps random animations in visibility order (pilot 05 F17); the radar draws random numbers by car heights (F2, F3); some timers count frames, not ticks, so the frame rate changes them ([GAME_KNOWLEDGE](../GAME_KNOWLEDGE.md) section 2) |
 
@@ -183,7 +183,7 @@ driver, while state hashes do not.
 |---|---|---|
 | Reruns after a missed key, a lost focus, a notification or a dark screen | Mostly gone in battle | The tape is read inside the game; no window focus is needed |
 | A failure is found by eye, then reproduced by hand | The first differing frame and field are printed | Faster diagnosis should cut fix rounds (1.8 today; a guess: 1.2-1.4) |
-| A part runs in real time with a person-free but focus-bound PC | Unattended; possibly faster than real time | The fast mode's speed-up is unknown until item 20 measures it |
+| A part runs in real time and needs the game window in front | Unattended; possibly faster than real time | The fast mode's speed-up is unknown until item 20 measures it |
 | ORIGINAL rows checked by screenshots and eye | Checked by state hashes and pixel-exact images | Regressions show up as a diff, not as an impression |
 
 A rough guess for planning: 20-60 minutes saved per build on average, most of it from fewer fix rounds and reruns.

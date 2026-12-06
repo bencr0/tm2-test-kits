@@ -22,7 +22,7 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
 - **OpenTM2 and the decomp document the PlayStation game address by address.** OpenTM2 names 155 game functions it
   wraps or replaces (`src/overrides.json`), sizes all 1,775 functions (`docs/recomp_inventory.json`;
   `docs/RECOMP_INVENTORY.md:20-64`), maps the car records field by field (`src/vplus/cars.h:1-38`) and lists the
-  per-player arrays (`tools/recomp/rebase_arrays.tsv:1-40`). The decomp adds named C for every function
+  per-player arrays (`tools/recomp/rebase_arrays.tsv:1-37`). The decomp adds named C for every function
   ([H01](H01-decomp-and-psyz-survey.md)).
 - **The PC exe is that game, recompiled.** Nine pilots found the PlayStation layouts, constants and rules in the PC exe
   ([rosetta/README.md](../rosetta/README.md), "What carries over, and what does not"). Addresses never carry over and
@@ -65,7 +65,7 @@ Each entry stays a fact: PlayStation symbol or field, PC address, confidence, ev
 6. If done: [H01](H01-decomp-and-psyz-survey.md)'s survey. A committed decomp symbol table, if the survey found one, is
    the best list of PS1 names to look for.
 7. OpenTM2 v1.1.11 (MIT), read as data: `src/overrides.json`, `docs/recomp_inventory.json`,
-   `docs/RECOMP_INVENTORY.md:20-64`, `src/runtime/rebase_table.h`, `tools/recomp/rebase_arrays.tsv:1-40`,
+   `docs/RECOMP_INVENTORY.md:20-64`, `src/runtime/rebase_table.h`, `tools/recomp/rebase_arrays.tsv:1-37`,
    `src/vplus/cars.h:1-38`.
 
 ## Prerequisites and setup

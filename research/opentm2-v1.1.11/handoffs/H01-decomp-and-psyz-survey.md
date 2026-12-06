@@ -207,8 +207,9 @@ system ([subsystems/03](../subsystems/03-hybrid-decomp.md), "Decomp request cata
 
 ### Phase F: map PSY-Z
 
-- [ ] 15. Inventory PSY-Z: folders, public headers (`include/psyz/video.h`, `gpu.h`, `spu.h`, `system.h`), the SDL3 GPU
-  and GL back ends (`src/platform/sdl3_gpu.c`, `sdl3_gl.c`) and the shaders.
+- [ ] 15. Inventory PSY-Z: folders, public headers (in the PSY-Z repository, `psyz/include/psyz/video.h`, `gpu.h`,
+  `spu.h`, `system.h`), the SDL3 GPU and GL back ends (`psyz/src/platform/sdl3_gpu.c`, `sdl3_gl.c`) and the shaders.
+  These are the files OpenTM2's patches change most.
 - [ ] 16. Map each of the 33 `third_party/patches/psyz-*.patch` files to the PSY-Z files it changes (its `+++ b/`
   lines) and to a topic: depth buffer (20, 24), seams and precise vertices (12, 13, 16, 23, 25), HD textures and
   texture banks (08, 10, 15, 19, 21, 32), presentation and scaling (02-05, 09, 11, 14, 29), overlay (07, 30, 31),
