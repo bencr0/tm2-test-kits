@@ -207,7 +207,7 @@ and it needs Windows 10 or later.
 | `[update]` | `check` (on), `url` (`api.github.com/repos/Tokatta007/OpenTM2/releases/latest`) | `src/settings.c:369-381`; `src/settings.h:114` |
 | `[profile]` | `name` (last profile) | `src/profile/profile.c:327-337` |
 | `[gameplay]` | `difficulty` (medium; easy/medium/hard), `world_map` (on) | `src/settings.c:290-323` |
-| `[video]` | `resolution` (auto, 1-8), `dithering` (auto), `textures` (sharpest/playstation), `menu_sides` (extension/blur/black), `frame_rate` (60; original/60/uncapped), `wobble` (none; ps1/smooth), `hidden_surfaces` (depth/ps1), `window` (borderless; window/exclusive, F4), `renderer` (direct3d12/vulkan), `display_mode` (desktop or WxH@Hz), `widescreen` (on), `draw_distance` (farthest; original/far), `split`, plus 22 `hud_*` keys (e.g. `hud_style` tm2/black/2012, `hud_size` 50-150) | `src/settings.c:68-148,195-286` |
+| `[video]` | `resolution` (auto, 1-8), `dithering` (auto), `textures` (sharpest/playstation), `menu_sides` (extension/blur/black), `frame_rate` (60; original/60/uncapped), `wobble` (none; ps1/smooth), `hidden_surfaces` (depth/ps1), `window` (borderless; window/exclusive, F4), `renderer` (direct3d12/vulkan), `display_mode` (`desktop` or `WxH@Hz`), `widescreen` (on), `draw_distance` (farthest; original/far), `split`, plus 22 `hud_*` keys (e.g. `hud_style` tm2/black/2012, `hud_size` 50-150) | `src/settings.c:68-148,195-286` |
 | `[audio]` | `music`/`effects`/`videos` (100), `menu_sounds` (on), `level_songs` (on), `voice_mode` (push_to_talk), `voice_volume` (100, up to 200), `mic_gate` (6, 1-10), `microphone` (default), `mic_auto_level` (on) | `src/settings.c:290,382-418` |
 | `[controls]` | `keypad2` (standard; run_n_gun/control_freak/deadly_force) plus key bindings | `src/settings.c:325-338` |
 | `[vanilla_plus]` | `preset` plus one key per change | `src/vplus/vplus.c:237-285` |
@@ -253,7 +253,8 @@ All addresses are PS1 `SCUS-94306` (retail layout); none are PC-exe addresses.
   A failure can leave a `NAME.new`, the zip, and newly added files behind (`src/runtime/update.c:205,234,242-251`). The
   protected list ignores Windows name normalisation (trailing dots, 8.3 names), which matters only with an untrusted
   publisher, and such a publisher could ship a malicious exe anyway.
-- **Launcher.** After an update restart, `tm2pc.exe` exits while the new game runs (`src/runtime/stub_main.c:26`).
+- **Launcher.** If the game was started through `tm2pc.exe`, the launcher exits at an update restart while the new
+  game runs (`src/runtime/stub_main.c:26`).
 - **Build-type order.** The `-O3/LTO` check runs before the default build type is set (`CMakeLists.txt:223-229`), so the
   README's plain build (`README.md:56`) misses both on its first configure (a reading of CMake semantics, not tested).
   Every configure also discards local edits in the PSY-Z and SDL submodules, by design.
@@ -285,14 +286,14 @@ no Flexure font file may be added (`assets/fonts/Flexure-NOTICE.txt:4-14`; `.git
 
 **HARDENING (`docs/HARDENING.md`).** The audit is dated 2026-10-15 and covers crash risks #1-8, bugs #27-28, state
 outside game memory #9-15, nondeterminism #16-26, mod limits #29-39 and minor items #40-47. No item is marked fixed,
-although later code clearly handles several (16 cars, online rules), so the statuses are stale.
+but later code handles some (online rules force one draw distance, `src/vplus/fixes.c:1459`), so statuses look stale.
 
 ## Relevance to the TM2 PC mod
 
 - **N12 two-PC online test (technique-port, S).** Copy `lobby_build_id` (a hash of the whole exe) and the disc
   fingerprint (paths and sizes). Print a patched-exe hash and a data fingerprint (`LEVELDB\`, `SHELLDB1\`,
-  `*.DPC/*.TPC`, `SINTAB.DAT`) in the diagnostic kit, possibly also on the online Esc page, because DirectPlay never
-  checks builds. `docs/HARDENING.md:44-56` doubles as a checklist of desync sources.
+  `*.DPC/*.TPC`, `SINTAB.DAT`) in the diagnostic kit, and possibly on the online Esc page. DirectPlay matches sessions
+  by application GUID, not by build. `docs/HARDENING.md:44-56` doubles as a checklist of desync sources.
 - **F3/F4 freezes online (knowledge + technique, M, medium/low confidence).** An external freeze watchdog: the
   PowerShell kit reads a frame counter, logs `FROZEN` after 10 s and takes a dump. Also copy the pacer's "resync,
   don't catch up" rule after a stall (`src/main.c:442-443`), which matters for Alt-Tab. Hypothesis for F4: retail
@@ -327,14 +328,12 @@ although later code clearly handles several (16 cars, online rules), so the stat
 
 1. Which commits of PSY-Z, SDL and TM2-Decomp built v1.1.11? The archive does not record them.
 2. Will OpenTM2 sign releases or publish checksums?
-3. Does RecompLauncher's schema allow a folder-plus-exe-hash game check that would fit a PC-version mod? The schema
-   URL was not fetched.
+3. Could RecompLauncher's schema (not fetched) check a folder plus an exe hash, as a PC-version mod would need?
 4. Does the PC exe throttle AI updates by camera visibility, as the PS1 does (HARDENING #18)? This is the F4
    hypothesis.
 5. Does the PC exe build a PS1-style 16-bit pad word that a bot could write directly?
 6. Does the 1997 PC game logic also step at 20 Hz?
 7. Where does the PC version keep its difficulty byte?
-8. Did OpenTM2 intend the first-configure gap in the optimisation flags?
 
 ## Task checklist for a future session
 
@@ -344,10 +343,8 @@ although later code clearly handles several (16 cars, online rules), so the stat
       like `src/main.c:525-537`.
 - [ ] Publish SHA-256 sums with every kit. Have the installer verify the original `TM2.EXE` (size and hash) before
       patching, and refuse other versions with an actionable message.
-- [ ] Move the installer to the protected-files plus `.new`/`.old`/rollback pattern, and clean leftovers at the next
-      run.
-- [ ] Add an external freeze watchdog and an exe-offset crash logger to the PowerShell test kit; use them to reproduce
-      F3 and F4.
+- [ ] Move the installer to the protected-files plus `.new`/`.old`/rollback pattern.
+- [ ] Add an external freeze watchdog and an exe-offset crash logger to the PowerShell kit, for F3 and F4.
 - [ ] Rosetta (H03): find the PC equivalents of AiCarDrive, AiMovementUpdate, AiFireDecide, AiCarShouldUpdate,
       AiUpdateMood and the settings-block difficulty byte (N4, N13).
 - [ ] Test the F4 hypothesis: hash car records per frame on two PCs, near versus far camera; check for an AI throttle

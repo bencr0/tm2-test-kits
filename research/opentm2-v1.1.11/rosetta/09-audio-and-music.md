@@ -264,8 +264,9 @@ may start its alternation on the other song (not checked).
 - **All five loops have the change.** They start at `0x2E`, and their CD-ROM tests are NOPed (`0x498F7D`,
   `0x499445`, `0x4995B9`, `0x49971A`, `0x499892`). A real loop would count `A`-`Z` (`cmp ebx, 0x5a`), so this is a
   no-CD patch in the x97n exe. A stock exe has to show whether it came from the TM2 PC mod or from an older patch.
-- **Error paths.** With the patch, the "CDROM Error: The game disk is not in the CDROM drive" box (message index 22,
-  retry or cancel; table `0x4E8840`, function `0x4BC660`, callers `0x478EF7` and `0x499036`) cannot appear.
+- **Error paths.** With the patch, the search succeeds on its first try, so the "CDROM Error: The game disk is not in
+  the CDROM drive" box (message index 22, retry or cancel; table `0x4E8840`, function `0x4BC660`) is not reached from
+  the search at `0x499036`. The title's check at `0x478EF7` goes through the patched search `0x499884` as well.
 - **Music without a disc.** The drive letter `0xA3A5D0` (getter `0x499958`) is `'.'`, so the CD class opens the default
   `cdaudio` device. If no audio disc is there, `MCI_PLAY` fails and the error goes back unseen. Only
   `MCIERR_MUST_USE_SHAREABLE` (`0x123`) shows message 0, "Another program has the CDAUDIO device locked ... click
@@ -325,7 +326,7 @@ constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC
 |---|---|
 | Header | `u32` magic `0x03067027`; `u32` programs, tone slots, voice slots, waves (the slot counts are memory sizes) |
 | Each program (the program index is the sound code) | `u32` instances (the polyphony: the one tone is copied once per instance); a tone of 5 `u32`, the 5th being the voice count; then 8 `u32` per voice, stored at voice `+0`, `+4`, `+8`, `+0x10`, `+0x14`, `+0xC`, `+0x18`, `+0x1C` |
-| Voice fields known | `+0` wave index; `+4` volume (0-127); `+0xC` loop flag (1 = `DSBPLAY_LOOPING`, `0x4BA65C`); `+0x10` semitones up (0-24; frequency = rate x 130.81 / table `0x4E86D0`[24 - n], a table of the notes C1 to C3); `+0x20` the pitch range |
+| Voice fields known | `+0` wave index; `+4` volume (0-127); `+0xC` loop flag (1 = `DSBPLAY_LOOPING`, `0x4BA65C`); `+0x10` semitones up (0-24; frequency = rate x 130.81 / table `0x4E86D0`[24 - n], a table of the notes C1 to C3); `+0x18` and `+0x1C` the low and high semitone offsets that a sound's pitch value (0-99) moves between (`+0x20` = their difference, computed at `0x4BAA1D`; used by `0x4BA890`) |
 | Gap | 1 byte, skipped with `lseek(fd, 1, SEEK_CUR)` (`0x4BB4EB`) |
 | Each wave | A 0x1C-byte header with the `PCMWAVEFORMAT` at `+4` (channels `+6`, rate `+8`, bytes/s `+0xC`, block align `+0x10`, bits `+0x12`) and the data size at `+0x18`; then the data |
 
@@ -398,7 +399,7 @@ constructor `0x4B93B4` clears it; the mod's WALL SOUND code reads it at `0x12ACC
 The codes and the distance divisors are OpenTM2's for `carDestroyed` (`src/vplus/fixes.c:634-643`). The male volume
 differs: 99 here against OpenTM2's 47. OpenTM2 lists no female cars; here they are type codes `0x30`, `0x60` and
 `0xA0`. Three more calls play `0x19` at volume 50 and double distance (`0x471EC7`, `0x472190`, `0x472466`). For
-code `0x19` below volume 99, the play routine `0x472ED0` swaps in volume 75 and pitch 99 (`0x472F43`-`0x472F55`).
+code `0x19` at a volume other than 99, the play routine `0x472ED0` swaps in volume 75 and pitch 99 (`0x472F43`-`0x472F55`).
 OpenTM2 says the pedestrians use the male scream's sample (`docs/MODDING.md:192-194`); these three calls are
 probably theirs (not traced).
 
@@ -555,8 +556,8 @@ The unpatched twin sequence at `0x4774BF`-`0x47750E` shows the original calls.
 - **No way to change a running sound.** The request setters for volume, pan and pitch (`0x4BBD80`-`0x4BBDB8`) have no
   callers. How often the engine sound is restarted, and so how smoothly its pitch follows the revs, was not traced.
 - **Unresolved values.** The meaning of settings mode 0 (track 10); the roles of `UserVolume` and `GameVolume`; the
-  stats-block field `+0xB4` (the engine divisor); the GRY voice fields `+8`, `+0x14`, `+0x18`, `+0x1C` and the first
-  four tone fields.
+  stats-block field `+0xB4` (the engine divisor); the GRY voice fields `+8` and `+0x14` and the first four tone
+  fields.
 - **Not run on real files.** `audio_grydump.py` has not met a real bank, and no PC CD's track list was read.
 - **Not traced.** Code `0x1C` (28, the PlayStation's cursor sound) is played at `0x474FDD` and `0x47511B`; codes 1,
   3, 7, `0x15` and `0x18`/`0x3F` (with HUD messages) have no proven meaning. The PlayStation's distance cut-off is not
