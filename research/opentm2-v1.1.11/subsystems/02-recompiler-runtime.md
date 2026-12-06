@@ -92,7 +92,7 @@ adds a per-instruction delta to addresses in moved arrays and patches three loop
 `:295-303`); `--alt-exe/--alt-funcs` translates chosen functions again from the decomp's build for the A/B check
 (`:365-434`); `--addrmap/--port-json` builds from the decomp's "port variant" at a new layout, embeds its image and
 writes build constants (record counts and sizes, rollback hash spans, a 12-hex layout id that gates replays) to
-`gen/exe_image.c` (`:318-352`, `:440-585`). CMake runs it on every build: overrides plus `--rebase` (retail build) or
+`gen/exe_image.c` (`:318-352`, `:440-585`). CMake runs it as a build step: overrides plus `--rebase` (retail build) or
 `--addrmap` (hybrid play build) (`CMakeLists.txt:78-105`).
 
 **3. CPU and memory.** `CPU` is 32 GPRs, `hi/lo`, 32+32 GTE registers, COP0, and pointers to RAM and scratchpad; the
@@ -343,7 +343,7 @@ patches the 1997 x86 exe, so the value is knowledge and techniques, not code.
   forward turning for 40, switch sides after 4 tries at one spot (`hle.c:26-90`). Key to the frame boundary
   (`SetFrameStart`), not wall-clock time. Metric reads: human `+0x6FC` position, `+0x9C` wreck flag,
   `aiCarsRemaining`, the tick counter.
-- **N12 / F1 / F3 / F4 (online)**: technique-port. Inventory every time and random source
+- **N12 / F1 / F4 (online)**: technique-port. Inventory every time and random source
   (`RECOMP_INVENTORY.md:105-119`) before chasing desyncs; fingerprint exe plus patch set (as the layout id does) so
   the two-PC test refuses mismatched builds; exchange per-frame state hashes to find the first divergent frame.
 - **Regression testing** (TEXT, COLORS, GLOW FX, frame-rate code): technique-port. A per-frame hash of the car records
@@ -354,7 +354,7 @@ patches the 1997 x86 exe, so the value is knowledge and techniques, not code.
   units), `FxDebrisDraw` `8014C19C`, the screen flash `DisplayFXSheet`, napalm and missiles in `801052BC`.
 - **N15 / N17 / N18 (levels)**: knowledge. Arena loaders `80119EFC..80119FDC`, `.DMD`/`.TMS` level file names,
   `worldWarpsSetup`, fall-limit and fall-death Z, start nodes.
-- **N1 / D2 / D5 / D6 (text)**: knowledge. `fontSpritePrintCenteredXY`, `hudMessagePost`, the target-name sprites.
+- **N1 / D2 / D5 (text)**: knowledge. `fontSpritePrintCenteredXY`, `hudMessagePost`, the target-name sprites.
 - **D9 / F6 / D10 (imported cars)**: knowledge, low confidence. The PS1 has a car-texture VRAM budget ("Relocatable"
   warning); the PC exe may have an equivalent limit.
 - **Adopt OpenTM2?** It already has rollback online play, 4-player split-screen and 16 cars, but needs the PS1 disc
@@ -390,6 +390,7 @@ patches the 1997 x86 exe, so the value is knowledge and techniques, not code.
 - [ ] Port the pad-script format and the stuck-car rule into the N14 bot driver; key timing to the game's frame
       counter, not wall-clock time.
 - [ ] Add a raw-address lint for the mod's patch sources against a central symbol table (one per exe version).
-- [ ] Add an exe-plus-patch fingerprint to release kits and to the N12 two-PC test.
+- [ ] Add an exe-plus-patch fingerprint to release kits (beyond the online kit's existing game-file check) and to the N12
+      two-PC test.
 - [ ] Later: an x86 A/B harness (snapshot, run original, restore, run patched, compare) with a deliberate-fault
       negative control, for functions the mod rewrites.

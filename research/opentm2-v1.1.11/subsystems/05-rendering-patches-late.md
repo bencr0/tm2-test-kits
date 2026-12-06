@@ -91,8 +91,8 @@ float depthZ = w > 0.0 ? w / max(w + zbias, 1.0 / 64.0) / 64.0 : 1.0 / 64.0;
 gl_Position = vec4(x * w, -y * w, depthZ, w);
 ```
 
-- After the divide, z = 1/(64(w+bias)). With no bias this is 1/w, which is linear in screen space, so it interpolates
-  exactly.
+- After the divide, z = 1/(64(w+bias)); unbiased, it is proportional to 1/w, which is linear in screen space, so it
+  interpolates exactly.
 - **Pipeline state:** compare `GREATER_OR_EQUAL`, clear value 0.0 ("infinitely far"), D32 float (psyz-20:77,
   :105-111, :284). This is the reversed-Z float layout, with even relative precision near and far.
 - **Ties:** `>=` means that equal depth draws the later command, which is exactly the PS1's painter's rule.
@@ -124,7 +124,8 @@ the depth target attached and none, test plus write, or test only (psyz-20:72-73
 
 **How the two orders coexist.** The GPU still draws in OT order (slot 4095 down to 0) inside one pass. Depth only
 changes the outcome where it is enabled:
-1. Opaque against opaque: depth decides; exact ties and near-ties (within 0.25 per slot) follow slot order.
+1. Opaque against opaque: depth decides; exact ties go to the later command, and near-ties (within 0.25 w units per
+   slot of difference) to the nearer slot.
 2. See-through against opaque: see-through polygons test, so nearer opaque geometry hides them. They do not write, so
    they never hide anything; among themselves they blend in painter's order.
 3. Sky slots 4090-4095, HUD and 2D, and polygons without floats use depth mode 0. They are painted in order, untested,
@@ -142,7 +143,7 @@ is `BLEND_ADD`; its factors are *inferred* to be ONE / ONE_MINUS_SRC_ALPHA, from
 | opaque or STP clear | (F, 1) | F |
 | 0: B/2+F/2 | (F*0.5, 0.5) | B/2 + F/2 |
 | 1: B+F | (F, 0) | B + F (additive) |
-| 2: B-F | (F, 0) via `BLEND_SUB` (reverse subtract) | B - F; opaque texels redrawn by `BLEND_SUB_OPAQUE` (psyz-27:115-129; comment psyz-20:99) |
+| 2: B-F | (F, 0); STP-clear texels (F, 1) | B - F by `BLEND_SUB` (reverse subtract), then a `BLEND_SUB_OPAQUE` pass for the alpha-1 texels; factors *inferred* (psyz-27:115-129; psyz-20:99) |
 | 3: B+F/4 | (F*0.25, 0) | B + F/4 |
 
 **Texture modulation.** The texel's 5-bit colour is multiplied by the 8-bit vertex colour and divided by 16, so 0x80
@@ -329,8 +330,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   the far camera before suspecting DirectPlay.
 - **D3 and the built DESKTOP modes:** psyz-29's rules fit the mod's widescreen and letterbox scaling: integer nearest,
   sharp bilinear, and 2:1 pre-halving (technique, S-M).
-- **D9/F6/N16 car slots:** TM2's VRAM cannot hold many car types or two copies of a type. OpenTM2 needed per-car
-  texture banks. Expect the same budget question in the PC exe's texture memory when adding car slots (knowledge).
+- **D9/F6/N16 car slots (knowledge):** TM2's VRAM holds few car types, and one paint per type; OpenTM2 needed per-car
+  texture banks. Expect the same budget question in the PC exe's texture memory when adding car slots.
 - **Test kits (tooling):** fault injection and timed input by environment switch (`TM2PC_TEST_UNIFORM_FAIL`,
   `TM2PC_TEST_ESCAPE_AT`, `TM2PC_TEST_QUIT_AT`; `gpu_psyz.c:123-133`) fits the PowerShell game tests.
 - sdl-01 and sdl-02 are generic SDL fixes (for OpenTM2 to upstream); no bearing on the PC mod.

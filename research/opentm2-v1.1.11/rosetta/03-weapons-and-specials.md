@@ -201,7 +201,11 @@ napalm. The fire missile is the homing spawn with two fields overwritten:
 00413f6e mov word ptr [edx + 0x4f11de], bx  ; type 10
 ```
 
-What block `+9` means (it unlocks a 30-point napalm) is not known.
+OpenTM2 gives no number for the power missile or the napalm. Its Gun Game list orders the weapons by damage and puts
+the power missile above "the remote bomb (25 near)" (`src/vplus/fixes.c:5391-5393`), while the PC power missile
+spawn gets 15. The projectile's hit passes its `+0x0A` damage straight to the weapon hit (`0x41596D`-`0x415990`,
+through the mod's hook `0xE154A0`), so where a stronger power missile would get its extra damage is open. What block
+`+9` means (it unlocks a 30-point napalm) is not known.
 
 ### F6. The projectile pool and the special fields 3 to 5
 
@@ -530,7 +534,8 @@ car before it gets clear", and fixes it with exactly such a test (`src/vplus/vpl
 the PC's 3-second window is the same is open.
 
 The bomb's damage grows with its age: `(1200 − life) × 30 / 1200`, at least 15 (`0x44B45D`-`0x44B4A1`), so 15 for the
-first 10 seconds, then up to 30. A hit calls the weapon hit through the mod's hook at `0x44B130` (`0xE15540`, which
+first 10 seconds, then up to 30. OpenTM2 describes the PlayStation ricochet as "7 up as it ages"
+(`src/vplus/fixes.c:5392-5393`): the growth is the same idea, but the PC's floor of 15 is higher. A hit calls the weapon hit through the mod's hook at `0x44B130` (`0xE15540`, which
 jumps to `0x415D1C`).
 
 ### F16. The two damage functions
@@ -616,6 +621,9 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
 
 ## Not found / open
 
+- **The power missile's strength.** The PC spawn gets 15, but OpenTM2 ranks the power missile above the remote bomb's
+  25 (`src/vplus/fixes.c:5391-5393`). Not traced: the weapon hit `0x415D1C` and car damage `0x4210E4` past their
+  argument shapes.
 - **Roadkill's 40.** The PC boomerang does 10 a hit. Whether it hits up to four times, or something multiplies it,
   was not traced. The boomerang's turn-back distance of 300 (field 13) was not found: no `0x12C` constant near
   `0x413F7C` or Roadkill's case.

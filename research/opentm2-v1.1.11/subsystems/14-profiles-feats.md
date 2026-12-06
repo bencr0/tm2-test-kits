@@ -71,12 +71,7 @@ Each hook is a `wrap:` entry in `src/overrides.json`, so the original function s
 | `80124384` target state | `feat_Target` :598 | kind, instance, state | pedestrian kills (state 2), Santa |
 | `8010C160` groundFiresUpdate | `feat_GroundFires` :739 | — | burn damage credited to whoever set the fire |
 
-**Telling call sites apart.** Three helpers identify a caller (`src/runtime/runtime.h:131-149`):
-- `gr(ra)` maps a return address back to its retail address;
-- `gr_function(ra)` gives the retail start of the calling function;
-- `port_function_of(ra)` names a port-only function.
-
-Every retail constant is tagged `retail-address`, and `tools/test/changed_sites.py` checks them after each build. Its header records an incident where a changed function turned every projectile kill into "DESTROYED" (`tools/test/changed_sites.py:1-4`).
+**Telling call sites apart.** `gr(ra)` maps a return address back to its retail address, `gr_function(ra)` gives the retail start of the calling function, and `port_function_of(ra)` names a port-only function (`src/runtime/runtime.h:131-149`). Every retail constant is tagged `retail-address` and checked by `tools/test/changed_sites.py` after each build; its header records a build where every projectile kill became "DESTROYED" (`tools/test/changed_sites.py:1-4`).
 
 **Attack codes** (`feat_hooks.c:30-31`). The online stats use the same numbers (`docs/STATS_FORMAT.md`, "Attack numbers"):
 
@@ -115,12 +110,9 @@ Every retail constant is tagged `retail-address`, and `tools/test/changed_sites.
    | `8010F8D0`, `801069E8`, `800F4C18`, `8010FC98`, `80110638` | specials | special (Grasshopper, Axel, Mr. Slam, Shadow, Dark Tooth, in the comment's order) |
    | `800E7C04`, `8011C1A0` | wreck blasts | none: not a hit |
 
-3. **Killing blow.** When HP goes from above 0 to 0 or below, `blow[victim]` records the attacker, the attack and the rear flag (`feat_hooks.c:347`).
-4. **Car destroyed.** `feat_Destroyed` reads the victim's killer byte: a signed byte at human `+0x153` or computer car `+0x503`, where 0xFF means none.
-   - If there is no killer, or the car killed itself, a car that hurt it within 360 VBlanks (6 s) gets the kill, with that hit's attack (`feat_hooks.c:244-249`, `494-500`).
-   - The attack recorded is the blow's when the blow's attacker is the killer, otherwise 13 (`feat_hooks.c:503-505`).
-   - The byte is then reset to 0xFF (`feat_hooks.c:541`).
-5. **Burns.** A napalm hit, or a hit by Thumper's special, records who set the car on fire (`feat_hooks.c:336-339`). HP lost in groundFiresUpdate is then credited as damage dealt by that car (`feat_hooks.c:759-775`).
+3. **Killing blow.** When HP goes from above 0 to 0 or below, `blow[victim]` records attacker, attack and rear flag (`feat_hooks.c:347`).
+4. **Car destroyed.** `feat_Destroyed` reads the killer byte (s8 at human `+0x153` or computer car `+0x503`; 0xFF none). With no killer, or a suicide, a car that hurt the victim within 360 VBlanks (6 s) gets the kill with that hit's attack (`feat_hooks.c:244-249`, `494-500`). The attack is the blow's when the blow's attacker is the killer, otherwise 13 (`feat_hooks.c:503-505`). The byte is then reset to 0xFF (`feat_hooks.c:541`).
+5. **Burns.** A napalm hit or a Thumper special hit records who set the car on fire (`feat_hooks.c:336-339`); HP lost in groundFiresUpdate is credited to that car as damage dealt (`feat_hooks.c:759-775`).
 
 ### The match tally and kill list
 
