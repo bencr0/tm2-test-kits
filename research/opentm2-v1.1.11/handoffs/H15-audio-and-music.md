@@ -223,9 +223,9 @@ Terms used below:
 ## Pitfalls
 
 - **Legal hygiene.** The game's music (the CD audio tracks) and sounds (`UA2C.GRY`, the movies' audio) belong to their
-  owners. Never commit, attach to a release or ship rips, converted files or dumps. The kit ships the player (the DLL
-  or the hooks), an empty `music\` folder with a README that names the expected files, and, if wanted, a tool that
-  rips the player's own CD on the player's own PC. A sound-pack tool reads the player's own bank and writes the new
+  owners. Never commit, attach to a release or ship rips, converted files or dumps. The kit ships only the music
+  player code (the DLL, or the hooks inside the exe patch), an empty `music\` folder with a README that names the
+  expected files, and, if wanted, a tool that rips the player's own CD on the player's own PC. A sound-pack tool reads the player's own bank and writes the new
   one on their PC. Keep `audio_grydump.py` output local; commit counts only. Keep the decoders' notices, and credit
   OpenTM2 (MIT) for any design or code taken from `music.c` and `cd_audio.c`.
 - **Looping inside the wrapper breaks Dark Tooth.** If the wrapper loops a file itself, the game's monitor thread never
