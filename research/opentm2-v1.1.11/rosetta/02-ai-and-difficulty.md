@@ -193,7 +193,8 @@ Checking that needs the decomp (H01).
 ```
 
 - **How it counts down.** The weapon tick `0x4401FC` subtracts the frame's ticks from weapons block `+0x26`
-  (`0x440394`). It also reads the interval (`0x4402A0`), as does `0x4434D0`.
+  (`0x440394`); for a computer car the block is `rec+0x834` (`0x440272`). The tick also reads the interval
+  (`0x4402A0`), as does `0x4434D0`.
 - **Values.** On Medium, level 1, the interval is `(300 - 4) >> 1 = 148` ticks.
 - **The difference from OpenTM2.** The shape `(base - 4*level) >> difficulty` is exactly the one OpenTM2 quotes
   (`docs/ARENA_LOADING.md:82`, decomp `D/round_reset.c:74`), but the base is `0x12C` = 300, not 80. Either the PC port
@@ -658,9 +659,9 @@ wrapper:
 | LESS GUNFIRE | `0x12923B1` | `0x425674` (`0x423174`), `0x42577C` (`0x4237FF`, `0x423DDA`), `0x4259EC` (`0x42462C`, `0x42469D`, `0x425009`) | `0x4259EC` from `0x427727`, `0x43299A`, `0x4329BE`, `0x432A3D`; `0x425674` from `0x427772` |
 | FREEZE KEEP FIRING | `0x12923B2` | `0x427710` (5 sites), `0x427838` (`0x423304`, `0x424649`, `0x424FF2`) | none found |
 | INFIGHTING | `0x12923BB` | Not a wrapper: `0xE175F5` points each computer car's target (`0xE200F4`) at the next live one, or resets it to -1 | (Not gated by the predicate) |
-| NO DRIVING | `0x12923B4` | `0x418CF0` at 9 sites in `0x422E08` (`0x42373C`-`0x4245EC`) | `0x418CF0` from `0x4221A7` (in `0x4220B8`) and `0x4277E2` (in `0x427710`), both reached from the AI update; 35 direct callers in all |
+| NO DRIVING | `0x12923B4` | `0x418CF0` at 9 sites in `0x422E08` (`0x42373C`-`0x4245EC`) | `0x418CF0` from `0x4221A7` (in `0x4220B8`) and `0x4277E2` (in `0x427710`), both reached from the AI update (35 direct calls to it remain in the exe) |
 | PACE AROUND | `0x12923B6` | `0x430414`, `0x430460`, `0x4305FC`, `0x430BB4`, `0x4316B4` | `0x430460` from `0x4291EE` |
-| DRIVE IN CIRCLES | `0x12923B7` | `0x432340`, `0x432940`, `0x432BA0`, `0x432F2C`, `0x433000`, `0x4334C8` | 19 direct calls between these functions, for example `0x433000` from `0x427730` and `0x432D60` |
+| DRIVE IN CIRCLES | `0x12923B7` | `0x432340`, `0x432940`, `0x432BA0`, `0x432F2C`, `0x433000`, `0x4334C8` | 19 direct calls from other code reached from the AI update, for example `0x433000` from `0x427730` and `0x432D60` |
 | NO GRAVITY | `0x12923B8` | `0x42C3E0`, `0x42C4D4`, `0x42CE2C` (F12), `0x42D470` | `0x42C3E0` from `0x427717`, `0x42773F`, `0x437FAF`; `0x42D470` from `0x432B93`, `0x437F8B` |
 | FREEZE ALL | `0x12923B9` | The AI update `0x422E08` (`0x4591B2`) | none from the loop |
 | NO ATTACKING | `0x12923BA` | The weapon step `0x410010` via the throttle `0xE17863` (`0x4234A2`, `0x42350A`) | The fire timers set the fire byte themselves (`0x423A3C`, `0x423D7B`, `0x424C90`), and `0x424C94` calls the fire roll `0x43E6E0` directly |
@@ -686,7 +687,7 @@ example. Three facts matter for N4:
 | `0x4248FC` (`0x422E08`) | Divides the braking estimate `stats+0xC8` (= acceleration x brakes, from `0x43A986`) by 8 on Easy and by 2 on Medium | code clear; meaning a lead |
 | `0x43324D` (`0x433000`) | Route speed `rec+0x478`: x2/3 at 75%, x6/5 at 140% (F3) | code clear |
 | `0x4250B9` (`0x422E08`) | An action that happens only on Medium and Hard (when word `rec+0x712` exceeds `stats+0xC4`) | lead |
-| `0x416DD8` (`0x4168E4`) | A delay of 120 ticks on Easy and 60 otherwise, doubled half the time | lead |
+| `0x416DD8` (`0x4168E4`) | A value of 120 on Easy and 60 otherwise, doubled half the time; its use is not traced | lead |
 | `0x41A6F9` (collision code) | Code that runs only on Easy and only for Mr. Slam (`0xC0`) | lead |
 | `0x4279A6` (`0x427838`) | New York straight-chase chance 1/16, 1/8, 1/4 (F12) | code clear |
 | `0x42325C`, `0x427C1F`, `0x427CEF` | Picks a range flag by difficulty, then throws the result away | dead compares |
@@ -716,7 +717,7 @@ example. Three facts matter for N4:
 
 - **The PS1's AI aiming (`weaponFindTargetAhead`/`Behind`, 80109F94/8010A2AC, `src/vplus/fixes.c:4656-4662`).** Not
   located. The fire roll's aim window (F6) is found, but not the code that steers homing shots at the AI's target. The
-  readers of the target table `0xE200F4` (`0x45AFD5`, `0x45B00F`, `0x45C66B`) are the place to start.
+  code that reads or writes the target table `0xE200F4` (`0x45AFD5`, `0x45B00F`, `0x45C66B`) is the place to start.
 - **The pack director** ("keeps about three hunting", `src/vplus/fixes.c:3469-3470`). Not located. The search for
   writes of mood byte `+0x01` is noisy, because `+0x01` is a common offset. `0x42B1F0`, one candidate, turned out to be
   per-wheel code.
@@ -726,8 +727,8 @@ example. Three facts matter for N4:
 - **Raising Easy to Medium on the PC.** The message at `0x46EDF4` says OK changes the difficulty to Medium, but no
   write to `0x624ED0` follows it. The nine references are in F1. The settings copy routines `0x477B90` and `0x477E48`
   have no direct callers.
-- **The meanings of some fields.** `rec+0x460` (patience counter), `rec+0x84`-adjacent values, word `rec+0x20` (aim
-  offset) and word `rec+0x26` are inferred from use only. The same goes for the targets of the Medium/Hard action
+- **The meanings of some fields.** `rec+0x460` (patience counter), byte `rec+0xC8` (ahead or behind), word `rec+0x20`
+  (aim offset) and word `rec+0x26` are inferred from use only. The same goes for the targets of the Medium/Hard action
   (`0x4250B9`) and of the delay at `0x416DD8`.
 - **Dead code.** The out-of-line copies `0x425818` (mood) and `0x459F3C` (gate) are unused, as are the large function
   `0x425AB0` and `0x45AAC4`, plus `0x427A60`, `0x427D28` and `0x429A68`. The evidence: no direct call or jump from any
@@ -771,8 +772,9 @@ example. Three facts matter for N4:
   Challenge Matches.
 - **FREEZE.** Gate the single call at `0x4591B2` (FREEZE ALL already does). The scripted check: positions
   `rec+0x728`-`rec+0x730` stay constant.
-- **NO DRIVING.** Either gate every path to `0x418CF0`, or after the AI update clear the computer car's control bytes
-  in the loop, right after `0x4591B2`. OpenTM2's notes suggest the same fallback: zero the control block.
+- **NO DRIVING.** Either gate every path to `0x418CF0`, or clear the computer car's control block in the loop, right
+  after `0x4591B2`. The evaluation's subsystem notes list the same fallback (clear the control block each tick). The
+  PC control block is not identified yet: by the PS1 layout (FIRE at block `+0x1A`) it would start near `rec+0x41`.
 - **NO ATTACKING.** Also clear the fire bytes `rec+0x5B` and `rec+0x5D` after the update, or gate the three timer writes
   and the direct fire-roll call at `0x424C94`.
 
