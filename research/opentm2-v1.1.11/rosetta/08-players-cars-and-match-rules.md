@@ -514,12 +514,23 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 0043bde9  mov dh, 0xa
 0043be04  mov byte ptr [0x4fe1e1], dh         ; this variant has 10 start points
 0043be0a  mov word ptr [0x4fe1b6], bx         ; their ids from 0x4FE1B4
+...
+004328a3  call 0x4899c2                       ; the picker: rand()
+004328ad  idiv edi                            ; % count
+004328cb  cmp byte ptr [eax + 0x4fe1d2], 0    ; the first free flag from there
+004328d4  mov ecx, dword ptr [edx + 0x4fe1b2] ; its id (the word at 0x4FE1B4 + 2i)
+004328df  mov byte ptr [eax + 0x4fe1d2], bl   ; taken
 ```
 
-- **Why it matches.** OpenTM2 says an arena's room for cars is set by "its start points and memory"
-  (`src/vplus/cars.c:37`). The PC sets a start-point list per level variant, with 8 to 15 entries (19 setters from
-  `0x43BDD4` to `0x43CD01`), and deals them out at random to players and computer cars (`0x43289C`, called from the
-  player setup `0x437B5B` and the computer-car setup `0x43B097`).
+- **Why it matches.** OpenTM2's PS1 layout is a list of 15 start ids (`s16`) at `0x801B2B28`, directly followed by 15
+  taken flags (`u8`) at `0x801B2B46` (`src/vplus/fixes.c:391-392`). The PC has the same pair: 15 word ids from
+  `0x4FE1B4`, directly followed by 15 used flags at `0x4FE1D2` (`0x4FE1B4 + 30`), then the count byte `0x4FE1E1`.
+  OpenTM2 also says an arena's room for cars is set by "its start points and memory" (`src/vplus/cars.c:37`). The PC
+  sets a start-point list per level variant, with 8 to 15 entries (19 setters from `0x43BDD4` to `0x43CD01`), and
+  deals them out at random (`0x43289C`: `rand() % count`, then the first free flag). The picker is called by the
+  Endurance re-deal (`0x432823`, F7), the player setup (`0x437B5B`, and `0x437C12`, which picks again when another
+  player's car is closer than 400), the computer-car setup (`0x43B097`) and the TM2 PC mod's own respawn (`0xE16DF3`, see "Not
+  found / open").
 - **The limit.** There are 15 used flags and at most 15 start points, the same number as the car slots (F3). Which
   variant goes with which level was not traced.
 
