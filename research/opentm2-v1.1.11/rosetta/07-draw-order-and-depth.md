@@ -348,12 +348,14 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 0048f830  mov eax, 0xffe                  ; at most 4094
 ```
 
-- **Why it matches.** OpenTM2's forward formula (`hud_styles.c:655-656`) and its slot-to-distance inverse
-  (`gpu.c:336-337`) use exactly these constants: 1024, 4096, 16384; shifts 2, 3, 5; offsets 1024, 1792, 3328; the
-  limit 4094. The last slot, 4094, is reached at a key of about 40,896, which matches OpenTM2's "good to about 40,959
+- **Why it matches.** OpenTM2's slot-to-distance inverse (`gpu.c:336-337`) uses exactly these constants: 1024,
+  4096, 16384; shifts 2, 3, 5; offsets 1024, 1792, 3328. Slot 4094 starts at a key of 40,896, and 40,959 is the end
+  of the slot-4095 band, which matches OpenTM2's "the OT mapping in the emitter `800CDC54` reaches about 40,959
   units" (`RENDER_PLAN.md:50-51,143`).
-- **One nuance.** In OpenTM2's own model drawing, the bands apply only when its far-distance option is on
-  (`hud_styles.c:654`). The PC applies them always.
+- **One nuance.** OpenTM2's own hill helper repeats the forward formula with the limit 4094 (`hud_styles.c:653-656`),
+  but it applies the bands only when OpenTM2's far-distance option is on (`hud_styles.c:654`; line 647 says it works
+  "as portFarDistanceFxOtz"). So that helper alone is not evidence of the retail emitter's mapping; `gpu.c:336-337`
+  and `RENDER_PLAN.md:50-51` are. The PC applies the bands always.
 - **The bias.** For keys below 1024, a signed 6-bit value from the primitive word (`shl edx, 0x13; sar edx, 0x1a` at
   `0x48ED73`) is added, unless bit `0x20` of `0xC846D9` is set. It works like OpenTM2's note that near slots "hold a
   decal's bias of up to 32 slots" (`gpu.c:333`).
@@ -377,7 +379,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **Why it matters.** This is the one place where a Direct3D polygon gets its slot. A fix for D11 goes here or into
   `0x4966CC`.
 - **The other callers** of `0x48F798` are the software emit paths (`0x48FE48`, `0x49017A`, `0x490224`) and two more
-  sites in `0x491018` (`0x491101`, `0x491271`) for other packet types.
+  sites in `0x491018` (`0x491101`, `0x491271`) for line packets (codes `0x40` and `0x50`, inserted at `0x491113` and
+  `0x491287`). The mod also hooks `0x4912EF` (-> `0x12AF800`) and `0x4912FB` (-> `0x12A1F94`) in the same function.
 - **The mod's hook** at `0x49167C` adds code-`0x82` packets for a list of primitives when the level id
   `[0x624EC7]` is 8. Its purpose was not traced.
 
@@ -459,34 +462,46 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   (`mov byte ptr [eax+7], 0x80` at `0x491313`), `+8` texture id, `+0xC` blend mode, vertices from `+0x14`.
   See-through polygons get `or byte ptr [eax+7], 2`.
 - **The dispatcher.** Code `0x80` sets the texture handle from the mod's table (`[eax*8 + 0xE30000]`) and calls
-  DrawPrimitive. All DrawPrimitive calls in the renderer layer use type 6 and vertex type 3, except one line strip
-  (`0x4B78EF`).
+  DrawPrimitive. All DrawPrimitive calls in the renderer layer use vertex type 3, and all use type 6 except three line
+  strips (type 3, `D3DPT_LINESTRIP`): `0x4B78EF`, `0x4B79E8` and `0x4B7B17`, for codes `0x40`, `0xC0` and `0x50`. The
+  mod has one more DrawPrimitive call, a triangle list (type 4) at `0x12A9461`, which was not traced.
 - **Same units for every mesh.** The key and `sz` are the same value, and the painter's order across meshes only
   works if that value is in common units. So `sz` is as consistent across meshes as the draw order is. OpenTM2 had to
   undo a PS1 "range pass" that leaves far meshes' depths 2^k too near (`RENDER_PLAN.md:313-315`). On the PC the
   2^-shift scale is applied before the divide, so that problem should not arise (inference, to check in game).
 
-### F14. 2D primitives with constant depth share the table
+### F14. The table's 2D primitives carry a constant depth
 
 ```
 004b6a05  mov esi, 0x3dcccccd     ; code 0x20 (flat triangle): sz = 0.1 for all 3 vertices
 004b6a25  mov edx, 0x41200000     ;                            rhw = 10.0
-004b6a79  call dword ptr [edx + 0x74]
+004b6a79  call dword ptr [edx + 0x74]   ; its own DrawPrimitive(6, 3, vertices, 3, 0)
 ...
-004b657f  mov edi, 0x3f800000     ; the 2D quad 0x4B64D0: rhw = 1.0
-004b6584  mov ebx, 0x80           ; clears its 4 vertices (sz = 0)
-004b676d  call dword ptr [ebx + 0x74]   ; a 4-vertex fan
+004b64d0  push esi                ; the quad 0x4B64D0: no caller and no stored pointer in this build
+004b65ad  call 0x4bf830           ;   memset(vertices, 0, 0x80)
+004b65df  mov dword ptr [esp + 0xc], edi   ;   rhw = 1.0 (edi = 0x3f800000; also +0x2C, +0x4C, +0x6C)
+004b66c4  fstp dword ptr [esp + 8]         ;   sz = ECX + 0.1
+004b66dd  fstp dword ptr [esp + 0x48]      ;   sz = ECX + 0.6 (copied to +0x68 at 0x4B66ED)
+004b66e9  fstp dword ptr [esp + 0x28]      ;   sz = ECX + 0.9
+004b676d  call dword ptr [ebx + 0x74]      ;   its own DrawPrimitive(6, 3, vertices, 4, 0)
 ```
 
-- **Why it matters.** These primitives go through the same table and the same DrawPrimitive call as the 3D
-  polygons. With a depth buffer on, they would write wrong depths. OpenTM2 draws its sky, backdrops and
-  polygons without float depth in order, without the test (`gpu.c:322-324`, `RENDER_PLAN.md:300-302`). A PC depth
-  buffer needs the same rule: no depth test or write for codes other than `0x80`, and for the 2D quad.
+- **Why it matters.** Code `0x20` and the other 2D codes of the dispatcher (`0x24`, `0x28`, `0x2C`, `0x40`, `0x50`,
+  `0x74`, `0x7C`, `0xC0`) go through the same table as the 3D polygons and write the same `sz` 0.1 and `rhw` 10.0;
+  each code has its own DrawPrimitive call (code `0x20` at `0x4B6A79`, code `0x80` at `0x4B6968`). With a depth
+  buffer on, they would write wrong depths. OpenTM2 draws its sky, backdrops and polygons without float depth in
+  order, without the test (`gpu.c:322-324`, `RENDER_PLAN.md:300-302`). A PC depth buffer needs the same rule: no
+  depth test or write for codes other than `0x80`.
+- **The quad `0x4B64D0` is not part of this.** It has no direct caller and no pointer to it anywhere in the file
+  (raw search), and it draws by itself, outside the table (its own `SetRenderState` calls and DrawPrimitive at
+  `0x4B676D`). Traced through the FPU stack, it writes `rhw` 1.0 and `sz` = ECX + 0.1, + 0.9, + 0.6 and + 0.6 (the
+  doubles at `0x4E36C9`, `0x4E36D9`, `0x4E36E1`), not 0, for a quad from (EDX + 10, EBX + 10) to (EDX + 310,
+  EBX + 310). It does not belong in the depth-buffer rule.
 
-### F15. The view draw: one scene, one or two table walks
+### F15. Who draws the table: the front-end view draw and the match loop
 
 ```
-0046a53c  call 0x49632c                   ; BeginScene (Direct3D: 0x4B5F94)
+0046a53c  call 0x49632c                   ; front-end view draw 0x46A4F8: BeginScene (Direct3D: 0x4B5F94)
 0046a541  mov eax, dword ptr [esi + 0x8004]
 0046a547  mov edx, 0x1000
 0046a54c  mov dword ptr [esi + 0x8008], eax   ; reset the packet cursor
@@ -497,11 +512,37 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 0046a5ca  call dword ptr [ebp + 4]        ; each renderable in list [view+0xB8]
 0046a5dc  call 0x49681c                   ; DrawOTag
 0046a5e1  call 0x49635c                   ; EndScene
+...
+0046c86f  mov eax, dword ptr [0x4e7c68]   ; match loop 0x46C6FC: emit into table A
+0046c874  call 0x41321c                   ;   (also 0x45052C, 0x489D20 and the mod's 0x12BDF00 -> 0x4A0E20)
+0046c92a  call 0x49632c                   ; BeginScene
+0046c979  mov eax, dword ptr [0x4e7c68]   ; software: A ...
+0046c980  call 0xe19500                   ;   ... drawn by the mod (DrawOTag at 0xE19500)
+0046c9a3  mov eax, dword ptr [0x4e7c68]   ; Direct3D: A ...
+0046c9b1  call 0x12a6400                  ;   ... drawn by the mod: 0xE13A20 -> 0xE19C60 -> DrawOTag
+...
+00e19c7d  cmp dword ptr [0xa03ad8], 0     ; the mod's second pass, if view 1's camera
+00e19c8a  cmp dword ptr [0x50c2bc], 0     ;   and its parent object are set:
+00e19c9c  mov dword ptr [0x518e78], eax   ;   reset A's cursor
+00e19cab  call 0x4966d8                   ;   clear A (edx = 0x1000)
+00e19ce7  call 0x41321c                   ;   emit again (also 0x45052C, 0x489D20, 0x4A0E20)
+00e19d38  call 0x12a8755                  ;   draw again (-> 0x12A8C17 -> jmp DrawOTag at 0x12A8C43)
 ```
 
-- **Why it matters.** Unless the split flag `[view+0xF8C]` is set, both lists are sorted together in one table and
-  drawn in one walk. On the PS1 the HUDs have their own tables (`port_config.c:178-180`). Which list holds what, and
-  where the PC draws its HUD, was not traced.
+- **The front end.** `0x46A4F8` has one caller, `0x46A6C8`, in the front-end scene loop `0x46A5FC`, with the scene
+  object `0x50FAD8` (F4). Unless the split flag `[view+0xF8C]` is set, both lists are sorted together in one table
+  and drawn in one walk.
+- **The match.** The match loop `0x46C6FC` does not use `0x46A4F8`. It emits into table A (`0x46C86F`-`0x46C8E8`,
+  each call with `EAX = [0x4E7C68]`), opens the scene at `0x46C92A`, and reaches DrawOTag only through the mod. The
+  mod then clears table A, emits again and draws again when view 1's camera `[0xA03AD8]` and its parent object
+  `[0x50C2BC]` are set. The [players and match rules pilot](08-players-cars-and-match-rules.md) (its F16) ties those
+  two to the mod's two-player mode, and before emitting, the pass calls `0x49456C`, `0x4948B4` and `0x492ED4` with
+  `EAX = 1` where the first pass uses 0 (`0x46C85F`-`0x46C86A` in the match loop, `0xE13A21`-`0xE13A33` in the
+  mod). So it is probably player 2's view (lead).
+  The software path does the same in `0xE19500` (clear at `0xE1953C`, second DrawOTag at `0xE195BD`).
+- **Why it matters.** On the PS1 the HUDs have their own tables (`port_config.c:178-180`). Which list or emit call
+  holds the HUD, and where the PC draws its HUD in a match, was not traced. So this finding shows who draws the table,
+  not where the HUD goes.
 
 ### F16. The far plane and the texture distance
 
@@ -532,8 +573,11 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **Units are open.** The far value is compared with scaled z (F7). 300 x 16 = 4800 (the PS1 retail far) and
   500 x 16 = 8000 (OpenTM2's far step, `RENDER_PLAN.md:118`); this would fit if scaled z were 1/16 of a PS1 world
   unit, but it is only a coincidence until checked in game (lead).
-- **Bit 0 of `0xC846D8`** is read by the software emit paths (`0x48F9A4`, `0x4900A3`), so the texture distance looks
-  like a software-renderer detail threshold (lead).
+- **Bit 0 of `0xC846D8` means "textured", in both renderers.** The software emit paths read it (`0x48F9A4`,
+  `0x4900A3`), and so does the Direct3D emit (`0x4912A9`: `mov eax, [0xc846d8]; and eax, 1`), which also copies the
+  flags word to packet `+4` (`0x491340`-`0x49134D`). The dispatcher binds the texture only when bit 0 is set
+  (`0x4B6812`) and otherwise sets `TEXTUREHANDLE` (state 1) to 0 (`0x4B688E`-`0x4B68A2`). So with Direct3D too,
+  polygons beyond the texture distance are drawn untextured.
 
 ### F17. The packet buffers
 
@@ -547,12 +591,15 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 00e11252  mov dword ptr [0xe11fe8], 0xff0000   ;            0xFF0000 bytes each
 ```
 
-- **Why it matters.** The fallback keeps the original layout: two static buffers of `0x30CF0` bytes (about 195 KB)
-  at `0x520E9C` and `0x551BDC`. That is twice the PS1's `0x17CF0` (`RENDER_PLAN.md:49-50`), which fits the PC's
-  32-byte vertices. This is inferred from the mod's fallback; the stock instructions were replaced by the hooks.
-- **No end check in the emitters.** No instruction in `0x488000`-`0x4967FF` reads the end pointer `+0x800C`. Only
-  `0x451968` checks it before taking `0x60` bytes (it skips the primitive when full). In the stock exe an overflow
-  would write past the buffer. With the mod's 16 MB buffers this is not a practical limit.
+- **Why it matters.** The fallback keeps the original layout: two static buffers at `0x520E9C` and `0x551BDC`,
+  `0x30D40` bytes (200,000) apart, each with its end pointer `0x30CF0` bytes (about 195 KB) after its start, `0x50`
+  bytes short of the next. That is about 2.05 times the PS1's `0x17CF0` (`RENDER_PLAN.md:49-50`), which fits the PC's
+  32-byte vertices. This is inferred from the mod's fallback (and the stock getter `0x46CBEC`, `mov eax, 0x520e9c`);
+  the stock instructions were replaced by the hooks.
+- **No end check in the emitters.** No instruction in `0x488000`-`0x4967FF` reads the end pointer `+0x800C`. In the
+  stock code only `0x451968` checks it before taking `0x60` bytes (it skips the primitive when full). The mod's
+  level-8 code checks it too (`0x12AB89F`: `mov eax, [eax+0x800c]; sub eax, 0x800; cmp [0x9f7cd4], eax`). In the
+  stock exe an overflow would write past the buffer. With the mod's 16 MB buffers this is not a practical limit.
 
 ## Not found / open
 
@@ -566,15 +613,28 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   reads below settle it.
 - **The software renderer's coverage rule.** It walks near to far (F6). Whether `0x4AD874` skips covered pixels was
   not checked.
-- **The second table's role in the match loop.** The match loop (`0x46C6FC`) resets table A's cursor and clears the
-  table at `[0x4E7C68]` (`0x46C820`-`0x46C837`); the swap is in the scene renderer (`0x46A66D`). How the two paths
-  share the tables was not traced.
-- **The HUD's path.** F15 shows two lists per view; whether the HUD is one of them was not traced.
+- **Table B in a match.** In this build only the front-end scene loop uses table B (F4). The match loop always uses
+  A, and the setter `0x46CBAC` that could select B has no caller. Whether a stock 1997 exe calls it was not checked.
+- **The HUD's path.** The match loop emits into table A through `0x41321C`, `0x45052C`, `0x489D20` and `0x4A0E20`
+  (the last through the mod's `0x12BDF00`) before the mod draws it (F15). Which of them, if any, draws the HUD, and
+  whether the HUD is drawn after the table, was not traced.
 - **The mod's level-8 packets** (`0x12AB800`) and its walk hook (`0x12C2020`) were not traced beyond their entry.
+- **The mod's slot code `0x12A8822`.** It is reached from `0x12A8C3A`, just before the mod's DrawOTag jump at
+  `0x12A8C43`. It has its own copy of the slot formula and the `0xFFE` clamp (`0x12A88FC`-`0x12A894C`), reads that
+  slot's list from the heads at `[0x4E7C68]` (`0x12A8951`-`0x12A895C`), and tests code-`0x80` packets against a
+  screen box. Its purpose was not traced (lead).
 - **Packet `+0x10`.** It looks unused in code-`0x80` packets (vertices start at `+0x14`), but this was not proven.
-- **A stock 1997 exe was not available.** The hooked sites (`0x4B6780`, `0x46CC01`-`0x46CC3D`, `0x491594`,
-  `0x491621`, `0x491632`, `0x49167C`, `0x4B67D0`, `0x48EAE9`, `0x48ED41`, `0x48EFBD`, `0x48F2F6`, `0x48F33F`) must be
-  rechecked there.
+- **A stock 1997 exe was not available.** The mod hooks many sites on the paths this note uses, and each must be
+  rechecked there. A scan of a linear disassembly (data bytes skipped) for `call`/`jmp` into the mod's sections finds:
+  - 28 in `0x488000`-`0x4968FF`: `0x489B4C`, `0x489EF1`, `0x48A6A0`, `0x48B26A`, `0x48C6B3` and `0x48C73F` (the
+    transform, F7), `0x48D39F`, `0x48DBAC`, `0x48EAE9`, `0x48ED41`, `0x48EFBD`, `0x48F2F6`, `0x48F33F`, `0x4912EF`,
+    `0x4912FB`, `0x491594`, `0x491621`, `0x491632`, `0x49167C`, `0x491D14`, `0x491D4C`, `0x4931AE`, `0x4936E9`,
+    `0x493704`, `0x493C0A`, `0x49437C`, `0x494DC0` (called by the emitter at `0x48EA87`) and `0x495B19`;
+  - 13 in `0x4B3000`-`0x4B7FFF`: `0x4B3288`, `0x4B32C8`, `0x4B3FA1`, `0x4B4558`, `0x4B467A`, `0x4B4784`, `0x4B4880`
+    and `0x4B4B66` (the surface hooks of F3), `0x4B4E6E`, `0x4B5936`, `0x4B593C`, `0x4B6780` (the walk) and
+    `0x4B67D0` (the dispatcher);
+  - and also the patched compare at `0x4B60E8` (it reads the mod's `[0xE30004]` for `COLORKEYENABLE`), the table
+    set-up hooks `0x46CC01`-`0x46CC3D`, and the match loop's draw calls into the mod (`0x46C980`, `0x46C9B1`).
 
 ## What this means for the roadmap
 
@@ -584,9 +644,12 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
     same slot swap order as the car turns, as OpenTM2 describes for the PS1 (`precise.c:17-20`).
   - **Option A, finer slots.** A table with 4 times the slots needs: the key times 4 before `fistp` at `0x48F2DE`
     (and in the two other emitters at `0x489EC2` and `0x48B23B`); new bands and clamps in `0x48F798`; `0x4000`
-    instead of `0x1000` at the three clear sites (`0x46A547`, `0x46A595`, `0x46C825`); the walk's `0xFFF`, `0x3FF8`
-    (`0x4B678A`, `0x4B678F`) and the displaced `0x3FFC` in the mod's `0x12C200B`; the software walk's `0xFFF`
-    (`0x496852`). That is about a dozen constants, well within 200 bytes.
+    instead of `0x1000` at every clear site (`0x46A547`, `0x46A595`, `0x46C825`, `0x473EE8`, `0x47554B`, and the
+    mod's `0xE1953C` and `0xE19CA6`, F5); the walk's `0xFFF`, `0x3FF8` (`0x4B678A`, `0x4B678F`) and the displaced
+    `0x3FFC` in the mod's `0x12C200B`; the software walk's `0xFFF` (`0x496852`); and the mod's own copy of the bands
+    and its `0xFFE` clamp (`0x12A88FC`-`0x12A894C`), which indexes the heads it reads from `[0x4E7C68]`. That is
+    several dozen constants, some of them in the mod's code, plus the key scaling in three emitters. Most are
+    in-place edits, so the new code still fits the 200-byte estimate, but the change touches the mod.
   - **The 128 KB check.** Two tables of 16384 slots need 2 x 64 KB = 128 KB of heads, which matches the estimate.
     But ClearOTagR also writes a tail for every slot inside the struct (`+0x4004`, F5). So either drop the tails in
     Direct3D mode (new clear routine), or add 128 KB more for them. The heads cannot grow in place (F4); they must
@@ -599,15 +662,29 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   - **Avoid OpenTM2's shift trick on the PC.** Lowering an entry's shift (`precise.c:66-74`) moves the PC's near
     and far planes too (F7). Scale the key instead.
   - **Chain with the mod.** The mod hooks the walk (`0x4B6780`) and the instruction after the insert (`0x49167C`).
+    In a match it also clears, re-emits and draws table A itself (F15), and its slot code `0x12A8822` reads slot lists
+    with its own copy of the bands ("Not found / open").
 - **D1, the tunnel road seam.**
   - **Not a near-cut T-junction on the PC.** The PS1's midpoint cutting does not exist here (F11). The 3D clipper
     gives shared edges identical new vertices.
-  - **No dropped near polygons either.** OpenTM2 notes that the PS1 dropped some near polygons, which left holes in
-    the tunnel's walls (`RENDER_PLAN.md:304-305`). The PC emitter drops a polygon only when its largest z is 1.0 or
-    less (`0x48F0FF`) or when clipping leaves fewer than 3 vertices (the `cmp ..., 3; jl` after each plane).
-  - **Candidates to test.** Texture bleeding from bilinear filtering (the default is `LINEAR`; the filter toggle is
-    `0x4B611C`, value `[0xC84FA4]`); gaps between meshes that are transformed separately; T-junctions in the level
-    data itself; or the mod's level-8 extra packets (`0x12AB800`), if the tunnel is in level 8.
+  - **Near polygons are still dropped, in a smaller zone.** OpenTM2 notes that the PS1 dropped some near polygons,
+    which left holes in the tunnel's walls (`RENDER_PLAN.md:304-305`). Before clipping, the PC emitter drops every
+    polygon whose largest z is 1.0 scaled unit or less (2^shift unscaled units, F7): `0x48F0FF`
+    (`cmp dword ptr [0x9f7d1c], 0x3f800000; jle 0x48f539`), instead of clipping it at the 0.1 near plane. It also
+    drops what is left with fewer than 3 vertices after a plane (the `cmp ..., 3; jl` after each plane). So holes
+    close to the camera remain a D1 candidate.
+  - **Candidates to test.**
+    - The near drop above (a polygon right at the camera vanishes instead of being clipped).
+    - Texture bleeding from bilinear filtering. The filter is chosen per texture: when the dispatcher binds a texture,
+      it calls the toggle `0x4B611C` (at `0x4B6873` and four more sites) with `EDX` = 1 (linear), or 0 (point) when
+      the texture record's flag `+0x2C` is set. The record table is the one the mod moved to `0xE40000` (`0x30` bytes
+      per texture; `mov ecx, [eax+0xe4002c]; ... sete al` at `0x4B6862`), and
+      the loader sets that flag from bit `0x80` of the texture's flags (`0x497138`). The toggle keeps its state in
+      `0xC84FAC` (1 = linear, 0 = point; `mov [0xc84fac], edx` at `0x4B612D`) and sends `TEXTUREMAG`/`TEXTUREMIN`
+      (states `0x11`/`0x12`) = 2 or 1 directly. `0xC84FA4` is only the start-up default (2, written once at
+      `0x4B5C7A`, read only by the state sender).
+    - Gaps between meshes that are transformed separately; T-junctions in the level data itself; or the mod's
+      level-8 extra packets (`0x12AB800`), if the tunnel is in level 8.
 - **Depth-buffer graphics wishes ("no depth buffer (painter's order); ReShade receives alpha 1.0 everywhere; world
   and HUD are drawn in one go").**
   - **Confirmed: no depth buffer.** Z states off (F2) and no Z surface (F3). So a post-processing injector has no
@@ -618,9 +695,11 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
     `sz` remapped into 0..1 at `0x491511` (for example 1 - 0.1 * `rhw`, which uses the near plane of F11); and a Z
     clear at each BeginScene (`0x4B5F94`).
   - **What OpenTM2 learned** (`RENDER_PLAN.md:298-315`): see-through polygons test but do not write; the sky,
-    backdrops and polygons without depth are drawn in order (on the PC: codes other than `0x80` and the 2D quad,
-    F14); a small depth push per slot keeps decals on their walls (`gpu.c:392`: 0.25 depth units per slot).
-  - **World and HUD in one go.** The view draw sorts its renderables into one table unless the split flag is set
+    backdrops and polygons without depth are drawn in order (on the PC: codes other than `0x80`, F14); a small depth
+    push per slot keeps decals on their walls (`gpu.c:392`: 0.25 depth units per slot). OpenTM2 empties its buffer at
+    each view's table walk (`RENDER_PLAN.md:303`); on the PC that includes the mod's second pass (F15).
+  - **World and HUD in one go.** The front-end view draw sorts its renderables into one table unless the split flag
+    is set (F15). In a match, the loop emits into table A and the mod draws it; where the HUD is drawn was not traced
     (F15). A depth effect needs the HUD drawn after the 3D, or without depth writes.
   - **Alpha.** The vertex colour alpha is `0xFF` for most polygons (F13), so a back buffer with alpha would mostly
     hold 1.0. This agrees with the owner's observation, but the back buffer's format was not checked.
@@ -641,8 +720,10 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - [ ] In game (read only): in the graphics options (menu `0xF`), pick each detail value and read the far value
   `0x4E82B4`, the texture flag `0x4E82B8` and the texture distance `0x4E82BC`; expect (300.0, 1, 5000.0),
   (500.0, 1, 7500.0) and (65536.0, 0, 10000.0). Note which menu row `0x510DB0` gives which.
-- [ ] In game (read only): during a battle, read the current table `0x4E7C68` on several frames, and the heads
-  pointers `0x510E70` and `0x518E80` (expect `0x58291C` and `0x58691C`). Confirm the A/B swap.
+- [ ] In game (read only): during a battle, read the current table `0x4E7C68` on several frames (expect always
+  `0x510E70`), and the heads pointers `0x510E70` and `0x518E80` (expect `0x58291C` and `0x58691C`). On a front-end
+  screen, read the scene object's `[0x50FAD8 + 4]` on several frames: expect it to alternate between `0x510E70` and
+  `0x518E80` (the only A/B swap, F4).
 - [ ] In game (read only): with a car filling the screen, read the last key `0x9F7D58`, the last scale `0x9F7D14`
   (2^-shift) and the polygon's largest z `0x9F7D1C`. This gives the units of scaled z and the car's shift.
 - [ ] In game (read only): snapshot table A's heads (`0x58291C`, 16 KB) and count the slots whose head is not

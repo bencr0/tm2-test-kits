@@ -165,24 +165,47 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   one slot per car type (`0x44F28A`-`0x44F3DB`, each `call 0x457428` with the type; pilot 06 calls these arrays the
   loaded-model table). The players and computer cars are then bound to the first slot whose type matches (`0x45803C`
   and `0x458340`), and the kind byte becomes 0 or 1. So, as on the PS1, a car type can play only once per match
-  ("Without it a type plays once per match", `src/vplus/cars.c:71-73`).
+  ("Without it a type plays once per match", `src/vplus/cars.c:71-73`). Neither bind loop looks for a free slot (in
+  the x97n exe their type compare is the mod's `0xE119A0`/`0xE119D0`): a second car of the same type would land on
+  the first one's slot. The player path never tests the kind byte, and the computer-car path then skips the count
+  increment (`0x45838A`: `cmp byte ptr [edi + 0x502fdc], 2`).
 
-### F4. The car-pair tables
+### F4. The five car-pair tables
 
 ```
+0045bfb1  add esi, 0x3c                       ; row loop: 15 x 4 bytes
+0045bfb4  add edi, 0x1e                       ;           15 x 2 bytes
+0045bfb7  add ebp, 0xb4                       ;           15 x 12 bytes
+0045bfbd  add eax, 0xb4
 0045c008  imul esi, ecx, 0xb4                 ; one slot's row: 15 x 12 bytes
 0045c00e  imul eax, ecx, 0x3c                 ; one slot's row: 15 x 4 bytes
 ...
-0045c0b6  mov dword ptr [esi + 0x50c2c8], edx ; 15 x 15 vectors
-0045c0e3  mov edx, dword ptr [esi + 0x50d0dc]
-0045c10a  mov dword ptr [edx + 0x50cd54], eax ; 15 x 15 dwords
+0045c0b6  mov dword ptr [esi + 0x50c2c8], edx ; table 1: 15 x 15 vectors (12 bytes)
+0045c0e3  mov edx, dword ptr [esi + 0x50d0dc] ; table 3: 12-byte entries
+0045c101  mov word ptr [ebp + 0x50db64], ax   ; table 4: 2-byte entries
+0045c10a  mov dword ptr [edx + 0x50cd54], eax ; table 2: dwords
+0045c162  mov dword ptr [edx + 0x50dd28], eax ; table 5: dwords
+...
+0045c201  mov ax, word ptr [edx + ebx*2 + 0x50db64]
+0045c21d  mov eax, dword ptr [edx + ebx*4 + 0x50dd28]
 ```
 
-- **Why it matches.** OpenTM2 names the PS1 tables `carPairVectors` and pairs them "15 x 15 slots"; its 16-car variant
-  widens the row to 64 (`src/runtime/runtime.h:146`). The PC rows are 15 entries of 12 bytes (vectors) and of 4
-  bytes, indexed by slot. What each table holds was not traced.
-- **Small and contained.** The relocations show 35 references into `0x50C2C8`-`0x50DD28`, all in the car module, and the
-  row strides appear as immediates in only 6 instructions (two `0xB4`, three `0x3C`, one `0x1E`).
+| Table | PS1 (`src/main.c:310-311`) | PC | Entry | Size (15 x 15 entries) |
+|---|---|---|---|---|
+| 1 | `0x8018D674` | `0x50C2C8` | 12 bytes | `0xA8C` |
+| 2 | `0x8018E100` | `0x50CD54` | 4 bytes | `0x384` |
+| 3 | `0x8018E484` | `0x50D0D8` | 12 bytes | `0xA8C` |
+| 4 | `0x8018EF10` | `0x50DB64` | 2 bytes | `0x1C2`, padded to a 4-byte boundary |
+| 5 | `0x8018F0D4` | `0x50DD28` | 4 bytes | `0x384` (PC to `0x50E0AB`, PS1 to `0x8018F457`) |
+
+- **Why it matches.** OpenTM2 hashes the PS1 tables "pair by pair, 15 x 15 slots" as five tables with entries of 12,
+  4, 12, 2 and 4 bytes (`src/main.c:308-311`); its 16-car variant widens the row to 64 (`src/runtime/runtime.h:146`).
+  The PC has five tables with exactly those entry sizes, in the same order and packed the same way: each starts where
+  the one before ends, and the 2-byte table is padded to a 4-byte boundary on both machines. The rows are indexed by
+  slot. What each table holds was not traced.
+- **Small and contained.** The relocations show 35 references into `0x50C2C8`-`0x50E0AB`, all in `0x459BEE`-`0x45C21D`
+  in the car module. The row strides appear as immediates in at least 12 instructions: six `0xB4`, four `0x3C` and two
+  `0x1E` (`0x459C7E`-`0x459C8A`, `0x459CE9`, `0x459D1B`, `0x45BFB1`-`0x45BFBD`, `0x45C008`, `0x45C00E`).
 
 ### F5. Car ids and record headers
 
@@ -233,6 +256,11 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   each state block sits 2 or 4 bytes earlier on the PC (pilot 03 found the same for the frozen byte).
 - The kill-credit read at `0x45A48B` runs in network modes; the stock code sends it as message 3 (F15). The mod's kill
   feed reads the same byte at `0xE1EF68`.
+- **A mod hook sits just before the read.** In the x97n exe `0x45A482` is `jmp 0xE15C80`. It displaced `mov edx, dword
+  ptr [esi + 0x13c]; sar edx, 0x18`, the signed load of the same stats `+7` byte that `test edx, edx` at `0x45A493`
+  uses. For a computer car (`DL` = 0, saved at `[esp + 0x1C]`) the hook runs the displaced code and returns to
+  `0x45A48B`. For a player it runs its own copy of the read (stats `+7`, else `+8`) and of the send (`0x4735B4`), then
+  rejoins at `0x45A4B5`, so the stock read and send shown above now run only for computer cars.
 
 ### F7. A player's death and the round's end
 
@@ -261,8 +289,9 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 0046ca6a  mov ecx, dword ptr [0x58a93c]       ; the scheduler: events queued
 0046ca72  cmp ecx, 4
 0046ca75  jge 0x46ca86                        ; at most 4
-0046ca78  mov byte ptr [ecx*8 + 0x58a918], al ; event
-0046ca7f  mov dword ptr [ecx*8 + 0x58a914], edx ; delay in ticks
+0046ca77  inc ecx                             ; entries count from 1, so entry k (0-3) is
+0046ca78  mov byte ptr [ecx*8 + 0x58a918], al ;   the event byte at 0x58A920 + 8k
+0046ca7f  mov dword ptr [ecx*8 + 0x58a914], edx ; and the delay in ticks at 0x58A91C + 8k
 ```
 
 - **Why it matches.** OpenTM2: "A human's death schedules the round's end (rtScheduleEvent(1, 420), or 3/4 in
@@ -302,8 +331,12 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 - **Why it matches.** OpenTM2 replicates the PS1 test: `aiCarsRemaining` (`0x80181020`) at or below 0, "worldUpdate's
   test needs humanCars[0] alive", the won flag `0x80180FB0`, then "event 3 after 420 ticks; Dark Tooth's 210"
   (`src/vplus/fixes.c:1923,3210-3215,4032`). The PC has the same counter, the same player-1 condition, the same flag
-  and the same two delays. `[0x50C2C0]` is set by the Dark Tooth code at `0x4596CF`, which runs when the count reaches
-  0 on level 8 with a type `0xF0` car.
+  and the same two delays. The globals are spaced as on the PS1: the round-over and won flags are `0x1C` apart on both
+  machines (`0x80180F94` and `0x80180FB0`, `src/vplus/fixes.c:3221,3582`; `0x502F78` and `0x502F94`), and the
+  computer-car total and remaining counts are 4 apart on both (`0x8018101C` and `0x80181020`, `:1723,1923`;
+  `0x50C2B0` and `0x50C2B4`). `[0x50C2C0]` is set by the Dark Tooth code at `0x4596CF`, which runs when the count
+  reaches 0 on level 8 with a type `0xF0` car (computer record 0's type, `0xE2113C`). In the x97n exe its level test
+  at `0x459686` is a call to the mod's wrapper `0xE1C4A0` of the level getter `0x474508`.
 - **The two hooks** (`0x45979F`, `0x4597A8`) are the mod's. The stock compares can be read back from the mod's code
   (`0xE12F12`, `0xE1C12D`) and from the leftover `jge 0x45980E` at `0x4597AF`. In stock modes 4 to 7 the level is never
   won this way: those matches end by deaths only.
@@ -314,9 +347,13 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 0046c701  mov edx, 1
 0046c70b  mov dword ptr [0x520e94], edx       ; in a match
 ...
+0046c77f  call 0xe17000                       ; the mod's per-frame hook
+...
 0046c799  call 0x4931d4                       ; ticks this frame
 0046c79f  sub dword ptr [edx + 0x58a91c], eax ; count each queued event down
 ...
+0046ca0d  call 0xe13200                       ; the mod: the stock tick call 0x4931d4, but 0 ticks
+                                              ; while [0x510DC4] is set
 0046ca12  mov ebx, dword ptr [0x58a944]
 0046ca19  add ebx, eax
 0046ca1b  mov dword ptr [0x58a944], ebx       ; the game clock (the kit's GAMECLK)
@@ -329,7 +366,7 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 00475f28  mov al, byte ptr [eax]              ; settings +0: the mode
 00475f2a  cmp al, 7
 00475f37  jmp dword ptr cs:[eax*4 + 0x475d14] ; 0 demo, 1-2 tournament, 3 challenge,
-                                              ; 4 default, 5-7 network
+                                              ; 4 two players (the default's code), 5-7 network
 ...
 00475f98  mov ch, byte ptr [eax + 0x17]       ; tournament, event 1: settings +0x17
 00475f9b  sub ch, bh                          ;   minus 1 (bh = the event, 1)
@@ -337,20 +374,30 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 00475fa8  test eax, eax                       ;   0: the game-over message
 ```
 
-| Mode (settings `+0`) | Handler | Event 1 | Event 3 | Other |
-|---|---|---|---|---|
-| 0, demo | `0x475F3F` | | | |
-| 1, 2 (tournament, co-op) | `0x47689A` | a life less (settings `+0x17`), game over at 0 | next level (`0x4768B3`) | 2 at `0x475F72` |
-| 3, Challenge Match | `0x476A18` | `0x4768DD` | `0x476979` | the rest through the mod (`0x476A37`) |
-| 4 and above 7 | `0x477015` (the switch's default) | | | |
-| 5, 6, 7 (network) | `0x476EB6` | | | event 8 -> the WINS / LOSSES / KILLS page (`0x476A52`, records of 12 bytes at `0x624DB8`) |
+| Mode (settings `+0`) | Handler | Event 1 | Event 2 | Event 3 | Other events |
+|---|---|---|---|---|---|
+| 0, demo | `0x475F3F` | | | | |
+| 1, 2 (tournament, co-op) | `0x47689A` | a life less (settings `+0x17`), game over at 0 (`0x475F95`) | restart (`0x475F72`) | the level's end (`0x4768B3`: tests of the level byte, such as a text shown once after level 8) | 0 and 4 and above also go to `0x4768B3` |
+| 3, Challenge Match | `0x476A18` | `0x4768DD` | restart (`0x4766E0`) | `0x476979` | 4 and above through the mod (`0x476A37`: `jmp 0xE1C400`) |
+| 4, two players (the same code is the switch's default, above 7) | `0x477015` | | restart (`0x476ED6`) | one more on a tally at `[ebp-0x10]`, a 2-second wait, restart (`0x476F83`) | 4: a 2-second wait, restart (`0x476EF9`) |
+| 5, 6, 7 (network) | `0x476EB6` (its first instruction is the mod's `call 0x12AC7BC`) | | restart (`0x476E93`) | | 8: the WINS / LOSSES / KILLS page (`0x476A52`), which adds the round to three dword totals at `0x624DB8` (wins: rounds without a death), `0x624DBC` (deaths) and `0x624DC0` (kills); then mode 5 moves to the next level (level mod 12 + 1, skipping 9; `0x476E20`-`0x476E4B`) and mode 6 replays the level (`0x476E65`) |
 
 - **Why it matches.** OpenTM2 hooks the same chain on the PS1: the scheduled event ends the round, the runner restarts
   the cars or ends the match, and in a tournament a lost round costs one of the lives in the settings
   (`src/vplus/fixes.c:1870-1878`). The HUD rule matches too: the PC draws the "Lives:" digit as lives + `0x2F`, that is
-  the lives less one (`0x434E55`), as OpenTM2 says of the PS1 HUD (`:1878`).
-- **Mode 4 has no handler of its own.** The two-player events 3 and 4 still exist (F7), but after the match mode 4
-  takes the switch's default. This fits a PS1 mode that the PC menus no longer offer.
+  the lives less one (`0x434E55`), as OpenTM2 says of the PS1 HUD (`:1878`). In the x97n exe the lives come from the
+  mod's wrapper `0xE1C520` (called at `0x434E50`), which ends in the lives getter `0x474510` (F10).
+- **Mode 4 has its own result code.** Its table entry points at `0x477015`, which is also the switch's default (modes
+  above 7). That code handles the two-player events of F7: event 3 (player 2's death) adds one to a tally at
+  `[ebp-0x10]`, waits 2 seconds and restarts; event 4 (player 1's death) waits and restarts; event 2 restarts at once.
+  The wait is `cmp ebx, 0x1E8480` on the clock `0x493038`, which counts microseconds (`QueryPerformanceCounter`, or
+  `timeGetTime` x 1000), so 2,000,000 is 2 seconds. So the PS1's two-player mode survives in the PC's match code as
+  well as in its death code (F7, F16). Which stock menu, if any, selects mode 4 was not traced.
+- **Mod hooks in this chain.** Besides the wrapper of the loop itself (`0x475E46`), the TM2 PC mod hooks the loop at
+  `0x46C77F` (`call 0xE17000`, a per-frame hook) and `0x46CA0D` (`call 0xE13200`: the stock tick count, but 0 while
+  `[0x510DC4]` is set, so the game clock stops then). It also hooks the network results at `0x476EB6` (`call
+  0x12AC7BC`, which displaced `mov dl, byte ptr [ebp-8]; cmp dl, 2` and can turn the result into event 2), mode 3's
+  events 4 and above (`0x476A37`) and the HUD's lives (`0x434E50`).
 
 ### F10. The settings block's players and cars
 
@@ -378,9 +425,17 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   opponent slots" (`src/vplus/four.c:59-60`). The demo and network setups clear 13 bytes from `+0xD` (`0x477CBC`,
   `0x46623C`), so this boundary is a lead.
 - **Lives.** A tournament starts with 3 lives, a Challenge Match with 1, and each network player with 5 (`0x47A007`,
-  `0x47A01B`, `0x466248`). In the x97n exe those writes and the HUD's lives getter (`0x474510`) use `0xE20200 + n`
-  in the mod's section, while the lost-round code still decrements settings `+0x17`. The stock location of the
-  per-player lives must be read from a stock exe.
+  `0x47A01B`, `0x466248`). In the x97n exe those writes and the HUD's lives getter (`0x474510`: `mov al, byte ptr
+  [eax + 0xe20201]`) use `0xE20201 + i` in the mod's section, with `i` the player index counted from 0 (some sites
+  write it as `0xE20200 + n`, with `n` counted from 1). The lost-round code still decrements settings `+0x17`. The
+  stock location of the per-player lives must be read from a stock exe.
+- **Lead: the stock lives were probably settings `+0x17 + i`.** The ten operands that now hold `0xE20200` or
+  `0xE20201` are relocation entries inside instructions of unchanged length (such as the 7-byte `mov byte ptr
+  [0xe20201], 3` at `0x47A007`), so the mod rewrote them in place. Player 1's lives are settings `+0x17` in the
+  lost-round code, which addresses the block through a register and was left alone. With 8 players that gives `+0x17`
+  to `+0x1E`, right before the level at `+0x1F`, as the PS1 keeps its 4 players' lives right before its level byte
+  (`+20`-`+23`, that is `+0x14`-`+0x17`, then the level at `+0x18`; `src/vplus/fixes.c:2305,3202-3205`;
+  `src/vplus/secret_routes.c:72`). It also fits the 10 opponent bytes above.
 
 ### F11. The game modes
 

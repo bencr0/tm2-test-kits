@@ -580,6 +580,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 0046c8dc  call 0xe12e00                       ; mod: calls the animation clock 0x4A0DD4
 0046c8e3  mov eax, dword ptr [0x4e7c68]
 0046c8e8  call 0x12bdf00                      ; mod: updates its counters, then jmp 0x4a0e20 (the scene walk)
+004a0e20  jmp 0x12bf840                       ; mod hook: its own bookkeeping, then always back to 0x4A0E25
 ...
 004a0e6a  mov dword ptr [0x4e8440], eax       ; the walk's draw-distance limit, from [0x4E8444]
 004a0e6f  call 0x492c44                       ; the scene's root object, [0x9F7E38]
@@ -684,9 +685,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 
 - **Why it matches.** OpenTM2 calls the PS1's `fontSetColor` at `0x80114284` with exactly these arguments: font 2 and
   (36, 150, 36), "the HUD's green" (`fixes.c:6039`; `hud_styles.c:208`, where the font is a variable set to 2 at
-  `:203`). The PC's HUD function calls `0x452D28` with
-  the same arguments in Watcom's argument registers (`0x434891`, `0x434A0F`, `0x434C0B`; font 4 at `0x435830`,
-  `0x435E2F`).
+  `:203`). The PC's HUD function calls `0x452D28` with the same arguments in Watcom's argument registers (`0x434891`,
+  `0x434A0F`, `0x434C0B`; font 4 at `0x435830`, `0x435E2F`).
 - **The other ten callers** are outside the HUD. Six ask for orange, R 255 and G 161 (`0x47A81D`, `0x47C288`,
   `0x47E281`, `0x47EE37`, `0x480FCF`, `0x4855EE`; B 0 where it is visible). That is the PS1 menus' colour: OpenTM2
   notes that `menuTextInit` sets (255, 161, 0) (`fixes.c:259-261`), a second independent match. Three ask for
