@@ -60,8 +60,8 @@ The output is a decision table with evidence, test-build specs for Session A, an
 **Three leads found while preparing this handoff** (static, in the x97n exe, not yet checked in game):
 
 1. **The HUD is drawn immediately, outside the ordering table.** DrawPrim `0x4967F4` calls the dispatcher directly in
-   Direct3D mode. The HUD function `0x434710` has callers only in the mod: the two-player wrapper `0xE19A80`-`0xE19AC6`
-   and `0xE1D600`-`0xE1D82A`. `0xE1D600` is reached from the software branch of the battle loop (`0x46C96D`, before
+   Direct3D mode. The HUD function `0x434710` has callers only in the mod ([pilot 05](../rosetta/05-radar-views-hud.md)
+   F8): the two-player wrapper `0xE19A80`-`0xE19AC6` and `0xE1D600`-`0xE1D82A`. `0xE1D600` is reached from the software branch of the battle loop (`0x46C96D`, before
    that branch's table walk) and from `0x12C6600`, which `0xE18D16` calls. A BeginScene comes just before that call on
    one path only (`0xE18D10: call 0x4B5F94`): the routine from `0xE18C20` first checks mod flags (`[0x129C001]`,
    `[0x129CA41]` and more); when they are set it ends the scene (`0x4B5FB8`), locks the render target, unlocks it and
