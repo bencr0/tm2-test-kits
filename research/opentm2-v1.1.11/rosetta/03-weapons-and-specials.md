@@ -46,13 +46,13 @@ is `+0x138` and `+0x4EC`; the state block is `+0x9A` and `+0x68`.
 | F8 | Taser reach 80 and arc 40; Axel's shockwave radius 800 and height 200 (`GUIDE.txt:112-114`); taser "2 hits totaling 20" (`BALANCE_CHANGES.md:155`) | Outlaw 2 case `0x440820`, arc update `0x4469BC`; Axel case `0x441E1D` | `cmp eax,0x50`; arc timer `0x78` = 120 ticks = 3 × 40; arc hit 10; `cmp eax,0x320`, `cmp eax,0xC8`, damage 15 | high |
 | F9 | Energy-attack kinds 100 freeze, 101 mines, 102 napalm, 103 shield, 104 jump, 105 invisibility, 106 volley (`src/vplus/fixes.c:1355`, `:5000`, `:5165`); HUD messages "Enemies: 1".."Enemies: 12", then "Missiles Loaded" 13, "Homers Loaded" 14 (`src/vplus/fixes.c:3386-3387`) | Dispatch `0x443C75` in `0x44342C`, table `0x44340C`; message table `0x4E68AC` | `lea eax,[ecx-0x64]; cmp eax,7`; 107 = none (the init value); messages 51-55, 57 and 58 name the seven energy attacks; 13 and 14 match | high |
 | F10 | The energy jump costs 120 (`BALANCE_CHANGES.md:166`) | Costs inside the energy cases; cap `0x43F48C` | Jump and mines 360 (= 3 × 120); freeze, napalm, shield and invisibility 1200; volley 2700; full energy 3000 | medium |
-| F11 | The ice freeze lasts 300 ticks (`GUIDE.txt:116`); a grab freezes the car with `+0xA9` for 60 ticks (`src/vplus/fixes.c:1565`) | Projectile hit `0x4127FD`-`0x412871`; countdown `0x415FAC` (human), `0x422F3A` (AI); a 60-tick freeze at `0x44BFB0` | Type 14 sets a 300-tick timer at stats `+0x1A`; the frozen flag is state `+0x0D` (human `+0xA7`; the PS1's `+0xA9` is also state `+0x0D`); a second freeze (probably Mr. Slam's claw) sets that flag with 60 ticks | high |
+| F11 | The ice freeze lasts 300 ticks (`GUIDE.txt:116`); the frozen flag is "state.frozen +0xA9", an ice freeze is the word `+0x168`; the tornado (state `+0x16`, `+0xB2`) and the claw (state `+0x1D`, `+0xB9`) freeze for 60 ticks (`src/vplus/fixes.c:1563-1568`, `:1575`, `:1631-1632`) | Projectile hit `0x4127FD`-`0x412871`; countdown `0x415FAC` (human), `0x422F3A` (AI); tornado `0x44BF5B`-`0x44BFB9`; claw `0x431EC2`-`0x431EEF` | Type 14 sets a 300-tick timer at stats `+0x1A` and the ice word at stats `+0x1C` (human `+0x154` = PS1 `+0x168`); frozen flag at state `+0x0D` (human `+0xA7`); 60-tick freezes set state `+0x16` (`+0xB0`) and `+0x1D` (`+0xB7`) | high |
 | F12 | Machine guns: a 50% chance of full damage per connecting bullet (`BALANCE_CHANGES.md:108`, `docs/VANILLA_PLUS.md:61`); a player's bullet lives 12 frames, a computer car's 15, and the PC version's fly 25% farther (`docs/VANILLA_PLUS.md:62`, `BALANCE_CHANGES.md:88`); 40 bullet records (`decomp/patches/0001-port-hooks.patch:284-285`) | Bullet spawn `0x412DC4` (40 × `0x38` at `0x4F0910`); move and hit `0x412FB8`; gun fire `0x443C9C` | `call rand; test al,1; je` before the damage call; life 15 for a player and 20 for a computer car (id 50 and up): 12 × 1.25 = 15; 40 records on both | high |
 | F13 | Shadow's special and the remote bomb do extra damage on slanted surfaces, otherwise 25 at most (`BALANCE_CHANGES.md:22`, `:113`, `:141`); one splash function serves remote bombs and Shadow, `(pos, owner, big)` (`src/profile/feat_hooks.c:199-202`); blast 25, radius 75 (`GUIDE.txt:118-119`) | Splash `0x449F10`; Shadow's call `0x44229B` (`BX`=0); remote bombs and mines in `0x448118` (`BX`=1) | Radius 75 or 100; damage = 25 − d/4, or 50 − d/4 when the target's state `+0x0A` is set; that flag means "a wheel rests on a polygon surface" | medium |
 | F14 | The LA quake's finale end time is kept in a signed byte, so a quake whose lanes finish after frame 107 skips its finale; event `+1` alive, `+6`/`+7` lanes done, `+10` time, finale 20 frames, events 1 and 2 (`docs/VANILLA_PLUS.md:36`, `src/vplus/fixes.c:669-697`) | Level 1 events update `0x4116B0` (records 1-2 of `0xC4` bytes at `0x4F0420`); the bug at `0x41190D`-`0x41194B` | Identical code: `movsx` of byte `+2`, `add al,0x14`, byte store, compare with the time at `+0xA`, clear `+1` | high |
 | F15 | The ricochet bomb hits its own car right after launch, when fired while driving fast (`BALANCE_CHANGES.md:112`, `src/vplus/vplus.c:101-103`); its pool is "n slot pointers, then n shots of 48 bytes, life at +4", 32 slots before OpenTM2's 16-car change (`src/vplus/fixes.c:2933`, `BALANCE_CHANGES.md:46`) | Fire case `0x4427B3`; owner checks `0x44AF7B`-`0x44AF9C` (computer cars) and `0x44B9A9`-`0x44B9CA` (players); pool at `0x4FF8A8` | Same table shape with 10 slots; life starts at 1200 ticks; the owner is skipped only while life > 1195 (AI owner) or > 1020 (player owner), with no distance test | medium |
 | F16 | Weapon hit `sub_800DC65C(hit, kind, sub, amount, dir, shooter)`, hit 6000 and up = a pedestrian; car damage `sub_800E5628(victim id, amount, dir, type, attacker)` (`src/profile/feat_hooks.c:138`, `:193`, `:261`) | Weapon hit `0x415D1C` (`ret 8`); car damage `0x4210E4` | Same argument shapes (four registers plus two or one stack arguments); the pedestrian split at 6000 | high |
-| F17 | PC only: the TM2 PC mod's hooks in this code | `0x43785C`, `0x44229B`, `0x442849`, `0x443C7B`, `0x443424`, `0x44A041`, `0x44A1C3`, `0x44B130`, `0x46C855`-`0x46C8BC` | Read from the patched instructions and the mod's code | high |
+| F17 | PC only: the TM2 PC mod's hooks in this code | `0x412832`, `0x41284B`, `0x415990`, `0x415FEA`, `0x43785C`, `0x44229B`, `0x442849`, `0x443C7B`, `0x443424`, `0x44A041`, `0x44A1C3`, `0x44B130`, `0x46C855`-`0x46C8BC` | Read from the patched instructions and the mod's code | high |
 | F18 | PC only: pilot 01's unknown stats fields `+0x44` and `+0xD4`-`+0xD8` | Gun fire `0x443E1E`-`0x443E68`; pickup launch height in `0x444004` | Machine-gun muzzle offset x, y, z = stats `+0xD4`, `+0xD6`, `+0xD8` (x mirrored each shot); launch height = car z + stats `+0x44` + 8 | medium |
 
 ### F1. The tick: PC timers count 60 Hz ticks
@@ -369,23 +369,42 @@ The projectile hit code (`0x412700`-`0x412900`) freezes a car hit by type 14:
 
 ```
 004127fd cmp dword ptr [esp + 0x20], 0xe       ; a freeze missile
+00412832 call 0xe16c00                         ; the mod's hook: first mov byte ptr [eax + 0xa7], 1 (frozen)
 00412839 mov word ptr [eax + 0x152], 0x12c     ; timer 300 (stats +0x1A)
-00412842 mov word ptr [eax + 0x154], 1
+00412842 mov word ptr [eax + 0x154], 1         ; ice freeze (stats +0x1C)
 00415fac call 0x4931d4                         ; each frame:
 00415fb1 sub word ptr [ecx + 0x152], ax        ;   timer -= ticks
 00415fce mov byte ptr [ecx + 0xa7], 0          ;   at 0: unfreeze (state +0x0D)
+00415fd5 cmp eax, 1                            ;   the word at +0x154 ...
+00415ffd mov word ptr [ecx + 0x154], 0         ;   ... is cleared
 ```
 
 The computer-car side is the same at AI `+0x506` (stats `+0x1A`) and `+0x75` (state `+0x0D`), set at `0x412A6F` and
 counted down at `0x422F3A`. OpenTM2 gives the freeze as 300 "ticks" while most other times are "frames"
 (`GUIDE.txt:116`), and the PC counts it in ticks too.
 
-A weapon-object update at `0x44BD3C` (one of the per-frame updates called from `0x459F01`-`0x459F15`) freezes a
-car the same way, with a shorter timer: `0x44BFB0 mov byte ptr [esi + 0xa7], 1` and
-`0x44BFB9 mov word ptr [esi + 0x152], 0x3c`. OpenTM2 says Twister's tornado and Mr. Slam's claw both freeze the car
-with `+0xA9` for 60 ticks (`src/vplus/fixes.c:1565`). `0x44BD3C` sits just before `0x44C81C`, which Mr. Slam's block
-init calls, so it is probably the claw; that is not confirmed. The PlayStation's state block is at `+0x9C`, so `+0xA9`
-is state `+0x0D`, the PC's `+0xA7`.
+The offsets match OpenTM2's twice over. It names the frozen flag "state.frozen +0xA9" and tests a word at `+0x168` for
+"an ice freeze" (`src/vplus/fixes.c:1568`, `:1575`, `:1631-1632`). The PlayStation's human state block is at `+0x9C`
+and its stats block at `+0x14C`, so these are state `+0x0D` and stats `+0x1C`: on the PC, `+0xA7` and `+0x154`. The
+two 60-tick freezes below do not write that word.
+
+Two other places freeze a car the same way, for 60 ticks, and each sets one more flag:
+
+```
+0044bf5b mov byte ptr [esi + 0xb0], 1       ; in 0x44BD3C: state +0x16
+0044bfb0 mov byte ptr [esi + 0xa7], 1       ; frozen
+0044bfb9 mov word ptr [esi + 0x152], 0x3c   ; 60 ticks
+00431ec2 cmp ebx, 0xa0                      ; in 0x431CE8: a car within 160
+00431ed5 mov word ptr [eax + 0x152], 0x3c   ; 60 ticks
+00431ee9 mov byte ptr [eax + 0xa7], cl      ; frozen (cl = 1)
+00431eef mov byte ptr [eax + 0xb7], cl      ; state +0x1D
+```
+
+OpenTM2 says Twister's tornado and Mr. Slam's claw both freeze the car for 60 ticks, and it tells them apart by
+"Mr. Slam's claw (state.f1D +0xB9)" and "a tornado (state.f16 +0xB2)" (`src/vplus/fixes.c:1563-1565`, `:1631-1632`).
+Those are the PC's `+0xB7` and `+0xB0`. So `0x44BD3C`, a weapon-object update called from `0x459F0B`, is the
+tornado. `0x431CE8` is the claw: it is reached through `0x430BB4` and `0x4316B4` from `0x415F00`, the per-frame player
+car function that also counts the freeze down.
 
 ### F12. Machine guns: the coin flip and the bullet's life
 
@@ -586,6 +605,9 @@ The linear listing has 21 direct calls to `0x4210E4`; the mod's hooks add more. 
 | `0x44229B` | `call 0x449F10` (Shadow's splash) | `call 0xE155E0` | copies byte `[0x129C930]` to `[0x129C931]`, then the splash |
 | `0x442849` | the rear-fire test, `cmp byte ptr [eax+5], 0` (now padded with 3 `nop`) | `call 0xE15500` | also stores the rear-fire flag per ricochet slot at `0x129C920` |
 | `0x44B130` | `call 0x415D1C` (ricochet hit) | `call 0xE15540` | puts that slot's flag in `[0x129C931]`, then the weapon hit |
+| `0x415990` | `call 0x415D1C` (projectile hit) | `call 0xE154A0` | puts the projectile's byte from `0x129C910` + its index in `[0x129C931]`, then the weapon hit |
+| `0x412832` | `mov byte ptr [eax + 0xa7], 1` (the ice freeze's frozen flag; now padded with 2 `nop`) | `call 0xE16C00` | the same write, then, for a player frozen by another car, the mod's `0xE15605` with 24 (not read further) |
+| `0x41284B`, `0x415FEA` | a 6-byte load before `call 0x470940` | `call 0x12AF4E0`, `call 0x12AF500` | pass the car's word `+2` through `0x12AF4C0`: below `[0x503084]` it becomes the word << 20, otherwise `0x1000000`, which `0x470940` skips (it takes 0 to 15) |
 | `0x443C7B` | (the energy switch's default) | `ja 0x12A0060` | handles kinds outside 100-107 |
 | `0x443424` | jump-table entry 6 (kind 106) = `0x443903` | `0x12AE000` | the volley, with message 58 |
 | `0x44A041`, `0x44A1C3` | `call 0x4210E4` (splash damage) | `jmp 0xE14EE0`, `jmp 0xE14F10` | damage forced to 14 when `[0x129D002]` is set |
@@ -697,6 +719,7 @@ missile's is `0x164` = `0x100` + 100, its energy kind (`src/mods/mods.c:228-232`
 | Recharges: Hammerhead 35 s, Outlaw 2 45 s, Mr. Grimm 60 s, Thumper 75 s, Twister and Minion 30 s (`:126`-`:176`) | the `+0x2C` immediates in the init tree, best through a tail hook (above) |
 | Grasshopper's free energy jump (`:166`) | `0x4437B3` and `0x4437EC` (`0x168`) |
 | Ricochet safe launch (`:112`) | `0x44AF97` and `0x44B9C5`, or a distance test in the update |
+| Freezing again: half as long each time (`:111`) | the 300-tick writes `0x412839` (player) and `0x412A6F` (computer car), next to the mod's hook at `0x412832`; stats `+0x1A` still above 0 means the car is frozen |
 | LA quake finale (`docs/VANILLA_PLUS.md:36`) | `0x411919`-`0x41194B`: keep the end time in a word |
 
 ## Next steps

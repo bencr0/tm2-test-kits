@@ -22,8 +22,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | File | the x97n test-kit exe, `TM2_V148x97n_windowed.exe` (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
 | Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000` |
 | Method | Static only, with Python, `pefile` and `capstone`: a linear disassembly of `BEGTEXT` and of the mod's code sections, direct-call cross-references, and the exe's base relocations as an exact index of the references to stock globals (with pilot 02's `ai_relocrefs.py`). `rand() % N` sites were listed with [`tools/hud_callmod.py`](tools/hud_callmod.py) |
-| OpenTM2 v1.1.11 (MIT licence), read as data | `decomp/files/src/port/port_radar.c:5-8,25-33,45-54` (the radar rule); `src/vplus/four.c:365-380` (view shapes), `:629-648` (camera update), `:657,696-716` (radar and list keys), `:761` (record size), `:826-850` (radar plot); `src/vplus/fixes.c:6494-6505,6665-6680,6736-6746` (radar colours and lines), `:4641` (view hotkeys), `:2670,2706` (view mode, `carSetViewMode`), `:3622-3628` (view 7), `:4656-4662` (AI throttle), `:6039` (HUD text colour); `src/vplus/interp.c:794,822,831,852` (radar draw); `src/vplus/hud_styles.c:208,622` (`fontSetColor`); `src/ui/options.c:7273,7309-7317` (radar preview colours); `src/runtime/rebase_table.h:25,33,56,64` and `src/runtime/runtime.h:143` (record sizes); `decomp/patches/0001-port-hooks.patch:38-61,113-123,127-130` (camera update, AI gate, view-mode table); `docs/HYBRID.md:160-168,220-223`, `docs/HARDENING.md:47-49`, `docs/ONLINE_PLAN.md:85` (simulation tied to drawing) |
-| Searched for | `cmp eax, 0x190` next to `rand() % 5`; the record stride `0x370` and its end `0x6E0`; the preview colours (17, 38, 5) and (37, 150, 36) as immediates; the `fontSetColor` arguments (2, 36, 150, 36); the PS1 view-mode table words `0x0E6A1000`, `0x00000E6A`, `0x092DF2E5`, `0x092D0D1B`; the camera setters; DirectPlay; every reader of the radar's visibility byte and buffer index; `rand()` reachable from the draw code |
+| OpenTM2 v1.1.11 (MIT licence), read as data | `decomp/files/src/port/port_radar.c:5-8,25-33,45-54` (the radar rule); `src/vplus/four.c:365-380` (view shapes), `:629-648` (camera update), `:657,696-716` (radar and list keys), `:761` (record size), `:826-850` (radar plot); `src/vplus/fixes.c:6494-6505,6665-6680,6736-6746` (radar colours and lines), `:4641` (view hotkeys), `:2670,2706` (view mode, `carSetViewMode`), `:3622-3628` (view 7), `:4656-4662` (AI throttle), `:6039` (HUD text colour); `src/vplus/interp.c:794,822,831,852` (radar draw); `src/vplus/hud_styles.c:208,622` (`fontSetColor`); `src/ui/options.c:7273,7309-7317` (radar preview colours); `src/runtime/rebase_table.h:25,33,56,64` and `src/runtime/runtime.h:143` (record sizes); `decomp/patches/0001-port-hooks.patch:38-61,113-123,127-129` (camera update, AI gate, view-mode table); `docs/HYBRID.md:160-168,220-223`, `docs/HARDENING.md:47-49`, `docs/ONLINE_PLAN.md:85` (simulation tied to drawing) |
+| Searched for | `cmp eax, 0x190` next to `rand() % 5`; the record stride `0x370` and its end `0x6E0`; the preview colours (17, 38, 5) and (37, 150, 36) as immediates; the `fontSetColor` arguments (2, 36, 150, 36); the words of the retail view-mode rows `0x092DF2E5`, `0x092D0D1B`, `0x05960000`, `0x0000F102`, `0x00000EFE`; the camera setters; DirectPlay; every reader of the radar's visibility byte and buffer index; `rand()` reachable from the draw code |
 
 ## Findings
 
@@ -43,7 +43,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | F12 | `carViewHotkeys` (`0x8011C530`) is the player's view key (`src/vplus/fixes.c:4641`) | Human-car loop `0x458527`-`0x45861C`; the mod's view tables `0xE102C0`, `0xE102D0` | Key `+0xD3` = 2 next view, 1 previous; key `+0xD4` picks 2, 3 or 4; the mod's tables give the cycle 2, 3, 4, 1, 6, 7 | medium |
 | F13 | `viewCarCameraUpdate(car, i)` at `0x80102BE8`: `GetCurTics()`, `switch (c->view)`, `viewSetPosition(c->cam_pos, c->player)`, `GetCurTics()` (`decomp/patches/0001-port-hooks.patch:40-61`) | `0x43CDC0`; view jump table `0x43CDA0`; view 4 at `0x43CDF8`; tail `0x43DA61` | Same shape (clock call `0x493038` first and last). View 4: `call 0x4632B0; test al, al; jne 0x43DA61`, and the tail only re-sends the stored camera position and rotation | high |
 | F14 | No PS1 counterpart (the PS1 game has no network play) | Network-game test `0x4632B0` = `[0x50F9A8 + 0x18]` | Set to 1 at `0x4AA599` after `DirectPlayCreate` (`DPLAYX.dll` ordinal 1, `0x4D1908`), cleared at `0x4AA5EF`; 39 callers | high |
-| F15 | Each view's chase offsets go by its shape (one view, side by side, top and bottom) through `viewSplitScreenMode` `0x801809E4` (`src/vplus/four.c:365-369,380`); `mathEase(cur, target, p)` (`decomp/patches/0001-port-hooks.patch:38`); a 0x60-byte view-mode table (`patch:127-130`) | Offsets set at `0x43A844`, chosen at `0x43CF5E`-`0x43D04F`; split mode `[0x520E90]` read by `0x46CC54`; easing `0x43D1BA` | Views 1 and 4 use car `+0x5C` = (0, -1200, 800), the farthest; view 4 alone fixes the ease at 5 (`0x43D1A4`). The split-mode setter `0x46CC5C` is never called. The PS1 view-mode table words are absent | high |
+| F15 | Each view's chase offsets go by its shape (one view, side by side, top and bottom) through `viewSplitScreenMode` `0x801809E4` (`src/vplus/four.c:365-369,380`); `mathEase(cur, target, p)` (`decomp/patches/0001-port-hooks.patch:38`); a 0x60-byte view-mode table (`patch:127-129`) | Offsets set at `0x43A844`, chosen at `0x43CF5E`-`0x43D04F`; split mode `[0x520E90]` read by `0x46CC54`; easing `0x43D1BA` | Views 1 and 4 use car `+0x5C` = (0, -1200, 800), the farthest; view 4 alone fixes the ease at 5 (`0x43D1A4`). The split-mode setter `0x46CC5C` is never called. The PS1 view-mode table words are absent | high |
 | F16 | `aiCarShouldUpdate` (`0x8011B7D8`) begins `r = 1`, skips wrecks (state 4) outside the attract demo, then has a "can't be seen" throttle (`decomp/patches/0001-port-hooks.patch:113-123`; `src/vplus/fixes.c:4656-4662`; `docs/HARDENING.md:48`) | Inline gate `0x45916F`-`0x45918C` in the AI loop | Reads only the demo flag `0x502F9C` and the wreck byte `+0x4F1`: no camera, view or draw input. Agrees with pilot 02's F13 | high |
 | F17 | The PS1 draws random numbers while drawing: animations (`docs/HYBRID.md:220-223`), effects per drawn view and radar blips per local view (`docs/HARDENING.md:47-49`) | Radar `rand()` in the world update (F2, F3); the shell's animation step `0x46AB34` | The radar's `rand()` runs whether or not the radar is shown; no battle draw function reaches `rand()` through direct calls; the only draw loop with `rand()` is a front-end one | medium |
 | F18 | `fontSetColor(font, r, g, b)` at `0x80114284` tints HUD text, for example (2, 36, 150, 36), "the HUD's green"; 128 means the font's own colour (`src/vplus/fixes.c:6039`; `src/vplus/hud_styles.c:208,622`) | `0x452D28` | A lone `ret` (`c3`). Its 15 callers pass `EAX` = font, `EDX`/`EBX`/`ECX` = R, G, B, such as (2, 0x24, 0x96, 0x24) at `0x434891` | high |
@@ -451,8 +451,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **It is stock code.** The test sits between the mod's hooks. The mod's camera entry (`0x12A2C00` and `0xE15E00`)
   checks its own per-player modes (`0x129E000`, `0x129CA00`). When they are off, it returns to `0x43CDEB` after a
   bound check (`cmp al, 7; ja 0x43DA61`).
-- **The mod's displaced code** also sets the camera index to 1 for player 1 when the mod flag `0x129C001` is set
-  (`0xE19640`-`0xE19656`).
+- **The mod's displaced code** also sets the camera index used by the tail: 1 for the car whose player word (`+0`) is
+  1, the second player, when the mod flag `0x129C001` is set, and 0 otherwise (`0xE19640`-`0xE19656`).
 
 ### F14. The network-game test
 
@@ -507,8 +507,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   only the getter and the setter touching `0x520E90`. So the PC always uses the one-view offsets.
 - **Per-car values.** The split-mode offsets differ for Axel and Minion, and for Grasshopper, Hammerhead and Mr. Slam
   (the type compares after `0x43A8AE`). The same split values are also written at `0x4379C8`.
-- **No PS1 view-mode table.** The PS1's 0x60-byte view-mode rows (`patch:127-130`) are absent from the file: none of
-  the words `0x0E6A1000`, `0x00000E6A`, `0x092DF2E5`, `0x092D0D1B` occurs. The projection globals the test kit knows
+- **No PS1 view-mode table.** The PS1's 0x60-byte view-mode rows (`patch:127-129`) are absent from the file: none of
+  the retail row words `0x092DF2E5`, `0x092D0D1B`, `0x05960000`, `0x0000F102`, `0x00000EFE` occurs. The projection globals the test kit knows
   (`0x9F7800`, `0x9F7804`, `0x9F7808`) are written only at `0x48BB29`-`0x48BBD7`.
 
 ### F16. The computer-car update gate
@@ -586,8 +586,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   (36, 150, 36), "the HUD's green" (`fixes.c:6039`; `hud_styles.c:208`). The PC calls `0x452D28` with the same
   arguments in the same registers from the same HUD places (`0x434891`, `0x434A0F`, `0x434C0B`; font 4 at
   `0x435830`, `0x435E2F`).
-- **The other callers** are menu code: (6, 255, 161, 0) orange at `0x47C288`, `0x47EE37`, `0x480FCF`; (2, 115, 25, 8)
-  and (0, 115, 25, 8) at `0x475F0A` and `0x475F20`; and `0x46CD03`, `0x475EF1`, `0x47A81D`, `0x47E281`, `0x4855EE`.
+- **The other ten callers** are outside the HUD. Six ask for orange, R 255 and G 161 (`0x47A81D`, `0x47C288`,
+  `0x47E281`, `0x47EE37`, `0x480FCF`, `0x4855EE`; B 0 where it is visible). Three ask for (115, 25, 8) with fonts 6,
+  2 and 0 (`0x475EF1`, `0x475F0A`, `0x475F20`). `0x46CD03` asks for the HUD green with font 6.
 - **It is stock.** There is no room for a body: the next function's jump table starts 4 bytes later. The function
   before it falls into the same `ret`, so patching `0x452D28` itself would also break that function.
 
@@ -613,6 +614,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   hook `0xE1A648` into the image record at `+0xC`). It also sets one colour-index byte per font at `0x502818`. The HUD
   calls `0x452D48(font)` right after drawing text (`0x434A6B`, after the text call at `0x434A61`), as the PS1 resets
   the font colour.
+- **The defaults point at placeholders.** Every default index (237, 238, 240, 245, 246, 249) falls on a palette entry
+  that set-up fills with the same pink (252, 144, 184), the filler of entries 235-249 and 251-254.
 - **Why it is only a lead.** The relocation index lists 13 references to `0x502818`-`0x50281F`, and all 13 are writes
   (the set-up and `0x452D48`). The mod's code does not touch it. So the per-font colour index is never read, and the
   palette entries 230-255 are the only colour data found for text.
@@ -684,8 +687,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - [ ] In game (read only): read the frame bytes `0x4FAA58`-`0x4FAA5B`; expect `24 96 24 28`. Take a screenshot: is a
   green frame visible around the radar?
 - [ ] In game (read only): with a Mr. Slam, a Shadow and a Dark Tooth in the arena, read radar 0's count `0x4FAD9C`
-  and the line colours at `0x4FAA70 + 16*k` (`+4..+6` of each line). Compare them with the F5 table and with a
-  screenshot (Mr. Slam yellow or purple? Dark Tooth visible?).
+  and, for each line k below it, the RGB bytes `0x4FAA70 + 16*k` to `0x4FAA72 + 16*k` (bytes `+4..+6` of the line).
+  Read several times, since the mod clears the count each frame. Compare them with the F5 table and with a screenshot
+  (Mr. Slam yellow or purple? Dark Tooth visible?).
 - [ ] In game (read only): press the radar key and watch `0x4E685E` (player 1) flip between 1 and 0; the target panel
   should move up 53 pixels.
 - [ ] In game (read only): cycle the views and read car 0's view bytes `0x5031AE` (`+0x106`) and `0x5031AF`

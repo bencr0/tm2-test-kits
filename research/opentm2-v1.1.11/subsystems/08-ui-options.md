@@ -94,7 +94,7 @@ The finished page is shown with `Psyz_VideoSetDisplayRGB24` (`docs/OPTIONS.md:28
 
 **Input.** `run()` (`:9653-10642`) paces itself with SDL timers (`:10612-10616`). A held button repeats after 18 frames, then every 5. The PS1 pad bits are at `:84-87`.
 
-**Rebinding.** X starts a capture; any button or key then sets the binding, and Triangle clears it. There are three columns: CONTROLLER, ALT and KEYBOARD (`:526-528`). The argument is player*16 + action (`:1159-1201`).
+**Rebinding.** X starts a capture; any button or key then sets the binding, and Triangle clears it. There are three columns: CONTROLLER, ALT and KEYBOARD (`:527-528`). The argument is player*16 + action (`:1159-1201`).
 
 **Menu sounds** are written straight to the SPU registers, on the highest silent voice (`:150-200`); with the 48-voice extension, voices 44-47 are reserved for them. As {volume, pitch, start, ADSR}: cursor {0x1932, 0x050A, 0x1A70, 0x80FF/0x4E00}, select {0x274E, 0x050A, 0x1264, 0x80FF/0x5FC0}; "denied" is the cursor at pitch 0x0380 (`:323-378`).
 
@@ -112,7 +112,7 @@ The closing boom uses the game's own driver (`:360`): soundPlay `800D3334`(0x1D,
 - **Video** calls `video_settings_changed`.
 - **Battle setup** is saved in the profile.
 
-Replays rows save at once (`:693-698`).
+Replays rows save at once (`:694-699`).
 
 **The game's own options.** `apply_game_settings` (`:138-148`) writes difficulty (+36), map (+37) and the keypads (+38/+39) into the game's block. It runs when the title starts and on every change.
 
@@ -251,7 +251,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 
 - A random pickup returns every 200 frames (`:1561`).
 - The level select board turns 22.5° per frame for 16 frames (`:1585-1589`).
-- On Easy the tournament ends after level 4, and a password for level 5 or later plays at Medium (`docs/OPTIONS.md:46-48`).
+- On Easy the tournament ends after level 4, and a password for level 5 or later plays at Medium (`docs/OPTIONS.md:47-48`).
 - Endings are earned on Medium and Hard (`:5630`).
 - With Map at 0, the globe is skipped (`sub_801334E8`).
 
@@ -275,7 +275,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
   6. `docs/MENUS_PLAN.md:153-162` says Load and Custom are not made.
   7. The SOON rows (`docs/OPTIONS.md:39`) are now only Duplicate cars.
   8. `docs/MENUS_PLAN.md:120` says `carsel_stats` where `src/vplus/vplus.c:76` says `carinfo_stats`.
-- **Draw distance.** `settings.h` says 4800/6000/8000, but the docs say 16000/32000, which only the hybrid build uses (`src/vplus/fixes.c:1476-1494`).
+- **Draw distance.** `src/settings.h:52` says 4800/6000/8000; `docs/OPTIONS.md:32` says 16000/32000, which only the hybrid build uses (`src/vplus/fixes.c:1476-1494`).
 - **Platform.** The fiber exists on Windows only (`src/ui/menu_fiber.c:54-60`).
 - **Sound timing is fragile.** Direct SPU writes depend on the game's VBlank keying, and the comments record sounds being cut (`:10800-10806, 13436-13447`).
 - **Missing sources.** The knowledge cites decomp documents (`SIXTEEN_CARS.md`, `TOURNAMENT_PASSWORDS.md`, `CAR_STATS.md`, `SURVIVAL.md`) that are not in the archive.
@@ -289,7 +289,7 @@ Defaults come from `src/settings.c:68, 290` and `src/controls/bindings.c:100-140
 | D2 | The game's menu font colours (above). OpenTM2 never tints the game's 2D text: it draws the letters itself | knowledge |
 | D6 | HUD size stops at 150%. Locked rows explain why and play a "denied" sound, a pattern for hiding or locking 200% | knowledge |
 | D3, F3 | Online nothing pauses: menus run beside the match and the quit prompt never stops it. Window and display mode are separate options | technique-port |
-| F4 | Draw distance is forced to Farthest online because "every player's must be the same" (`:5675`). Lead: check whether the PC exe's camera or draw distance feeds lockstep state | knowledge |
+| F4 | Draw distance is forced to Farthest online because "every player's must be the same" (`:5672`). Lead: check whether the PC exe's camera or draw distance feeds lockstep state | knowledge |
 | N12, F1 | PLAYERS list (mute, kick vote, make host, friend request), back-to-lobby vote, chat, a QUIT that hands the car to a computer driver, "Connection lost". Inputs for the mod's online Esc menu, HOST LEFT page and host migration | knowledge |
 | N13, F2 | Difficulty at block +36 (0-2) via `801377E4`; the Easy rules; per-match difficulty; CPU logic. Rosetta targets for a 1-10 scale | knowledge |
 | N14 | The scripted-press model (3 on, 9 off, from VBlank 600), page BMP dumps, and the Stats counters as a metrics list | tooling |
