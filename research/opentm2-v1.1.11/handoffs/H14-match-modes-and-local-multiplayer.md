@@ -153,7 +153,7 @@ one ready to build. Deliver three things:
 |---|---|
 | Row | DEBUG > MATCH: MATCH RULES = ORIGINAL (default) or DEATHMATCH; KILLS TO WIN = 5, 10, 15 or 20; RESPAWN TIME = 3, 5 or 7 s. Offline only: online the row shows ORIGINAL and cannot change |
 | Scope | A one-player Challenge Match (mode 3) against computer cars |
-| A player's death | At the death site the mod already hooks (`0x458A86 -> 0xE1C300`): queue no round-end event; after RESPAWN TIME, place the car at a start point (the one farthest from the other cars, OpenTM2's rule, `src/vplus/fixes.c:2477-2511`; or the stock random pick `0x43289C`), then run the player-car setup `0x437850` |
+| A player's death | At the death site the mod already hooks (`0x458A86 -> 0xE1C300`): queue no round-end event; after RESPAWN TIME, place the car at a start point (the one farthest from the other cars, OpenTM2's rule, `src/vplus/fixes.c:2472-2500`; or the stock random pick `0x43289C`), then run the player-car setup `0x437850` |
 | A computer car's death | At its death call `0x4595FB`: after RESPAWN TIME, restart the record with the function found in Phase 1. The level-won test (`0x45979F -> 0xE12F00`) must not fire while DEATHMATCH is on |
 | Kill credit | Read the killer from stats `+7` in `carDestroyed` (read at `0x45A48B`; the mod's hook `0x45A482 -> 0xE15C80`) and add one to the new kill table; clear the killer byte at every death; with no killer, credit the last car that hurt the victim within 6 s, which needs a hook in car damage `0x4210E4` (`docs/CUSTOM_BATTLE.md:191-195`); a suicide costs a kill (`:183-190`) |
 | Win and loss | The first car to KILLS TO WIN ends the match: the player, event 3 (won) after 420 ticks through `0x46CA68`; a computer car, event 1 (lost) |
