@@ -48,7 +48,7 @@ the mod's own features: COLORS, GLOW FX, the day-night cycle, tunnel shading, FX
   - New match types and tournaments: Deathmatch, Juggernaut, Gun Game, Hunted, King of the Hill, teams, Survival.
   - Profiles and feats ([14](subsystems/14-profiles-feats.md)); kill cam, replays and a photo mode with rewind
     ([11](subsystems/11-vplus-features-routes-hud.md)).
-- **Vanilla Plus:** 52 switchable fixes and balance rules, with an "Original" preset that plays as the PlayStation game
+- **Vanilla Plus:** 51 switchable fixes and balance rules (52 are defined; one is retired), with an "Original" preset that plays as the PlayStation game
   ([10](subsystems/10-vplus-fixes-balance-ai.md)).
 - **Mods:** new characters, skins and arenas ([15](subsystems/15-mods-system.md)).
 - **Tooling:** a large test and QA harness with recorded baselines ([16](subsystems/16-tests-qa-perf.md)), and a

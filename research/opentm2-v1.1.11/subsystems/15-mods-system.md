@@ -18,7 +18,8 @@ packs** (checked, never loaded). A mod's identity is its 128-bit random `uid` pl
 allowed files, which lets a server's mods download to joiners and be verified byte for byte. The code is compact
 (2,075 lines plus 577 in `mod_cars.c`), defensive and shipped: skins, characters, arenas and online sync work in
 v1.1.11; tournament packs, King of the Hill hills, a model converter and DMD/TMS format specs do not exist. **For D9/F6
-the answer is yes, with a catch:** up to 128 new car slots, but each is "a base car with overrides": the game's
+the answer is yes, with a catch:** up to 128 mod cars (one 128-entry table that skins and characters share,
+`src/vplus/mod_cars.c:33`), but each is "a base car with overrides": the game's
 settings byte keeps the base's number (0..14), so the base's special behaviour, sounds and code paths run, while the
 port swaps model/texture files and patches stats-block fields. It needed decomp-side support (requests 42, 70, 71,
 73, 87 and 130, plus `portCarSource` and request 35's `portCarSpecialLoad`), so it is a design to copy, not code for
@@ -304,8 +305,8 @@ and the range a mod may set (`mods.c:140-157`; character GUIDE `:81-124`):
   file, stats patch list, name, pictures}. In the 1997 exe that means hooking (1) where the car file names
   (`CARSDB\<code>.TPC` and the model's `.DPC`) are built, (2) where a car's stats block is fetched, (3) car-select
   display, name and portrait. That avoids touching every per-car switch; true new car types (own special behaviour)
-  stay out of reach, as in OpenTM2. Reason to adopt OpenTM2: it already ships this on the PS1 code, with 128 slots and
-  online sync.
+  stay out of reach, as in OpenTM2. Reason to adopt OpenTM2: it already ships this on the PS1 code, with a 128-entry mod-car
+  table shared by skins and characters, and online sync.
 - **D7/D8/D10 (imported Head-On Thumper; Rogue Trip cars).** Knowledge, high value: wheels, gun positions and special
   objects are found by node number, so an imported model must carry the base car's node numbering; the hit box must be
   set through the size fields (+0x48, +0x4E, +0x50, +0x42, +0x46, rollover +0x3E scaled by track width).

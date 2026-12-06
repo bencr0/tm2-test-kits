@@ -4,7 +4,7 @@
 
 ## Summary
 
-Vanilla Plus is OpenTM2's registry of 52 switchable changes to the PS1 game (USA SCUS-94306) (`src/vplus/vplus.h:15-82`, `src/vplus/vplus.c:42-153`). There are two presets: Vanilla Plus, the default, which turns on all but three changes, and Original, which turns them all off. Online play forces every balance rule on (`src/vplus/vplus.c:175-189`, `src/vplus/vplus.c:305-307`). The work is split between two layers:
+Vanilla Plus is OpenTM2's registry of 52 changes to the PS1 game (USA SCUS-94306), 51 of them switchable: `VP_CAMERA_WALLS` is retired, never on and not in the options (`src/vplus/vplus.h:15-82`, `src/vplus/vplus.c:42-153`, `:170`). There are two presets: Vanilla Plus, the default, which turns on all but three changes, and Original, which turns them all off. Online play forces every balance rule on (`src/vplus/vplus.c:175-189`, `src/vplus/vplus.c:305-307`). The work is split between two layers:
 - host wraps of game functions (56 of the 85 `vp_` hooks are in `fixes.c`);
 - rules inside the decomp-built game C, which the host only switches through three bit words (`src/vplus/four.c:205-219`).
 

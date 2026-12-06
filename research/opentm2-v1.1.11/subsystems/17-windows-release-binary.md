@@ -275,7 +275,9 @@ These tables come from `tools/recomp/recompile.py:435-600`. They were decoded fr
 - **Licensing.**
   - `LICENSE:28-30` says "No game files are included in this repository or its releases", yet the release embeds a decomp-built game executable image (with game text) and about 5.8 MB of recompiled game code (decomp and port functions). This is a legal question outside this analysis.
   - Flexure is limited to "this Twisted Metal 2 port and its derivatives" (`assets/fonts/Flexure-NOTICE.txt:11-13`).
-  - The hand-drawn feed and heart art has no stated licence (`LICENSE:39` covers only the icons).
+  - The licence of the kill-feed and heart art is unclear: `LICENSE:39` labels all of `assets/art` as CC BY 3.0 icons
+    from game-icons.net, but `assets/art/CREDITS.txt:14-21` says those pictures were drawn by hand for OpenTM2 and
+    gives them no licence. Ask before any reuse.
 - **Docs drift.** `docs/RELEASE.md` is stale. The arenas template says "Not loaded yet" (`assets/mods/arenas/_TEMPLATE/mod.ini:1`), while its GUIDE says arenas load and play (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:4`).
 - **Analysis limits.** SDL and opus internals, the full DWARF types and `.text` beyond targeted disassembly were only skimmed.
 
