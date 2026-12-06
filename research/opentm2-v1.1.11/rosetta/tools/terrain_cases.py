@@ -62,6 +62,9 @@ class Exe:
         self.md.detail = True
 
     def read(self, va, n):
+        sec = self.pe.get_section_by_rva(va - self.ib)
+        if sec is None or not sec.PointerToRawData:     # no file data (such as Watcom's .bss)
+            return b''
         try:
             return self.pe.get_data(va - self.ib, n)
         except Exception:

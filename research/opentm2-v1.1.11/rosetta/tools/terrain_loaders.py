@@ -48,7 +48,7 @@ class Exe:
         self.blob = self.pe.__data__
         self.secs = []
         for s in self.pe.sections:
-            if s.SizeOfRawData:
+            if s.SizeOfRawData and s.PointerToRawData:     # (Watcom's .bss has a raw size but no file data)
                 self.secs.append((self.ib + s.VirtualAddress, s.SizeOfRawData, s.PointerToRawData,
                                   bool(s.Characteristics & 0x20000000), s.Name.rstrip(b'\0').decode('latin1')))
         self.relocs = {}
