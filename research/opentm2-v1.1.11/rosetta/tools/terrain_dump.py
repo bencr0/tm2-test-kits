@@ -116,8 +116,15 @@ def parse_rmp(data, count=None):
     return out, records
 
 
+def s32(v):
+    """The value as a signed 32-bit register holds it (products and differences wrap as on the x86)."""
+    v &= 0xFFFFFFFF
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
 def tdiv(a, b):
     """C integer division (rounds toward zero), as x86 idiv."""
+    a, b = s32(a), s32(b)
     q = abs(a) // abs(b)
     return q if (a < 0) == (b < 0) else -q
 
@@ -132,7 +139,7 @@ def section_at(grp, x, y, z):
     z += 80
     for i in range(min(count, N)):
         s = secs[i]
-        dx, dy = x - s['x'], y - s['y']
+        dx, dy = s32(x - s['x']), s32(y - s['y'])
         if s['rotated']:
             dx, dy = (tdiv(dx * s['cos'] - dy * s['sin'], 4096), tdiv(dy * s['cos'] + dx * s['sin'], 4096))
         w, ln = s['width'], s['length']
@@ -151,7 +158,7 @@ def section_at(grp, x, y, z):
                         inside = True
                     else:
                         ex = dx - tdiv(w * 3, 4)
-                        t = dy * hw if dy < hl else (hl - (dy - hl)) * hw
+                        t = s32(dy * hw if dy < hl else (hl - (dy - hl)) * hw)
                         inside = ex < tdiv(t, hl)
         except ZeroDivisionError:      # the game would fault (idiv by 0): a zero-sized box
             inside = False

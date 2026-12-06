@@ -82,7 +82,7 @@ For the TM2 PC mod it is a source of design ideas and knowledge, not of code: ev
 
 **Colours** (`:114-117`): white labels, orange values and a copper highlight bar.
 
-**Wide windows.** The sides are glass extended, a blurred copy, or black (`:6259-6311`). The canvas is capped at the pixel count of 2560x1440 (about 3.7 million, aspect kept), so a 5120x1440 screen gets about 3620x1018 (`:9605-9616`).
+**Wide windows.** The sides are glass extended, a blurred copy, or black (`:6259-6311`). The canvas is capped at the pixel count of 2560x1440 (about 3.7 million pixels, the display's aspect kept) and scaled up by the display (`:9605-9616`).
 
 **Assets.** `load_art` (`:6161-6230`) loads BMP pictures from `ui/` (one PNG), the game's font sheets (`gfont_load`) and a TTF face.
 
@@ -120,7 +120,7 @@ Replays rows save at once (`:694-699`).
 
 **Title** (`:13327-13456`). The profile screen comes first. Then the title offers LOCAL PLAY, NETWORK PLAY and OPTIONS (`:10934`); Network Play runs the port's `net_play`. The attract demo waits for the title song to end, or 3600 VBlanks without music. The game's own wait is 2020 VBlanks (`:10800-10814`).
 
-**Local Play** (`docs/MENUS_PLAN.md:8-24`). The path is Players, then 1 Player (Tournament, Challenge Match, Survival), then Tournament (New, Load, Password, Custom).
+**Local Play** (`:5492-5563`; the older plan in `docs/MENUS_PLAN.md:8-24` differs). The path is Players, then 1 Player (Tournament, Challenge Match, Survival), then Tournament (New, Load, Password, Custom).
 
 In the 2-player sign-in, each half of the screen reads its own controller. Start on a second pad joins, and Square opens Controls (`:11028-11037`).
 
@@ -130,7 +130,7 @@ In the 2-player sign-in, each half of the screen reads its own controller. Start
 
 **Pause** (`:15800-15883`, wraps `80129528`). It stops the music and freezes the game. `compose_pause` (`:15660-15700`) draws BATTLE PAUSED over the frame, darkened by half, in the game's own fonts and colours. The items are RESUME, OPTIONS, PHOTO MODE and QUIT (`:15649`).
 
-The tournament password comes from `801292A4`, which writes it at `80191074`. It is shown from level 2, except with cars 12 and 13. Paused time is subtracted from `vblank_offset`.
+The tournament password comes from `801292A4`, which writes it at `80191074`. It is shown from level 2, except with cars 12 and 13. Paused time is added to `vblank_offset`, so the game's clock (VBlanks minus that offset) leaves it out (`:15880`).
 
 **Online menu** (`:17679-17800`). The items are RESUME, OPTIONS, PLAYERS, TEXT CHAT and QUIT (`:17697`).
 
@@ -139,9 +139,9 @@ The tournament password comes from `801292A4`, which writes it at `80191074`. It
 - Select answers kick votes and back-to-lobby votes.
 - A lost link posts "Connection lost" (`:17744-17747`).
 
-**Overlays** use `Psyz_VideoSetOverlay` with opaque rectangles.
+**Overlays** use `Psyz_VideoSetOverlay` with opaque rectangles, plus some blended pieces.
 
-- `dark_edge` (`:17636-17667`) paints unlit pixels next to lit ones in (14,14,16), because pure black is see-through in blended pieces.
+- `dark_edge` (`:17636-17667`) paints unlit pixels next to lit ones in (14,14,16), because pure black is see-through in blended pieces. Only the win banner's words use it (`:18508-18525`).
 - `scoreboard_frame` (`:18543-18733`) shows the first item that applies: the win banner, the online menu, the Versus board, spectating, or the scoreboard. It hashes the data with FNV-1a and redraws at most every 250 ms (`:18673-18700`).
 - Others:
   - "FINAL KILL" with letterbox bars of h/9 (`:17549-17570`);
@@ -171,7 +171,7 @@ Environment variables: `TM2PC_UI_SCRIPT` presses buttons, each held 3 VBlanks wi
 | Pause menu | RESUME, OPTIONS, PHOTO MODE, QUIT | `:15636-15883` | shipped |
 | Online in-match menu | Over the running game, votes, chat | `:17679-17800` | shipped |
 | Options beside a match | Fiber, a frame per VBlank | `src/ui/menu_fiber.c` | shipped (Windows only) |
-| Overlays | Scoreboard, banners, hash-throttled | `:17549-17678, 18543-18733` | shipped |
+| Overlays | Scoreboard (hash-throttled), banners | `:17549-17678, 18543-18733` | shipped |
 | Quit prompt | Game runs on, NO first | `:18335-18454` | shipped |
 | Results, line-up | Plates, columns, tilted cards | `:17199-17548, 19663-19810` | shipped |
 | Replays page | Record, keep, watch, rename, delete | `:685-700, 5180-5238` | partial (Beta) |

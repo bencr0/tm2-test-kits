@@ -213,15 +213,15 @@ Sources: `src/vplus/fixes.c:2863-2885`, `src/vplus/fixes.c:3607-3622`, `src/vplu
   - Type 1 is a weapon death with an explosion; type 0 is a quiet wreck (`src/vplus/fixes.c:3009`, `src/vplus/fixes.c:3053-3059`).
   - AI-on-AI hits are divided by 4. OpenTM2 multiplies the amount by 4 first when computer cars fight each other (`src/profile/feat_hooks.c:282-283`).
 - **Aimed shots.** Retail AI aimed shots steer at player 1. The target search (80109F94 ahead, 8010A2AC behind) works in the owner's matrix (+0x80, 4.12 fixed point). "Ahead" means y ≥ 12, y ≥ |x| and y < 8001, plus z < 401 for computer cars. The nearest wins, and computer cars are checked first (`src/vplus/fixes.c:4694-4697`). When computer cars fight each other, OpenTM2 aims at the car's own target instead (`src/vplus/fixes.c:4656-4693`, `decomp/files/src/port/port_ai.c:14-66`).
-- **Update throttle.** aiCarShouldUpdate (8011B7D8) skips unseen cars. OpenTM2 updates every car that is not broken up (`src/vplus/fixes.c:4656-4662`, `src/vplus/fixes.c:4804`).
+- **Update throttle.** aiCarShouldUpdate (8011B7D8) skips unseen cars. When computer cars fight each other, OpenTM2 updates every car that is not broken up (`src/vplus/fixes.c:4656-4662`, `src/vplus/fixes.c:4804-4809`).
 - **Wrecks.** An AI wreck burns only while its target is within 4320; otherwise it explodes at once (`src/vplus/fixes.c:8418-8422`).
-- **Lava.** 3 HP every 61 ticks, written straight to the record and bypassing carApplyDamage (`src/vplus/fixes.c:5644-5655`). In retail an AI car burned only near its target, and Minion never (`BALANCE_CHANGES.md:62-70`).
+- **Lava.** 3 HP every 61 ticks, written straight to the record and bypassing carApplyDamage (`src/vplus/fixes.c:5640-5655`). In retail an AI car burned only near its target, and Minion never (`BALANCE_CHANGES.md:62-70`).
 - **Difficulty.** The byte at settings 0x8016475C +36: 0 Easy, 1 Medium, 2 Hard (`src/ui/options.c:130`, `src/ui/options.c:538`). Its effect on the AI is not documented here.
 
 **Routes.**
-- **Nodes.** At 0x801B1DE8, 24 bytes each: x/y s32, z s16 at +8, next s16 at +0x0A, count at +0x16, section at +0x17. The node count is at 0x80180AD8.
+- **Nodes.** At 0x801B1DE8, 24 bytes each: x/y s32, z s16 at +8, next links s16[6] at +0x0A, count at +0x16, section at +0x17 (`src/vplus/fixes.c:384`). The node count is at 0x80180AD8.
 - **Group tables.** From 0x801A9848: next node [35][35] at +0x354, next section [35][35] at +0x81D (`src/vplus/secret_routes.c:24-29`).
-- **Start points.** Ids at 0x801B2B28 (s16[15]), taken flags at 0x801B2B46, count at 0x801B2B55 (`src/vplus/fixes.c:380-609`). aiPlaceOnRouteNode is 800F6518.
+- **Start points.** Ids at 0x801B2B28 (s16[15]), taken flags at 0x801B2B46, count at 0x801B2B55 (`src/vplus/fixes.c:380-609`, `src/vplus/fixes.c:2476-2477`). aiPlaceOnRouteNode is 800F6518 (`src/vplus/fixes.c:1824-1835`).
 - **Secret arenas.** Their retail routes are unfinished: every section is 6. OpenTM2's fixes (`src/vplus/secret_routes.c:1-53`):
   - Suicide Swamp: joins sections 0 and 1.
   - Cyburbia: a new route with 127 points, 35 sections and 15 starts.
@@ -296,7 +296,7 @@ From `BALANCE_CHANGES.md:10-22` and `BALANCE_CHANGES.md:106-176`.
 - Fire missile 7, homing 10.
 - Machine gun: a 50% chance of full damage per bullet.
 - A shield cast while one is up wastes the energy.
-- Mines expire on a countdown (5 per driver).
+- Mines expire on a countdown. (The 5 per driver was Vanilla Plus's first cap for permanent mines, now 3: `BALANCE_CHANGES.md:16`, `BALANCE_CHANGES.md:110`.)
 - The ricochet could hit its owner.
 - The pickup draw could pick one still on the map.
 - Weapons respawned on a flat 10 s. In v1.1.11 it is 9 s for 2-3 players, 1 s less per 2 more players, minimum 3 s.
