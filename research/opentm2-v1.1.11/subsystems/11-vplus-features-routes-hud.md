@@ -269,7 +269,7 @@ Risks:
 - **N1, D2, D6 (technique port, knowledge).** TEXT SIZE can reuse the relayout: intercept HUD primitives, group by screen region, scale per group, round letters from the bottom. OpenTM2 caps HUD size at 150% (`src/settings.c:132-134`). D2: HUD text colour is a `fontSetColor` tint with 128 neutral, which PC menus must apply (rosetta pilot 05).
 - **N7-N10 (knowledge).** The 150-sprite effect pool drops explosions when full; measure the PC pool before adding emitters.
 - **F4 (knowledge).** The 0x60-byte view-mode rows (mode 4 = mirror) help rosetta pilot 05 find the PC view table.
-- **Features the mod lacks (adopt OpenTM2).** The kill cam, rewind, replays and split-screen mirrors need whole-machine snapshots of a deterministic runtime. On the PC exe only a death or spectator camera ported from `place_camera` (`killcam.c:1055-1158`) is realistic; the rest argues for H11 and H12 (QUESTIONS C1, D1).
+- **Features the mod lacks (adopt OpenTM2).** The kill cam, rewind and replays need whole-machine snapshots of a deterministic runtime, and the split-screen mirrors re-run the game's renderer per player. On the PC exe only a death or spectator camera ported from `place_camera` (`killcam.c:1055-1158`) is realistic; the rest argues for H11 and H12 (QUESTIONS C1, D1).
 
 ## Open questions
 

@@ -149,7 +149,7 @@ then writes a percent into each computer car's stats block:
 0045b3cb  add ebx, 0x880                    ; next record
 ```
 
-- **Callers of the percent.** The getter `0x45B488` returns the same 75/120/140. The computer-car set-up uses it at
+- **Other readers of the percent.** The getter `0x45B488` returns the same 75/120/140. The computer-car set-up uses it at
   `0x43B2C0`.
 - **Human cars get 100.** The human set-up writes `mov eax, 0x64` to `stats+0x76`/`+0x78` at `0x437F02`, before
   `0x43A944`.
@@ -393,8 +393,8 @@ for (N4).
 
 ### F9. The mood roll
 
-The live mood code is inline in `0x422E08`. A byte-for-byte equivalent function, `0x425818`-`0x4259EB`, has no
-callers and no pointers. It is probably the PS1's separate `aiUpdateMood`, left in the exe after the compiler inlined
+The live mood code is inline in `0x422E08`. An equivalent out-of-line function, `0x425818`-`0x4259EB` (the same
+steps with other registers), has no callers and no pointers. It is probably the PS1's separate `aiUpdateMood`, left in the exe after the compiler inlined
 it.
 
 ```
@@ -454,7 +454,7 @@ Why it matches:
 ### F10. The retaliation budget
 
 The stats function's tail (pilot 01's `0x43846C`) computes the budget after the acceleration rescale. The damage code
-`0x4210E4` lowers it with every hit that has an attacker:
+`0x4210E4` lowers it by the same amount as the health:
 
 ```
 004385ae  mov edx, dword ptr [ecx + 0x38]
