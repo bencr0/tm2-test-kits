@@ -475,22 +475,36 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 00474e2a  mov al, 9      ; ret
 00474e2d  mov al, 0xc    ; ret
 ...
+0047b89f  mov ah, byte ptr [0x624ea8]         ; the level-select page: the mode
+0047b8a5  cmp ah, 3
+0047b8a8  jne 0x47b90c                        ; mode 3 only
 0047b8b2  call 0x474e0c
 0047b8b7  mov ah, byte ptr [0x624ea9]         ; players
 0047b8bd  sub al, ah
-0047b8bf  mov byte ptr [0x624eaa], al         ; opponents = the level's cars - players
+0047b8bf  mov byte ptr [0x624eaa], al         ; opponents = the level's cars - players (no cap)
+...
+00479ff5  call 0x474e0c                       ; another caller
+00479ffa  mov ah, byte ptr [0x624ea9]
+0047a000  call 0xe11500                       ; the mod: sub al, ah; cmp al, 9; jbe; mov al, 9
 ```
 
 - **Why it matches.** OpenTM2: "tournamentOpponentCount(settings, level) is a level's cars, the humans included (the
   menus take the settings' humans off for the opponents)", with "Moscow 5 alone, 4 in co-op" (`src/vplus/four.c:55-56,
-  67`). The PC function has the same arguments and its caller subtracts the players. Case 6 would give Moscow's 5.
+  67`). The PC function has the same arguments and each of its four callers subtracts the players. Case 6 would give
+  Moscow's 5. Which level returns which count cannot be read from the x97n exe (below), so this stays a strong lead.
 - **The x97n table is uniform.** All 12 entries of the table at `0x474DDC` point at the 12 case
   (`weap_ptrtab.py`). No pointer or jump reaches the cases returning 7, 6, 8 and 9. Compiled switch cases are not
   emitted for nothing, so the table was most likely rewritten by the TM2 PC mod. Pilot 06 (F13) reached the same
-  reading. The mod then caps the result at 9 computer cars (`0xE11500` after the call at `0x47A000`), so one player
-  meets 9, not 11. The stock per-level values need a stock exe.
+  reading. The stock per-level values need a stock exe.
+- **The mod's cap of 9 covers three of the four callers.** After the calls at `0x46ED86`, `0x479FF5` and `0x48518F`
+  the count goes through `0xE11520` (`0x46ED9C`, `0x48519C`) or `0xE11500` (`0x47A000`, which also does the
+  subtraction): `cmp al, 9; jbe; mov al, 9`, then `0xE12E5A` stores it at `0x624EAA` (0 instead when the mod's byte
+  `0xE127C4` is 3 in mode 1). The mod's own calls (`0xE12AA0`, `0x12AF0C5`) are capped the same way. The caller in
+  the excerpt, `0x47B8B2`-`0x47B8BF`, runs on the level-select page only in mode 3 (`cmp ah, 3` at `0x47B8A5`) and
+  keeps the stock `sub al, ah; mov byte ptr [0x624eaa], al`: there the count is 12 minus the players, with no cap.
+  What a match does with 10 or 11 opponents was not tested.
 
-### F13. Start points per level (lead)
+### F13. Start points per level
 
 ```
 0043bdd9  xor eax, eax

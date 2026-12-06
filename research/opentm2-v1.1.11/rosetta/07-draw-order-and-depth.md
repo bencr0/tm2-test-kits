@@ -728,14 +728,18 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   (2^-shift) and the polygon's largest z `0x9F7D1C`. This gives the units of scaled z and the car's shift.
 - [ ] In game (read only): snapshot table A's heads (`0x58291C`, 16 KB) and count the slots whose head is not
   `&heads[i-1]`. Compare a car's slot count with OpenTM2's "about 25" (`precise.c:19`).
-- [ ] In game: for D1, switch the texture filter in the graphics options and see whether the tunnel seam changes.
-  Read the filter value `0xC84FA4` (expect 2 for linear, 1 for point).
+- [ ] In game (read only): for D1, read the filter state `0xC84FAC` while the tunnel seam is on screen (1 = linear,
+  0 = point; it holds the filter of the last texture bound). `0xC84FA4` stays 2 whatever the filter. Then read the
+  filter flag `+0x2C` of the tunnel textures' records (`0x30` bytes each from `0xE40000`; 0 = linear, so bleeding is
+  possible). The filter is chosen per texture by the dispatcher, so no graphics option is known to switch it.
 - [ ] Static: trace the callers `0x4A1046` and `0x4A118B` back to the entry lists, so the entries' `+0x10` shifts can
   be read in game for cars and for the arena.
 - [ ] Static: confirm that packet `+0x10` is unused in code-`0x80` packets, then prototype Option B (the sorted
   insert at `0x491677`) as a mod change. Keep the walk hook `0x12C2000` and the insert hook `0x49167C` working.
 - [ ] Static: check whether the software rasterizer `0x4AD874` skips covered pixels (near-to-far walk, F6).
-- [ ] Static: find where the HUD is drawn, and whether it goes through the view's table (F15).
-- [ ] On a stock 1997 exe: recheck the hooked sites listed under "Not found / open", and the original packet-buffer
-  instructions at `0x46CC01`-`0x46CC3D`.
+- [ ] Static: find where the HUD is drawn in a match: which of the match loop's emit calls (`0x41321C`, `0x45052C`,
+  `0x489D20`, `0x4A0E20`) or which part of the mod's draw code draws it, and whether it goes through table A (F15).
+- [ ] Static: trace the mod's slot code `0x12A8822` before any change to the slot count or the slot lists.
+- [ ] On a stock 1997 exe: recheck the hooked sites listed under "Not found / open", the original packet-buffer
+  instructions at `0x46CC01`-`0x46CC3D`, and whether anything calls the table-B setter `0x46CBAC`.
 - [ ] Add the verified addresses to the address map in [`README.md`](README.md) (session lead).
