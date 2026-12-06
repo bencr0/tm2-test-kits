@@ -5,23 +5,25 @@
 > as `path:line`. PC addresses come from the TM2 PC mod's x97n test-kit exe. They were found by static disassembly
 > and are not yet checked in game.
 
-**Verdict: OpenTM2 bears on 26 of the 38 roadmap items, almost always as documentation of the game's code, not as
-code to copy.** OpenTM2 runs the PlayStation game, but the 1997 PC exe turned out to be the same game underneath.
+**Verdict: OpenTM2 bears on 26 of the 38 roadmap items (rated Med or High below), almost always as documentation of
+the game's code, not as code to copy.** OpenTM2 runs the PlayStation game, but the 1997 PC exe turned out to be the same game underneath.
 Nine desk checks of the mod's own exe (the "rosetta pilots") found OpenTM2's PlayStation facts again in the PC exe,
 field by field.
 
-- **The biggest change: 15 items rate High, and most of them now start from a located patch point instead of a
+- **The biggest change: 13 items rate High, and most of them now start from a located patch point instead of a
   search.** The clearest cases are N4 (OPPONENT AI fix), N5 (radar colours), N13 and F2 (difficulty), N16 (enemy
-  prototypes), N17 and N18 (levels), D2 (front-end text colour), D8 (gun positions), D9 and F6 (imported cars), D11
-  (car flicker) and F4 (far view online). N12 and N14 gain ready designs for tests and metrics.
+  prototypes), N17 and N18 (levels), D2 (front-end text colour), D9 and F6 (imported cars) and D11 (car flicker). N12
+  and N14 gain ready designs for tests and metrics. D8 (gun positions) and F4 (far view online) also start from
+  located code, but that comes from the pilots' own disassembly more than from OpenTM2, so they rate Med.
 - **Where OpenTM2 does not help:** the mod's lighting and colour work (OpenTM2 has no lighting, no colour options and
   no fog), project chores (N2, N11, F7), and items that are the mod's own design (N7, D5).
 - **What does not carry over:** OpenTM2's online code (rollback netcode, which rewinds and replays the game when a
   late input arrives), the PlayStation's near-polygon cutting, its render limits and its camera-view table. The pilots
   checked each of these in the PC exe; see [What does not carry over](#what-does-not-carry-over).
-- **Effort:** the research half of N4, N5, N13, D2 and F4 is largely done. What remains is reading memory in game
-  with the scripted test kit, then small patches. The large items (F1, F6, F9, new arena shapes) stay large, with
-  fewer unknowns.
+- **Effort:** the desk research for N4, N5 and N13 is largely done, and F4's suspect code is located. What remains
+  is reading memory in game with the scripted test kit (two PCs for F4), then small patches. D2's hook points are
+  located, but where front-end letters get their colour is still open. The large items (F1, F6, F9, new arena shapes)
+  stay large, with fewer unknowns.
 
 **Six corrections from the pilots.** Earlier project notes assumed otherwise. This document uses the corrected facts:
 
@@ -29,13 +31,15 @@ field by field.
    option), a log of its MCI calls (MCI is the Windows multimedia interface the game plays CD music and movies
    through), a crash guard in `soundStop` and a patch around movies
    ([rosetta/09](rosetta/09-audio-and-music.md) F18).
-2. **The far view stopping online is stock 1997 code.** In a network game the camera update skips view 4
-   (`0x43CDF8`) ([rosetta/05](rosetta/05-radar-views-hud.md) F13).
+2. **The far view's network skip is stock 1997 code, by its layout** (no stock exe was compared). In a network game
+   the camera update skips view 4 (`0x43CDF8`). That this is the reported freeze still needs the two-PC check
+   ([rosetta/05](rosetta/05-radar-views-hud.md) F13).
 3. **The original game already has a two-player Deathmatch** (settings mode 4; OpenTM2 calls it Deathmatch at
    `src/vplus/fixes.c:1869-1871`). OpenTM2 adds a respawning most-kills Deathmatch and other match types
    ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F7, F11).
-4. **The mod already adds cars OpenTM2's way, on a base car:** car numbers 15-63, 64-byte records at `0xE1B000`, and
-   model ids remapped to a base type ([rosetta/06](rosetta/06-car-slots-and-car-files.md) F22).
+4. **The mod already uses OpenTM2's base-car idea:** car numbers 15-63, 64-byte records at `0xE1B000`, and model
+   ids remapped to a base type ([rosetta/06](rosetta/06-car-slots-and-car-files.md) F22). OpenTM2's mod cars go
+   further (each loads its own group; see D9).
 5. **The PC exe's Direct3D vertices already carry depth** (`sz` = view z, `rhw` = 1/z), but no Z-buffer (a depth
    value kept per pixel) is created and the Z states are off
    ([rosetta/07](rosetta/07-draw-order-and-depth.md) F2, F3, F13).
@@ -53,7 +57,7 @@ this document's labels for feature areas the mod has already built. The terms ar
 | N1 | x96p TEXT bundle | Med | technique to port | Draw a light letter edge the way OpenTM2's `dark_edge` does; reach results and shell text through the located font calls |
 | N2 | x96p rows on the two-PC checklist | Low | tooling | Add optional rows: same exe hash, far-view camera log, host flag after the host quits |
 | N3 | Decide chain 7 | Med | knowledge | Keep the planned order: N4 and N5 now start from located code |
-| N4 | OPPONENT AI fix | High | knowledge | Fix the mode test and the open code paths that rosetta/02 lists; check that positions stay still |
+| N4 | OPPONENT AI fix | High | knowledge | Read the computer-car count in the rows' mode first; fix the mode test and the open code paths that rosetta/02 lists; check that positions stay still |
 | N5 | RADAR colour rows | High | knowledge | Patch the located box, frame and dot colours; add the frame the stock code never draws |
 | N6 | COLOUR FEATURES | Low | tooling | Catalogue the PC textures with OpenTM2's image extractor to find lamp, road and fire art |
 | N7 | Fire glow reach | Low | none | The mod's own lighting; OpenTM2 has none |
@@ -66,23 +70,23 @@ this document's labels for feature areas the mod has already built. The terms ar
 | N14 | Scripted driver against the CPU | High | technique to port | Port the stuck rule and the match schema; log kills from the mod's kill-feed hooks |
 | N15 | Level guides, a harder AI | Med | knowledge | Build each guide from rosetta/04's facts, OpenTM2's hill spots and its route lessons |
 | N16 | Enemy prototype vehicles | High | technique to port | Extend the mod's stats tail hook to copy every stat from a table |
-| N17 | Prototype test levels | High | knowledge + tooling | Generate route files the OpenTM2 way and load them as the mod's LAB levels |
+| N17 | Prototype test levels | High | knowledge + tooling | Generate route files the OpenTM2 way and load them as the mod's LAB levels; make the AI read the lab levels as Holland's 7 |
 | N18 | Level structure study | High | tooling | Run the `TERRAIN` reader on all 11 arenas; confirm with memory reads |
 | D1 | Tunnel road seam | Med | knowledge | Test the near-polygon drop and texture filtering; near cutting is ruled out |
-| D2 | HUD TEXT colour on front-end menus | High | knowledge | The PC's text-colour call is empty: redirect its 15 calls or recolour the font palette |
+| D2 | HUD TEXT colour on front-end menus | High | knowledge | The PC's text-colour call is empty (not the whole cause): use its 15 calls as hook points or recolour the font palette |
 | D3 | Fullscreen checks | Low | tooling | Repeat the TEXT and HUD screenshot set in the fullscreen exe |
 | D4 | Online rows need two PCs | Med | tooling | Use N12's hash, logs and reads on the two-PC run |
 | D5 | Random names | Low | knowledge | Keep names within the game's 16-letter limit |
 | D6 | Hide 200% TEXT SIZE | Low | knowledge | Hide or lock the row; OpenTM2 also stops at 150% |
 | D7 | Turning wheels (now F9) | Low | knowledge | Fold into F9: decode the model node kinds |
-| D8 | Head-On Thumper gun positions | High | knowledge | Gun positions are three stats fields: set them through the stats hook |
+| D8 | Head-On Thumper gun positions | Med | knowledge | Gun positions are three stats fields: set them through the stats hook and a side table |
 | D9 | How imported cars enter the game | High | technique to port | Keep the base-car records; close the gaps rosetta/06 lists |
 | D10 | Rogue Trip car details | Med | knowledge + tooling | Fill see-through texel colours; use the record's picture field |
-| D11 | Car flicker exact sort | High | technique to port | Insert sorted inside each slot at `0x491677`: no new table |
-| F1 | Host migration | Med | knowledge | The stock exe already migrates the session; design for keeping the match state |
-| F2 | AI DIFFICULTY 1-10 | High | knowledge + technique | Map 1-10 onto rosetta/02's lever table; add OpenTM2's level clamp |
+| D11 | Car flicker exact sort | High | technique to port | Insert sorted inside each slot at `0x491677` (no new table), with a tie rule |
+| F1 | Host migration | Med | knowledge | The exe asks DirectPlay to migrate the host (untested in a match); test a host quit, then design for keeping the match state |
+| F2 | AI DIFFICULTY 1-10 | High | knowledge + technique | Map 1-10 onto rosetta/02's lever table; scale the fire-timer constants, not the level |
 | F3 | Fullscreen Alt-Tab online | Low | knowledge | Play online in a borderless window (DESKTOP FILL); never block the loop |
-| F4 | Far view online | High | knowledge | Test the stock network skip at `0x43CDF8`; patch it or remap view 4 |
+| F4 | Far view online | Med | knowledge | Test the stock network skip at `0x43CDF8` on two PCs; patch it or remap view 4 |
 | F5 | TM1, Jet Moto, Warhawk content | Med | tooling + knowledge | Reuse the secret-arena route method and OpenTM2's disc, movie and sound readers |
 | F6 | More imported cars as real cars | High | technique to port | The D9 route; one car per base per match; watch the texture limits |
 | F7 | Housekeeping | None | none | Nothing to take from OpenTM2 |
@@ -93,7 +97,7 @@ this document's labels for feature areas the mod has already built. The terms ar
 | B3 | TEXT SIZE | Low | technique to port | Optional: OpenTM2's group-and-scale HUD relayout |
 | B4 | Name tags | Low | technique to port | The mod leads; optional health bar and smooth movement at 120/240 fps |
 | B5 | Online Esc menu, HOST LEFT page | Low | knowledge | Hold the local car with neutral input while the menu is open |
-| B6 | Frame pacing, window and DESKTOP modes | Med | knowledge | Check the 60 Hz tick above 60 fps; Hor+ needs the PC projection, not the PS1 table |
+| B6 | Frame pacing, window and DESKTOP modes | Med | knowledge | Regression-test the mod's 120/240 fps pacing; Hor+ can build on the mod's x-squeeze hook `0xE10D00` |
 | B7 | Shadows | Low | knowledge | OpenTM2's steady-shadow and shadow-bias rules, if problems come back |
 | B8 | Bigger model data block (BIGDPC) | Med | knowledge | The texture limits are next; read the totals in a full match |
 | B9 | DEBUG menu, GOD MODE | Med | knowledge | Falls bypass the damage function; add OpenTM2's test cheats as rows |
@@ -136,6 +140,9 @@ average 1.8 fix rounds.
   code; an immediate is a number written inside an instruction.
 - **Base car:** a stock car whose stats, special and sounds an added car borrows.
 - **Hor+:** a wider view to the sides at the same height, instead of a stretched picture.
+- **GTE:** the PlayStation's geometry coprocessor, which does the 3D maths. "GTE saturation" means its results are
+  clamped at fixed limits (for example, depth stops at 65535).
+- **VBlank:** one screen refresh, 60 a second. The PlayStation game counts time in them.
 
 ## Next (N1-N18)
 
@@ -143,7 +150,7 @@ average 1.8 fix rounds.
 
 - **OpenTM2:**
   - A letter edge. `dark_edge` paints a ring of near-black (14, 14, 16) around lit text, so words read over anything
-    (`src/ui/options.c:17636-17642`). `text.c` outlines at max(1, size/14) pixels (`src/ui/text.c:279`). N1 wants
+    (`src/ui/options.c:17636-17638`; the colour at `:17663`). `text.c` outlines at max(1, size/14) pixels (`src/ui/text.c:279`). N1 wants
     the opposite colours, a light ring around dark text: the same dilation with the colours swapped
     ([05](subsystems/05-rendering-patches-late.md), [08](subsystems/08-ui-options.md)).
   - Text on results and shell screens. `gamefont.c` draws the battle font from the game's glyph tables and tints it
@@ -205,16 +212,27 @@ average 1.8 fix rounds.
   2. FREEZE ALL is the only row that skips the whole AI update (the call at `0x4591B2`).
   3. NO ATTACKING and NO DRIVING block only the calls the mod rerouted. The fire timers set the fire byte
      themselves, and direct calls to the driving routine `0x418CF0` remain.
+- **A catch in that mode:** in exactly that configuration (mode byte 3, settings mode 1), the mod's opponent-cap tail
+  `0xE12E5A` writes 0 to the computer-car count `[0x624EAA]` ([rosetta/06](rosetta/06-car-slots-and-car-files.md)
+  F13, [rosetta/08](rosetta/08-players-cars-and-match-rules.md) F12), and the mod's mode 3 starts at lab level 9
+  (`0xE12A8C`-`0xE12A95`). Apart from a path that writes the count itself (a one-opponent set-up at `0x4761BB`,
+  after the mod's `0xE13E32`), the rows may never meet a computer car. So the predicate's sense may be the main bug.
 - **Reuse:** knowledge. The pilot has done the mapping.
 - **Next steps:**
-  - [ ] Compare the researched 17-byte in-place fix with the three parts. A fix at one site misses the other two.
+  - [ ] Before building, read the computer-car count `[0x50C2B0]` with the mod's mode at 3 in a tournament (settings
+    mode 1). A 0 there makes the predicate's sense the main bug.
+  - [ ] The predicate at `0xE1769A` is exactly 17 bytes (`cmp; jne; cmp; ret`), so the researched 17-byte in-place
+    fix very likely rewrites this mode test (an inference). What remains are the open paths: for NO ATTACKING the
+    fire-byte writes `0x423A3C`, `0x423D7B`, `0x424C90` and `0x428205` and the fire-roll call `0x424C94`; for NO
+    DRIVING the calls at `0x4221A7` and `0x4277E2`. A fix at one site misses the others.
   - [ ] Fix the predicate so the rows also act in Challenge Matches, or make the mode test explicit.
   - [ ] NO ATTACKING: clear the fire bytes `rec+0x5B` and `rec+0x5D` right after the update at `0x4591B2`.
     NO DRIVING: gate every path to `0x418CF0`, or clear the computer car's control block after the update (its PC
     offset is still to find; by the PS1 layout it starts near `rec+0x41`).
   - [ ] Check with the kit: for 300 frames, positions `rec+0x728`-`rec+0x730` and the fire bytes stay constant
     (records `0x880` bytes apart from `0xE2110C`).
-- **Effort:** the research is done: one build (S) plus the scripted check.
+- **Effort:** most of the research is done: one build (S) plus the scripted check, once the count is read and the NO
+  DRIVING control block is located (or every path to `0x418CF0` is gated instead).
 - **Confidence:** high for the code; the behaviour still needs the in-game check.
 
 ### N5. RADAR colour rows: frame, box, dots
@@ -363,7 +381,7 @@ average 1.8 fix rounds.
   - `rand()` is reseeded from each PC's clock at every battle start, and no seed exchange was found
     ([rosetta/05](rosetta/05-radar-views-hud.md) F1). So the stock netcode probably sends state, not only inputs. A
     record hash then means something only for the fields the netcode keeps equal.
-  - The far view stops in network games because of a stock test (F4 below).
+  - The far view most likely stops in network games because of a test that looks stock (F4 below).
 - **Reuse:** tooling.
 - **Next steps:**
   - [ ] Before the test, both PCs print the exe hash and a game-data fingerprint; do not start on a mismatch.
@@ -381,21 +399,26 @@ average 1.8 fix rounds.
   computer drivers' personality fields (`src/mods/mods.c:175-189`) ([10](subsystems/10-vplus-fixes-balance-ai.md),
   [15](subsystems/15-mods-system.md)).
 - **In the PC exe ([rosetta/02](rosetta/02-ai-and-difficulty.md)):** the system is mapped.
-  - The difficulty byte is `0x624ED0` (settings `0x624EA8` `+0x28`; 0 Easy, 1 Medium, 2 Hard). It is copied to
-    `0x502F98` at match start.
+  - The difficulty byte is `0x624ED0` (settings `0x624EA8` `+0x28`; 0 Easy, 1 Medium, 2 Hard). setDifficulty
+    `0x45B370` copies it to `0x502F98` at match start. Its getter `0x45B3DC` is called from 22 places.
   - A performance percent of 75, 120 or 140 scales every computer car's acceleration, steering and route speed.
     OpenTM2 does not document this one.
-  - Fire interval `(300 - 4L) >> D`: the PS1's shape, but with base 300, not 80.
-  - Fire chance `17 + 3L + 12D`, plus per-car bases and level bonuses.
-  - Fire timers `(8 - L)*60 + 180` and `+ 120`; New York's straight-chase chance 1/16, 1/8 or 1/4; on Easy the
-    tournament stops after Amazonia.
+  - Fire interval `(300 - 4L) >> min(D, 2)`: the PS1's shape, where OpenTM2 gives `(80 - 4*level) >> diff`. Which
+    base the PS1 really uses is open (rosetta/02 F4 rates this medium).
+  - Fire chance `17 + 3L + 12D` for the eight default cars. Roadkill and Shadow start at 30, Warthog at 22 and
+    Mr. Slam at 20; Sweet Tooth, Minion and Dark Tooth get a fixed 80. Level and mode bonuses come on top, capped at
+    100 (F5).
+  - Fire timers `(8 - L)*60 + 180` and `+ 120`. They depend on the level, not the difficulty.
+  - Other difficulty branches (F16): the braking estimate (/8 on Easy, /2 on Medium), an action only on Medium and
+    Hard, New York's straight-chase chance 1/16, 1/8 or 1/4, Easy-only code for Mr. Slam, and the tournament stop
+    after Amazonia on Easy.
   - The personality fields of every car ([rosetta/01](rosetta/01-car-stats.md)).
 - **Reuse:** knowledge. The research is largely done.
 - **Next steps:**
   - [ ] Run the pilot's in-game reads: the difficulty byte in the menu and in a match, the percent at
     `rec+0x4EC+0x76`, the fire interval `0x4FFED8`, the fire chance `rec+0x83E` and the mood fields.
-  - [ ] Settle 300 against 80, and whether the PS1 has the percent table, in the decomp
-    ([H01](handoffs/H01-decomp-and-psyz-survey.md)), if the owner approves access.
+  - [ ] Settle 300 against 80, and whether the PS1 has the percent table, in the decomp (planned handoff H01; see
+    the [handoff list](README.md#handoffs)), if the owner approves access.
   - [ ] Write up the system as the input to F2.
 - **Effort:** from an open research task (L) to one kit session plus a write-up (S).
 - **Confidence:** high for the code; the in-game reads are pending.
@@ -407,7 +430,7 @@ average 1.8 fix rounds.
     40, and tries the other side after 4 tries (`src/runtime/hle.c:25-33`, `:68-80`).
   - Input scripts timed by frame, not by wall clock (`src/runtime/hle.c:92-93`).
   - A match schema: per car kills, deaths, place, damage and lives; per kill the victim, killer, attack and seconds
-    (`src/profile/feats.h:113-126`), with kill-credit rules and attack codes 0-13
+    (`src/profile/feats.h:105-113`, `:122-125`), with kill-credit rules and attack codes 0-13
     ([14](subsystems/14-profiles-feats.md)).
   - A rating ladder to compare AI settings, OpenSkill's `rate()` (`tools/master/ranked_stats.c:177-218`;
     [13](subsystems/13-master-server-ranked.md)).
@@ -429,8 +452,8 @@ average 1.8 fix rounds.
   - [ ] Log kills from the existing kill-feed hooks into a ring buffer the kit reads (victim, killer, frame).
   - [ ] Port the stuck rule into the PowerShell driver; navigate by the level's route points (N18).
   - [ ] Output OpenTM2's per-car and per-kill fields, plus damage taken and time alive.
-  - [ ] For repeatable runs, a test-mode patch with a fixed seed at the three seeding sites
-    ([H08](handoffs/H08-deterministic-testing.md)).
+  - [ ] For repeatable runs, a test-mode patch with a fixed seed at the three seeding sites (planned handoff H08; see
+    the [handoff list](README.md#handoffs)).
 - **Effort:** M-L overall. The schema, the stuck logic and the kill credit are ready designs, which saves about S.
 - **Confidence:** medium.
 
@@ -445,7 +468,7 @@ average 1.8 fix rounds.
     players (`:139-140`); more in [10](subsystems/10-vplus-fixes-balance-ai.md).
 - **In the PC exe:** the AI's level rules on Paris, New York, Antarctica and Hong Kong
   ([rosetta/02](rosetta/02-ai-and-difficulty.md) F12). Each arena's counts, start points, teleporters, hidden health
-  spot, fall heights and chase setting ([rosetta/04](rosetta/04-levels-and-routes.md) F1-F12).
+  spot, fall heights and chase setting ([rosetta/04](rosetta/04-levels-and-routes.md) F1-F13).
 - **Reuse:** knowledge.
 - **Next steps:**
   - [ ] Use one guide template per arena: rosetta/04's facts, OpenTM2's hill spots as the areas, and the level rules.
@@ -468,7 +491,8 @@ average 1.8 fix rounds.
   - Specials: recharge and the most specials sit in the weapon-block set-up, with a shared tail at `0x4381BC`; each
     shot's damage is pushed as an argument ([rosetta/03](rosetta/03-weapons-and-specials.md) F3, F5-F7).
   - AI: a fire-chance base per type in `0x4102F4`, and the melee set `0x45B3FC` (rosetta/02).
-  - Limits: at most 9 opponents on most paths; one car per type in a match; two cars on the same base never meet
+  - Limits: at most 9 opponents on most paths; one car per type in a match; two cars on the same base never meet on
+    the local selection paths (network car picks were not checked)
     ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F3, F12; rosetta/06 F22).
 - **Reuse:** technique to port: override after set-up.
 - **Next steps:**
@@ -489,13 +513,21 @@ average 1.8 fix rounds.
 - **In the PC exe ([rosetta/04](rosetta/04-levels-and-routes.md)):**
   - The same files and layouts. The route walk and the section lookup match OpenTM2's replicas line for line.
   - The mod already has lab levels: level 9 and levels 13-20 load `TERRAIN\LABn.*` and `LEVELDB\LABn.*` with
-    Holland's settings (F13). Their counts are fixed in code: 58 route points, 7 sections, 8 surfaces.
+    Holland's sky, chase byte and start list (F14). Their counts are fixed in code: 58 route points, 7 sections, 8
+    surfaces. The 7 is never read (the GRP's own count byte is), so only 58 and 8 bind a lab route.
+  - Unlike OpenTM2's mod arena, the mod does not wrap the level getter `0x474508`, so every per-level rule sees 9 or
+    13-20, not Holland's 7. For the AI this matters: on levels 13-20 both fire timers fall below 0, so a lined-up car
+    fires every frame, and the fire chance rises by 3 per level (17 + 3L = 56-77 before difficulty, capped at 100).
+    OpenTM2 makes its mod arena answer 7 for exactly this reason (`src/mods/mod_arena.c:8-10`, `:280-285`).
   - The loaders always copy the full file size, so short files must be padded.
   - A reader, `terrain_dump.py`, is ready but untested on real files.
 - **Reuse:** knowledge plus tooling.
 - **Next steps:**
   - [ ] Write a flat test route with OpenTM2's generator method: Holland's counts, or the lab counts read from a file.
   - [ ] Pad the files to 3360, 6036 and 6300 bytes; check them with `terrain_dump.py`; load them as `LAB1`.
+  - [ ] Before any AI test on a lab level, add a hook on the level getter `0x474508` that answers 7 for lab levels
+    (OpenTM2's mod-arena trick; first check which callers must still see the real number, such as the mod's lab
+    loader and name hooks), or at least the fire-timer clamp (F2).
   - [ ] For new shapes, start from Holland's model files; a model writer is F9 work.
 - **Effort:** routes M (they were L, with the format research); new geometry stays L-XL.
 - **Confidence:** high for the formats; medium for moving the generators over.
@@ -505,7 +537,7 @@ average 1.8 fix rounds.
 - **OpenTM2:** the readers above; per-level sprite lists from `extract_images.py` run without `--all`
   ([07](subsystems/07-assets-disc-uibuild.md)); probes worth copying: route dumps, arena extents, a ground-height grid
   ([16](subsystems/16-tests-qa-perf.md)).
-- **In the PC exe ([rosetta/04](rosetta/04-levels-and-routes.md) F1-F12):** all 11 arenas' counts, start points, sky,
+- **In the PC exe ([rosetta/04](rosetta/04-levels-and-routes.md) F1-F13):** all 11 arenas' counts, start points, sky,
   chase setting, teleporters, health squares and fall heights.
 - **TM1 coverage:** only the TM1 arenas TM2 carries (Cyburbia, Roof Tops) and the Jet Moto course (Suicide Swamp,
   `src/vplus/secret_routes.c:9`). Other TM1 levels need TM1's own files.
@@ -553,25 +585,30 @@ average 1.8 fix rounds.
 - **OpenTM2:** the PS1 tints text through the font's sprite template, RGB at `+4` (`src/vplus/fixes.c:259-271`), as
   texel x colour / 128 (`src/ui/gamefont.c:127`). The menus ask for orange (255, 161, 0)
   ([08](subsystems/08-ui-options.md), [09](subsystems/09-ui-modes-local-play.md)).
-- **In the PC exe ([rosetta/05](rosetta/05-radar-views-hud.md) F18, F19):** the reason is found. `fontSetColor`
-  (`0x452D28`) is an empty function: its 15 callers pass a colour, and nothing applies it. Two routes:
+- **In the PC exe ([rosetta/05](rosetta/05-radar-views-hud.md) F18, F19):** `fontSetColor` (`0x452D28`) is an empty
+  function: its 15 callers pass a font and a colour, and nothing applies it. So the stock PC font code has no
+  per-call tint to reuse. This alone does not explain D2: 5 of the 15 calls come from the in-match HUD, where the
+  mod's HUD TEXT colour works. D2's blocker is still the front end's 2D letter path. Two routes:
   - Point the 15 five-byte calls at a mod function that stores the colour, and apply it where the font is drawn
-    (`0x45222C`; font functions `0x4519F0`-`0x452850`). Do not patch `0x452D28` itself: the font set-up shares its
-    `ret`.
-  - Or rewrite the font palette entries 230-255, set at `0x452A9F`-`0x452D16` (a low-confidence lead).
+    (`0x45222C`; font functions `0x4519F0`-`0x452850`). The calls also tell which colour each screen wanted. Do not
+    patch `0x452D28` itself: the font set-up shares its `ret`.
+  - Or rewrite the font palette entries 230-255, set at `0x452A9F`-`0x452D16`. Whether front-end letters take their
+    colour from there is a low-confidence lead.
   - A working tint would also apply the menus' requested orange, so ORIGINAL must keep today's look.
 - **Reuse:** knowledge.
 - **Next steps:**
-  - [ ] Take a screenshot and read `0x502818`-`0x50281F`: are the letters in the font's own colour?
+  - [ ] Take screenshots of a front-end menu and of the HUD: which colours do the letters show? Reading
+    `0x502818`-`0x50281F` cannot answer this: those per-font bytes are written but never read directly (F19).
   - [ ] Prototype the palette route on one menu, then the call-site route.
   - [ ] Check ORIGINAL: front-end screenshots unchanged with the row off.
-- **Effort:** from blocked to S-M.
-- **Confidence:** high for the empty function; medium for the place to apply the colour.
+- **Effort:** from blocked to S-M if one of the two routes works; the palette route rests on a low-confidence lead.
+- **Confidence:** high for the empty function; low for where front-end letters get their colour.
 
 ### D3. Fullscreen checks of x96n-x96p
 
 - **OpenTM2:** scripted window changes for tests (`TM2PC_TEST_RESIZE`, `src/runtime/gpu_psyz.c:433-437`;
-  [16](subsystems/16-tests-qa-perf.md)); borderless as the default window kind (`src/settings.c:222-223`).
+  [16](subsystems/16-tests-qa-perf.md)); borderless as the default window kind (`src/settings.c:68`, where
+  `window_mode = 1` is borderless by the names at `:222`).
 - **Reuse:** tooling.
 - **Next steps:**
   - [ ] Run the TEXT and HUD screenshot set in the fullscreen exe.
@@ -629,11 +666,15 @@ average 1.8 fix rounds.
   that OpenTM2 mapped.
 - **In the PC exe ([rosetta/03](rosetta/03-weapons-and-specials.md) F18):** the machine guns fire from a per-car
   offset in the stats block, not from a model node: x, y and z at `+0xD4`, `+0xD6` and `+0xD8`, with x mirrored on
-  alternate shots. Pickup missiles launch at the car's z + `+0x44` + 8. The stats switch writes these per car (Sweet
-  Tooth (-36, 75, 9), Minion (-18, 105, 27)).
+  alternate shots. The stats switch writes these per car (Sweet Tooth (-36, 75, 9), Minion (-18, 105, 27), Thumper
+  (-27, 60, 8)). Pickup missiles launch at the car's z + stats `+0x44` + 8, and `+0x44` is per car too (0 for Axel
+  to 66 for Minion; Thumper 18), so an imported car may need it set as well. The mod's stats tail hook runs after
+  these writes, so it can override them. Today it copies only armor and top speed, and the 64-byte record has no free
+  field ([rosetta/06](rosetta/06-car-slots-and-car-files.md) F22), so the new values need a side table.
 - **Reuse:** knowledge.
 - **Next steps:**
-  - [ ] Set the test car's three offsets through the stats tail hook (as for N16), instead of a T0-only code cave.
+  - [ ] Set the test car's three offsets (and `+0x44` if needed) through the stats tail hook (as for N16), from a
+    side table, instead of a T0-only code cave.
   - [ ] Confirm in game that the shots leave from the new place.
   - [ ] Special-weapon launch points are not covered; find them per special.
 - **Effort:** likely S, instead of a dedicated cave.
@@ -645,14 +686,20 @@ average 1.8 fix rounds.
   textures (`src/vplus/mod_cars.c:1-19`). True new car slots took decomp-scale work: car groups, texture banks and
   per-car tables ([03](subsystems/03-hybrid-decomp.md), [10](subsystems/10-vplus-fixes-balance-ai.md),
   [15](subsystems/15-mods-system.md)). Its lesson: a second car of one type without its own tables breaks (it is
-  invisible, takes no pickups and drives through walls).
+  invisible, takes no pickups and drives through walls). OpenTM2's mod cars also go further than a base car: each
+  loads through its own load group (`src/vplus/mod_cars.c:18-19`, `:344-347`), characters carry their own stats,
+  hit box, special recharge and radar colour (`:13-17`), and with the decomp's car groups in the build two cars of
+  one type can play (`src/vplus/cars.c:71-78`). Those extras rest on decomp work and do not port as code.
 - **In the PC exe ([rosetta/06](rosetta/06-car-slots-and-car-files.md)):**
-  - The mod already uses the base-car method: car numbers 15-63, 64-byte records at `0xE1B000`, model ids
-    `0x14xx`-`0x1Dxx` remapped to the base type when the model is installed (F22). 16 records are filled in.
+  - The mod already uses the base-car idea: car numbers 15-63, 64-byte records at `0xE1B000`, model ids
+    `0x14xx`-`0x1Dxx` remapped to the base type when the model is installed (F22). 16 records are filled in. The
+    stats tail hook `0xE11700` copies only a record's armor and top speed (when its flag bit 0 is set).
   - A new car also needs its bit in the roster masks at `0xE12BEC` for each mode where it should appear (F11).
   - Not yet driven by the record: the winner movie (a 14-entry table), the HUD name (by type), the password (cars
     0-11 only) and the line-up and car-select cards (F15-F20).
-  - Two cars on the same base never meet in one match (`0xE117C0`).
+  - Two cars on the same base never meet in one match on the local selection paths: carIsSelectable's same-car test
+    `0xE117C0` rejects the second, since the model id is remapped to the base type. Network car picks were not
+    checked.
   - A true 16th type touches every list in the pilot's roadmap section.
 - **Reuse:** technique to port. The base-car method is already in use.
 - **Next steps:**
@@ -684,20 +731,29 @@ average 1.8 fix rounds.
 ### D11. Car flicker exact-sort fix
 
 - **OpenTM2:** it names the cause. A polygon's slot is its deepest depth shifted by its mesh's shift, so a car spans
-  only about 25 slots, and parts that share a slot swap as the car turns (`src/vplus/precise.c:17-22`). Its fixes: 4x
-  finer slots for the car-select car (`precise.c:66-74`; `src/ui/options.c:15372`, `:15479`), then its depth buffer,
-  with ties inside a slot going to the later polygon (`src/runtime/gpu.c:378-386`).
+  only about 25 slots, and parts that share a slot swap as the car turns (`src/vplus/precise.c:17-22`). It has two
+  fixes, for different scenes: 4x finer slots for the car-select car (`precise.c:66-74`; `src/ui/options.c:15372`,
+  `:15479`), and a depth buffer for each view's 3D table (`src/runtime/gpu.c:97-101`, `:720`). The depth buffer
+  pushes each slot a quarter depth unit farther, so near-ties go to the nearer slot (`gpu.c:387-392`;
+  `docs/RENDER_PLAN.md:306-309`). Only the podium scene sends ties inside a slot to the later polygon
+  (`gpu.c:378-386`, switched on by `src/vplus/podium.c:507-512`), a rule added because Outlaw 2's side guns and the
+  door under them swapped every frame.
 - **In the PC exe ([rosetta/07](rosetta/07-draw-order-and-depth.md) F4-F10):** the same cause, constant for constant.
   The slot function `0x48F798` is OpenTM2's formula; Direct3D draws slot 4095 first; inside a slot the newest
   primitive is drawn first. Two fix options:
-  - **Option A, finer slots:** several dozen constants, some in the mod's own code. The 128 KB in the estimate covers
-    the slot heads only; the per-slot tails need another 128 KB or a new clear routine.
+  - **Option A, finer slots:** several dozen constants, some in the mod's own code. Two tables of 16384 slots need
+    128 KB of slot heads, which matches the estimate's 128 KB (the pilot's reading of the estimate, unverified). The
+    per-slot tails would need another 128 KB, or a new clear routine.
   - **Option B, an exact sort inside each slot:** replace the insert at `0x491677` with one that keeps each slot's
-    list in depth order. Every packet already holds its vertices' depth, so it needs no new table.
+    list in depth order. Every packet already holds its vertices' depth, so it needs no new table. The insert must
+    stop at the slot's end marker (`&heads[slot-1]`, or 0 for slot 0). An exact sort can also flip near-coplanar
+    parts (decals, guns over doors) that today's order keeps steady, so it needs a tie rule: an epsilon, or
+    insertion order for near-equal depths.
   - Avoid OpenTM2's shift trick on the PC: lowering a mesh's shift there also moves the near and far planes.
 - **Reuse:** technique to port.
 - **Next steps:**
-  - [ ] Confirm that packet `+0x10` is unused in code-`0x80` packets, then prototype Option B as a mod change.
+  - [ ] Confirm that packet `+0x10` is unused in code-`0x80` packets, then prototype Option B as a mod change, with a
+    tie rule for near-equal depths.
   - [ ] Keep the mod's walk hook (`0x4B6780`) and insert hook (`0x49167C`) working, and trace its slot code
     `0x12A8822` first.
   - [ ] Give other packet codes a rule, such as keeping their insertion order.
@@ -713,17 +769,21 @@ average 1.8 fix rounds.
   (`docs/ONLINE_PLAN.md:210-216`; [12](subsystems/12-netcode.md)). Its notices: "HOST DROPPED", then "NEW HOST: NAME"
   (`docs/NETWORK_MENUS.md:12`; [09](subsystems/09-ui-modes-local-play.md)). The code is rollback-based and does not
   port to DirectPlay.
-- **In the PC exe ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F14, F15):** the stock exe already migrates
-  the session. It opens it with DirectPlay's host-migration flag. On the host-change message, the new host sets its
-  host flag (`0x4AAA60`), announces itself and resets 20 per-player entries. A leaver's car is wrecked (health -1).
-  The mod hooks the host-change and session-lost messages for its HOST LEFT page.
+- **In the PC exe ([rosetta/08](rosetta/08-players-cars-and-match-rules.md) F14, F15):** the exe (stock by its
+  layout) opens its DirectPlay session for 8 players with the host-migration and keepalive flags (`dwFlags` 0x44). On
+  the host-change message, the new host sets its host flag through `0x4AAA60` (dword `0x50F9A8 + 0x0C` = 1), sends a
+  type-0x11 message and resets 20 network entries, marking them as its own (20 is more than the 8 players, so they
+  are probably not per player). So DirectPlay probably already moves the session, and F1 is likely about keeping the
+  match state. An earlier two-PC run, where the joiner played on alone after the host left, fits this. Whether a
+  match really continues with its state intact after the host quits is untested. A leaver's car is wrecked (health
+  -1). The mod hooks the host-change and session-lost messages for its HOST LEFT page.
 - **Reuse:** knowledge.
 - **Next steps:**
+  - [ ] First, on two PCs, quit the host with the HOST LEFT row off and record what the stock game does.
   - [ ] List the host-only duties: the readers of the host flag (dword `0x50F9A8 + 0x0C`), pickups, the round end,
     time sync.
-  - [ ] On two PCs, quit the host with the HOST LEFT row off and record what the stock game does.
   - [ ] Write design r1: keep the match state consistent after the change, with OpenTM2's successor rule and notices.
-- **Effort:** still L-XL, but the session part exists; F1 is about the match state.
+- **Effort:** still L-XL. The session part probably exists, so F1 is likely about the match state.
 - **Confidence:** medium.
 
 ### F2. AI DIFFICULTY 1-10
