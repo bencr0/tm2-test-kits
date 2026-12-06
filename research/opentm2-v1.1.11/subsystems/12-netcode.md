@@ -20,7 +20,7 @@ None of the code can go into the 1997 PC exe: rollback needs a simulation that c
 | `src/net/session.c` / `.h` | 1,382 / 171 | The network match: packets, reliable channel, relay, hashes, joins, state transfer, migration, fills, chat/votes/kicks, voice relay |
 | `src/net/rollback.c` / `.h` | 309 / 91 | Game-agnostic input-delay and rollback engine |
 | `src/net/rb_state.c` / `.h` | 985 / 36 | TM2 state: save/load, masked hash, re-runs, desync diagnostics |
-| `src/net/game_tm2.c` | 2,057 | Game-loop glue: input seam, state packing and deltas, High Ping Assist, notices, lag simulator, drop-in/rejoin |
+| `src/net/game_tm2.c` | 2,057 | Game-loop glue: input seam, state packing and deltas, High Ping Assist, notices, lag simulator, mid-match join/rejoin |
 | `src/net/lobby.c` / `.h` | 1,417 / 215 | Handshake, lobby, LAN/master browser, relay fallback, migration, kick/ban/password |
 | `src/net/friends.c` / `.h` | 212 / 36 | Friend codes, presence, results via the masters |
 | `src/net/upnp.c` / `.h` | 307 / 12 | UPnP IGD port mapping |
@@ -143,7 +143,7 @@ if (next < 0) next = s->node;
 - **Moderation.** A kick no longer keeps anyone out; a ban blocks the address, machine and online ids for 3 hours (`src/net/lobby.c:692-706,1371-1387`). Vote kick and back-to-lobby votes need a majority within 30 s (`src/net/session.c:954-973`, `src/net/lobby.c:326-418`).
 - **UPnP.** SSDP out of every adapter (a VPN adapter had been picked), a UDP mapping renewed every 50 minutes, a CGNAT warning and a `--upnp-check` diagnostic (`src/net/upnp.c:1-11,107-299`).
 - **Friends.** A 5-byte id is shown as a Crockford base-32 code "XXXX-XXXX"; presence is polled every 4 s (`src/net/friends.c:101-115,160-212`).
-- **Discord.** [opcode, length, JSON] frames on `\\.\pipe\discord-ipc-N`, with SET_ACTIVITY and ACTIVITY_JOIN (`src/net/discord.c:1-12,61,222-223,262,291`); `discord.c:134-155` registers the game's launch command for Ask to Join.
+- **Discord.** [opcode, length, JSON] frames on `\\.\pipe\discord-ipc-N`, with SET_ACTIVITY and ACTIVITY_JOIN (`src/net/discord.c:1-12,61,222-223,262,291`); `src/net/discord.c:134-155` registers the game's launch command for Ask to Join.
 - **Voice.** Opus at 48 kHz mono, 20 ms frames and 16 kbit/s, with FEC tuned for 5% loss and a jitter buffer. Push-to-talk or open mic, and auto level to -20 dBFS (`src/net/voice.h:10-13`, `src/net/voice.c:30-31`, `src/net/voice_io.c:15-60`).
 
 ### Test tools
@@ -189,12 +189,12 @@ These are PS1 (USA) addresses. Their PC equivalents need the H03 rosetta work.
 - **Clock.** 20 steps a second, 3 VBlanks each (`src/net/game_tm2.c:211`). `timerFrameCount` is at 0x8017EBFC and `timerTicsAccum` at 0x801FA3B8 (`src/net/rb_state.c:431,757-985`).
 - **Input words.** Buttons are active-low with Start = 0x0008; steering is centred on 4096; throttle runs 0-4096 (`src/net/game_tm2.c:230-249`).
 - **Records.** A human record is 0x814 bytes from `RB_humanCars`; an AI record is 0x854 bytes from 0x80188B5C (`src/vplus/cars.h:23-38`). Human health is a u16 at +0x1F0 (`src/net/rb_state.c:135`). Human-record bytes +0x006-0x007, +0x00C-0x08F and +0x10C-0x113 are per-machine camera data (`src/vplus/cars.h:27-36`).
-- **Objects.** Object pointer tables: humans at 0x80180FEC, AI at 0x80188B38. The position is at object +0xA8. The pose check also reads human +0x6FC and AI +0x73C; their meaning is inferred (`src/net/rb_state.c:724-755`).
+- **Objects.** Object pointer tables: humans at 0x80180FEC, AI at 0x80188B38. The position is at object +0xA8. The pose check compares it with the record's own copy, at human +0x6FC and AI +0x73C, per the check's comment (`src/net/rb_state.c:721-755`).
 - **Projectiles.** The pool is at 0x801A5B08: 16 records of 0x3D4 bytes, with type at +2, life +4, object +0x34 and target +0x38 (`src/net/rb_state.c:724-755`).
 - **Flags and calls.** The rear-view flags are at 0x801809DC/E0, the level file header at 0x80019C40, and the pause menu's Quit is a call to 0x800D181C with argument 2 (`src/net/rb_state.c:102-103,145`, `src/net/game_tm2.c:1282`).
 - **BIOS `rand()`.** seed x 0x41C64E6D + 0x3039, returning (seed >> 16) & 0x7FFF (`src/runtime/bios.c:102-115`).
-- **Determinism breakers in the game:** the AI's "unseen" throttle, damage per drawn view, kill-cam camera picks, HUD writes from rendering, non-integer distance tests (`docs/ONLINE_PLAN.md:84-87`).
-- **Online rules.** No pause online. Minion's volley and invisibility are never allowed online (`docs/ONLINE_PLAN.md:140-142`).
+- **Determinism breakers in the game:** the retail AI's "unseen" update throttle (it depends on the local cameras: split mode, widescreen, draw distance, mirror) and mine, flame and lightning updates that run per drawn view. Kill-cam camera picks, HUD writes and floating-point distance tests are the port's own code (`docs/ONLINE_PLAN.md:84-87`, `docs/HARDENING.md:48-50,53,55`).
+- **Online rules.** No pause online (`src/net/game_tm2.c:241`). Minion's volley and invisibility are never allowed online (`docs/ONLINE_PLAN.md:140-142`).
 
 ## Quality, maturity and risks
 
@@ -208,10 +208,10 @@ These are PS1 (USA) addresses. Their PC equivalents need the H03 rosetta work.
   | Host silence before migration | 2 s (`:220`) | 5 s (`src/net/session.h:18`) |
   | Hashes sent | every 10th (`:146`) | every 8th |
   | Rollback window | 4 (`:97`) | 8 |
-  | Relay pacing | 400 KB/s per machine (`:61`) | 600 KB/s shared |
+  | Joining a running match | drop in at once in a CPU car's place (`:246-257`) | watch, then play from the next match (Versus Tournament: next stage) |
   | `net_sim` scenarios | 10 (`:291`) | 11 |
 
-  `FILL_MS = 150` appears only in comments. The host fills a late machine's step at once under the default "Laggy players: PLAY ON", and never under WAIT (`src/net/session.c:12-14,801-835`, `src/net/game_tm2.c:1527`).
+  `FILL_MS = 150` is defined but never used. The host fills a late machine's step at once under the default "Laggy players: PLAY ON", and never under WAIT (`src/net/session.c:12-14,801-835`, `src/net/game_tm2.c:1527`).
 - **Likely stale test.** `lobby_test` expects a kicked machine to be refused as banned (`tools/net_sim/lobby_test.c:233`), but kicks no longer ban (`src/net/lobby.c:1371-1375`). Inferred, not run.
 - **Bandwidth.** A relayed match uses about 95 KB/s; a state transfer about 370 KB/s for a few seconds (`docs/ONLINE_PLAN.md:61-63`).
 - **Skimmed:** the spectator, chat and vote state machines, and most of the resync diff code.
@@ -222,7 +222,7 @@ These are PS1 (USA) addresses. Their PC equivalents need the H03 rosetta work.
 |---|---|---|
 | Transport, sync | Own UDP; input delay plus rollback | The game's DirectPlay over a VPN; model undocumented |
 | Desyncs | Hashed every 8th step; host resync | None known |
-| Host leaves | Migration; a CPU drives the leaver's car | HOST LEFT page (x96f); F1 at design r0 |
+| Host leaves | Migration; a CPU drives a leaver's CPU/OPEN-spot car | HOST LEFT page (x96f); F1 at design r0 |
 | Alt-Tab | Loop never blocks; keepalives | Window mode fixed (x96d); fullscreen freezes (F3) |
 | Far view | Cameras per machine, masked from the hash | View 4 may freeze online (F4) |
 | Reachability | LAN, hole punching, relay, UPnP | VPN required |
@@ -250,7 +250,7 @@ These are PS1 (USA) addresses. Their PC equivalents need the H03 rosetta work.
 - **N14 and H03 (knowledge).** The input layout, the input seam and the addresses above are starting hypotheses for the bot and the memory maps.
 - **N13/F2/N16 (knowledge, low).** `portHumanHandOver` shows the AI can take over a human car mid-match (decomp request 50; the code is absent).
 - **F8/H08 (technique).** The offline re-run check is a model for fast determinism tests.
-- **Lacking entirely:** rollback, resync, drop-in and rejoin, a lobby with chat, votes, kick and ban, playlists, play without a VPN, friends, Discord presence, voice, build refusal and ping assist. Porting them into the 1997 exe is XL, and rollback is impractical there. Adopting OpenTM2 for online is the realistic path (STRATEGY, H09/H11/H12).
+- **Lacking entirely:** rollback, resync, mid-match joining and rejoin, a lobby with chat, votes, kick and ban, playlists, play without a VPN, friends, Discord presence, voice, build refusal and ping assist. Porting them into the 1997 exe is XL, and rollback is impractical there. Adopting OpenTM2 for online is the realistic path (STRATEGY, H09/H11/H12).
 - **Reusable code (MIT, credit OpenTM2):**
   - `discord.c`'s IPC framing, for a presence sidecar (M);
   - `upnp.c`, for a port helper. DirectPlay's embedded addresses may defeat NAT help (low confidence).
@@ -263,7 +263,7 @@ These are PS1 (USA) addresses. Their PC equivalents need the H03 rosetta work.
 4. Does the PC far view (view 4) reach simulation code, such as the AI gate or `rand()`, from drawing?
 5. Which ports does the game's DirectPlay use? (47624 plus a dynamic range, unverified.)
 6. Would the owner accept OpenTM2 online as the long-term path for modern features?
-7. What do the decomp's rollback and hardening documents and a `rollback_regions.tsv` list? (H01)
+7. What do the decomp's rollback document and a `rollback_regions.tsv` list? (H01)
 8. Is `lobby_test`'s kick expectation stale?
 9. What do `lobby_mods.c` and `ranked.h` add? Not read here.
 
@@ -281,5 +281,5 @@ These are PS1 (USA) addresses. Their PC equivalents need the H03 rosetta work.
 - [ ] 10. (F1) If DirectPlay migration exists, test host-leaves on three PCs. If not, scope a better "results, then exit" path.
 - [ ] 11. (N12) Add "waiting for X since T" and a periodic summary to the online logs (`src/net/game_tm2.c:1437-1499,1677-1690`).
 - [ ] 12. (H09) Play OpenTM2 online between two PCs. Capture the 600-step lines and note NAT and relay use against the VPN setup.
-- [ ] 13. (H01) Read the decomp's rollback and hardening documents and finish the list of determinism hazards.
+- [ ] 13. (H01) Read the decomp's rollback document and OpenTM2's `docs/HARDENING.md` sections 3-4, and finish the list of determinism hazards.
 - [ ] 14. (Optional) Prototype a Discord presence sidecar for the PC mod (`src/net/discord.c`, credited).
