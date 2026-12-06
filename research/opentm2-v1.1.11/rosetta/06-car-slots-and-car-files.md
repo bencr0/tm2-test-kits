@@ -484,7 +484,7 @@ OpenTM2's own random-car option follows the same rule: "never Minion or Dark Too
 00e12e6e  mov byte ptr [0x624eaa], al
 ```
 
-So x97n allows up to 9 computer cars on three paths and up to 11 on the line-up path at `0x47B8B2`. They use the
+So x97n allows up to 9 computer cars on three paths and up to 11 on the path at `0x47B8B2`. They use the
 computer-car records, not the 8 human car objects (F9).
 
 ### F14. CAR INFO pictures
@@ -595,7 +595,8 @@ So `0x4751DC` is the movie player by its call sites. Its body does not confirm t
 
 The word list is `0x10, 0x20, ... 0xF0, 0`. Index 0 is Sweet Tooth (`0x10`), so this index differs from the car
 number. Callers of `0x45BB20`: `0x434A21`, `0x434C1D`, `0x435E69`, `0x43781E`, `0x464FBA`, and the mod's
-`0x12A9BE7`. The mod also reads `0x4E6870` at `0xE11D00` and `0xE11D40`.
+`0x12A9BE7`. The mod also reads `0x4E6870` at `0xE11D00`, `0xE11D40` and `0x12A9BEC` (operand at `0x12A9BEF`, right
+after its call of `0x45BB20`).
 
 ### F19. Car-select cards
 

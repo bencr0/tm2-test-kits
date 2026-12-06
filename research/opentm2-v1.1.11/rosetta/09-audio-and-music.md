@@ -8,9 +8,9 @@ menus after the title play sound 27 from the sound bank, as on the PlayStation. 
 DirectSound. Their sound codes are program numbers in one bank file, `GRY\UA2C.GRY`, and they are played through
 the PlayStation's own sound API with the same argument order: `soundPlay(code, distance, pan, volume)`. Several codes
 OpenTM2 names are found at work with the same numbers: the death screams 25/26, the menu loop 27, Mr. Slam's lift
-57 and every car's special-weapon sound. From Hammerhead to Shadow, each car's engine and special sounds follow one arithmetic rule from the car type code;
-Sweet Tooth, Minion and Dark Tooth are exceptions. In the x97n test-kit exe the
-CD search is patched to accept the game folder, so music plays only from a real disc in the default CD drive;
+57 and every car's special-weapon sound. From Hammerhead to Shadow, each car's engine and special sounds follow one
+arithmetic rule from the car type code; Sweet Tooth, Minion and Dark Tooth are exceptions. In the x97n test-kit exe
+the CD search is patched to accept the game folder, so music plays only from a real disc in the default CD drive;
 otherwise the game stays silent and shows no error. The PlayStation-style music and effects volume setters are in the
 exe but nothing calls them; volume goes through the Windows mixer. The TM2 PC mod is not blank on audio: it already
 has a WAV loader with its own DirectSound buffer (the WALL SOUND option), an MCI log, a crash guard in `soundStop`, and
