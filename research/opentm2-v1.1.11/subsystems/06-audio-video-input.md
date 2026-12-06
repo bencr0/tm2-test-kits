@@ -326,7 +326,7 @@ All addresses are PS1 addresses and none carries over to the PC exe as is.
 
 - Damage: a machine-gun bullet is 1-2 health and a power missile 25 (`src/vplus/rumble.c:135`). The HUD health bar
   turns yellow below 41% and red below 13% (`:162-168`).
-- **Sound calls.** UACORE.VAB, loaded at boot, is the one shared sound bank (`src/vplus/mod_sounds.c:3-4`).
+- **Sound calls.** SPU RAM holds UACORE.VAB (from boot) and the arena's bank, and is full (`src/vplus/mod_sounds.c:3-4`).
   `soundPlay(code, port, pan, volume)` is at `0x800D3334` and `soundStop` at `0x800D3464`. Codes: 25 and 26 the
   male and female screams, 27 the menu loop, 57 the Slam lift, 13 Minion's special
   (`src/vplus/fixes.c:609-645, 1115-1122`).

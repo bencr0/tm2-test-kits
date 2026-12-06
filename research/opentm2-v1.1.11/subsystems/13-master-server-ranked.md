@@ -4,7 +4,7 @@
 
 ## Summary
 
-OpenTM2's master server (`tm2_master`) is one small C program on one UDP port, 27522. It is about 1,700 lines plus two headers it shares with the game, and it needs only libc and libm. It keeps the internet server list: hosts register every 4 s, and an entry expires after 15 s of silence. It introduces machines behind home routers to each other for hole punching, and relays their packets (at most 1 MB/s per sender) when punching fails. It stores profile identities (a random 40-bit id plus a 128-bit secret, trust on first use), friends and presence. Since v1.1.0 it also counts **Ranked** matches. Every machine sends the same report. The master counts a match only when a majority of its machines (at least 2) agree byte for byte, and only if the rules pass the same `ranked_judge()` that the game runs. Counted matches feed per-car, car-vs-car, weapon and arena tables, per-player numbers, Co-op/Survival records and an OpenSkill (Weng-Lin Plackett-Luce) rating. The results go out as public JSON files, which a static Caddy site serves, and as a server list that a Discord webhook poster shows.
+OpenTM2's master server (`tm2_master`) is one small C program on one UDP port, 27522. It is about 1,700 lines of its own, plus the game's UDP code (`src/net/net_udp.c`) and five headers it shares with the game (`tools/master/deploy/Dockerfile:6`), and on Linux it needs only libc and libm. It keeps the internet server list: hosts register every 4 s, and an entry expires after 15 s of silence. It introduces machines behind home routers to each other for hole punching, and relays their packets (at most 1 MB/s per sender) when punching fails. It stores profile identities (a random 40-bit id plus a 128-bit secret, trust on first use), friends and presence. Since v1.1.0 it also counts **Ranked** matches. Every machine sends the same report. The master counts a match only when a majority of its machines (at least 2) agree byte for byte, and only if the rules pass the same `ranked_judge()` that the game runs. Counted matches feed per-car, car-vs-car, weapon and arena tables, per-player numbers, Co-op/Survival records and an OpenSkill (Weng-Lin Plackett-Luce) rating. The results go out as public JSON files, which a static Caddy site serves, and as a server list that a Discord webhook poster shows.
 
 The code is compact and has loopback integration tests. It is deployed on two masters, the default list in the shipped exe. Its security is hobby-grade: cleartext secrets, free accounts, a vote that extra accounts can fake, unauthenticated listings and UDP amplification.
 
@@ -42,7 +42,7 @@ Also read, outside the slice: `src/net/lobby.c`, `src/net/friends.c`, `src/net/n
 
 - `main()` opens the UDP port (loopback only if `TM2PC_NET_LOCAL` is set) and loads `tm2_master.db` and `tm2_ranked.db` from one folder. It then loops on `udp_poll`, napping 2 ms when idle (`tools/master/master.c:118-157`). SIGINT and SIGTERM write both databases before exit (`master.c:116-117,153`).
 - Each loop turn runs the save ticks and writes `tm2_servers.json` every 10 s (`master.c:154-156,70`). A packet must start with `'S'` (0x53), and its second byte picks the handler (`master.c:158-245`).
-- The machine table has 4,096 entries keyed by public address and port. Each holds `heard`, `registered`, `listed`, relay counters, `build` and a listing of up to 400 bytes. `find()` scans the whole table on every call and expires stale entries (`master.c:29-58`).
+- The machine table has 4,096 entries keyed by public address and port. Each holds `heard`, `registered`, `listed`, relay counters, `build` and a listing of up to 400 bytes. `find()` scans the table linearly (all of it for a new address) and expires stale entries as it goes (`master.c:29-58`).
 - Build gate: `lobby_build_id()` is an FNV-1a-32 hash of the client's own exe (`src/net/lobby.c:93-114`). LIST answers only servers with the same id (`master.c:183`).
 
 ### Wire protocol (`src/net/master.h:1-74`)
@@ -98,7 +98,7 @@ Two identical RESULTs count a match into the totals, the per-car rows and the pe
 - **REPORT header:** key 8, format 1, part, parts.
 - **Part 0** layout (`ranked_stats.c:23-24`): version text 12 at 0, rules 48 at 12, level played at 60, arena setting at 61, mod-arena fingerprint 8 at 62, arena name 24 at 70, seconds u16 at 94, winning team at 96, kill count u16 at 97, player count at 99, players from 100.
 - **Player entry** (23 bytes): id 8, human, machine, car, team, rank, won, kills u16, deaths u16, damage u32, lives.
-- **Kill parts:** start index u16, count, then 5-byte kills (victim human, killer human or 0xFE CPU or 0xFF none, attack, seconds u16), 200 per part, at most 512 kills (`master.h:32-40,70-71`).
+- **Kill parts:** start index u16, count, then 5-byte kills (victim human, killer human or 0xFE CPU or 0xFF none, attack, seconds u16), 200 per part, at most 512 kills (`master.h:32-40,70-71`; the 512 cap: `ranked_stats.c:20`).
 - The client keys a match by its random seed (4 bytes) and start counter (`src/ui/options.c:19340-19342`). Guests, spectators and the podium round are left out (`options.c:19328-19427`).
 - A report counts only when complete and sent by a listed player. The match is counted when `need = max(2, machines/2 + 1)` reports are identical by FNV-64 hash and by bytes (`ranked_stats.c:400-463`). Pending matches use 64 slots of 16 senders and expire after 10 min (`ranked_stats.c:20-21,1017`).
 - **RECORD:** a 96-byte body (format, what, version, rules, difficulty, level, arena name, round, won, seconds u32, players, count), then up to 4 ids. "What" 2 is a Versus Tournament's end: up to 16 ids plus cars, with the winners' mask in the level and round bytes. Same agreement rule (`ranked_stats.c:466-540`).
@@ -164,7 +164,7 @@ All three are Windows-oriented (`.exe` names).
 - **Car indices** (car-select order): 0 Hammerhead, 1 Outlaw 2, 2 Warthog, 3 Mr. Grimm, 4 Grasshopper, 5 Thumper, 6 Spectre, 7 Roadkill, 8 Twister, 9 Axel, 10 Mr. Slam, 11 Shadow, 12 Sweet Tooth, 13 Minion, 14 Dark Tooth. Cars 13 and 14 are the bosses (`ranked_stats.c:26-27`, `docs/STATS_FORMAT.md:63-64`).
 - **Attack categories:** 1 Machine gun, 2 Fire missile, 3 Homing missile, 4 Power missile, 5 Napalm, 6 Freeze, 7 Remote bomb, 8 Mine, 9 Ricochet, 10 Lightning, 11 Ram, 12 Special, 13 Other (a fall, the arena, a car's own weapon) (`ranked_stats.c:28-29`, `STATS_FORMAT.md:147-148`).
 - **Arena numbers** in listings: 0 random, 1 Los Angeles, 2 Moscow, 3 Paris, 4 Amazonia, 5 New York, 6 Antarctica, 7 Holland, 8 Hong Kong, 9 Suicide Swamp, 10 Cyburbia, 11 Roof Tops, 100 and up a mod arena (`deploy/discord_servers.py:27-28,40-43`). Levels 9-11 are the secret arenas (`src/profile/battle.c:598`). Co-op levels 1-8 match arenas 1-8 in the sample (`docs/stats-samples/tm2_ranked.sample.json`).
-- **Game kinds and modes:** game 0 Challenge, 1 Co-op Tournament, 2 Survival, 3 Versus. Mode 0 Last Car Standing, 1 Deathmatch, 2 Juggernaut, 3 Gun Game, 4 Hunted (`MODE_ODDBALL` internally), 5 King of the Hill (`ranked.h:18-19`, `src/profile/battle.h:10`). Modes 2-5 are OpenTM2's own (`docs/CUSTOM_BATTLE.md:10`).
+- **Game kinds and modes:** game 0 Challenge, 1 Co-op Tournament, 2 Survival, 3 Versus. Mode 0 Last Car Standing, 1 Deathmatch, 2 Juggernaut, 3 Gun Game, 4 Hunted (`MODE_ODDBALL` internally), 5 King of the Hill (`ranked.h:18-19`, `src/profile/battle.h:10`). The README lists modes 1-5 (Deathmatch to King of the Hill) as OpenTM2's custom game types (`README.md:20`).
 - **Pickup defaults:** each pickup gives 2 shots, remote bombs give 1 (`pickupAmmoTable`). Pickup order: homing, fire, power, napalm, remote, ricochet, lightning (`ranked.h:61-65`, `src/profile/battle.h:14`, `battle.c:31`).
 - **Energy attack bits:** freeze 1, mines 2, napalm 4, shield 8, invisibility 16, volley 32, trade 64. Hazards mask 7, destructibles mask 31, drivers mask 0x3FFF, with 0x8000 meaning Dark Tooth off (`ranked.h:62-64`).
 - **PS1 RAM:** `0x8016475C` is the game-settings block. +24 holds the level loaded (a random arena's pick), +36 the difficulty, +37 the map and +6 the players who have picked a car (`src/ui/options.c:130,10722,19357`).
@@ -173,7 +173,7 @@ All three are Windows-oriented (`.exe` names).
 
 ## Quality, maturity and risks
 
-**Strengths:** small, dependency-free, well-commented code. The game and the master judge with the same header, so a modified client cannot upgrade an Unranked match. The public files hold no ids or addresses, and a test enforces it (`ranked_master_test.py:193-194`). The Discord secret is handled well, and the deploy scripts are short and repeatable.
+**Strengths:** small, dependency-free, well-commented code. The game and the master judge with the same header, so a modified client cannot upgrade an Unranked match. The public files hold no ids or addresses, and a test checks the ids part (`ranked_master_test.py:193-194`). The Discord secret is handled well, and the deploy scripts are short and repeatable.
 
 **Risks.** This is my own analysis of the source. None of these were exploited or tested.
 1. **Cleartext secrets.** The 16-byte secret rides unencrypted in every ID, FRIEND, REPORT and RECORD packet, so anyone on the path can act as that player. No rotation or recovery.
@@ -198,10 +198,10 @@ The TM2 PC mod lacks everything in this slice: a server list, NAT traversal, a r
 - **N15 / N18 (per-level work):** the arena table counts matches only. For level guides, add an arena dimension to the car and weapon rows. The arena numbering helps map levels, but must be checked against `LEVELDB\`. *Knowledge, S.*
 - **N16 / D9 / F6 (prototype and imported cars):** tag every stats row with a version (`v`), so a balance change can be compared before and after. Mark games that use new car slots as modded, the way OpenTM2 makes mod cars Unranked. *Technique, S.*
 - **N12 (two-PC test):** a rendezvous probe in the style of `relay_check.py` can tell "direct reachable" from "needs relay" before a DirectPlay test. Run your own probe server; OpenTM2's masters filter by its build and speak a different protocol. The exe-hash build gate can also warn about mismatched patch versions. *Tooling, S-M.*
-- **F1 (host migration):** after a migration, OpenTM2's peers reach the new host through PUNCH (relay if that fails), and the new host gets listed (`src/net/master.h:12-13`, `master_test.py:1-3`). DirectPlay has no such helper. If the PC exe uses peer-to-peer sessions (not yet checked), migration behind NAT depends on every peer already reaching every other. *Knowledge.*
+- **F1 (host migration):** after a migration, OpenTM2's peers reach the new host through PUNCH, which every machine already sent toward every other (`src/net/lobby.c:250-254`), and the new host gets listed (`src/net/master.h:12-13`, `master_test.py:1-3`). The relay fallback covers only a joining machine (`src/net/lobby.c:1076-1081`). DirectPlay has no such helper. If the PC exe uses peer-to-peer sessions (not yet checked), migration behind NAT depends on every peer already reaching every other. *Knowledge.*
 - **Possible future server list (N12, F1):** port REGISTER/KEEP/LIST/BYE with the 4 s/15 s timings to a $4-6/month VPS (`docs/ONLINE_PLAN.md:39-42`). Add a host sidecar that reads session data from game memory, as the test kits already do, and publishes the host's public IP for DirectPlay's TCP/IP join box. NAT stays the hard part. DirectPlay's TCP/IP provider uses fixed and ranged ports (general knowledge, to verify for this exe), so UPnP or the existing VPN beats punching. A relay would need a Winsock shim that copies the RELAY wrap format. Avoid the risks above: an HMAC instead of the secret, rate-limited sign-ups, small LIST answers, fsync before an atomic rename. *Technique port, M (list) / XL (relay).*
 - **Publishing results:** static JSON, served by Caddy or GitHub Pages with CORS and rendered by a page, fits N13/N14 dashboards with no server code. *Tooling, S.*
-- **Adopting OpenTM2 instead:** it already has all of this live, relays included. It is the cheap path to modern online play, but the 1997 PC exe's content would not come along. *Adopt, the user's decision.*
+- **Adopting OpenTM2 instead:** it already has all of this live, relays included. It is the cheap path to modern online play, but the 1997 PC exe's content would not come along. *Adopt, the owner's decision.*
 
 ## Open questions
 
@@ -214,7 +214,7 @@ The TM2 PC mod lacks everything in this slice: a server list, NAT traversal, a r
 
 ## Task checklist for a future session
 
-- [ ] Read this note and `12-netcode.md`. Ask the user question 1 before any infrastructure work.
+- [ ] Read this note and `12-netcode.md`. Ask the owner question 1 before any infrastructure work.
 - [ ] Write `n14-report-schema.json`: per-match header, per-car entry and per-kill event, copied from `master.h:32-40` and `ranked_stats.c:23-24`, with N14 additions (damage taken, time alive).
 - [ ] Find the PC exe's memory fields for kills, deaths, damage and killer/attack attribution with the rosetta notes. Verify the car order and attack ids.
 - [ ] Port `apply()` (without the networking) and `numbers_possible()` to a Python aggregator. Write unit tests that mirror `ranked_master_test.py` scenarios 1, 5, 6 and 9.
