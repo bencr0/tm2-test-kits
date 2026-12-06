@@ -677,11 +677,11 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
     - Texture bleeding from bilinear filtering. The filter is chosen per texture: when the dispatcher binds a texture,
       it calls the toggle `0x4B611C` (at `0x4B6873` and four more sites) with `EDX` = 1 (linear), or 0 (point) when
       the texture record's flag `+0x2C` is set. The record table is the one the mod moved to `0xE40000` (`0x30` bytes
-      per texture; `mov ecx, [eax+0xe4002c]; ... sete al` at `0x4B6862`), and
-      the loader sets that flag from bit `0x80` of the texture's flags (`0x497138`). The toggle keeps its state in
-      `0xC84FAC` (1 = linear, 0 = point; `mov [0xc84fac], edx` at `0x4B612D`) and sends `TEXTUREMAG`/`TEXTUREMIN`
-      (states `0x11`/`0x12`) = 2 or 1 directly. `0xC84FA4` is only the start-up default (2, written once at
-      `0x4B5C7A`, read only by the state sender).
+      per texture; `mov ecx, [eax+0xe4002c]; ... sete al` at `0x4B6862`), and the loader sets that flag from bit
+      `0x80` of the texture's flags (`0x497138`). The toggle keeps its state in `0xC84FAC` (1 = linear, 0 = point;
+      `mov [0xc84fac], edx` at `0x4B612D`) and sends `TEXTUREMAG`/`TEXTUREMIN` (states `0x11`/`0x12`) = 2 or 1
+      directly. `0xC84FA4` is only the start-up default (2, written once at `0x4B5C7A`, read only by the state
+      sender), so it stays 2 whatever the filter.
     - Gaps between meshes that are transformed separately; T-junctions in the level data itself; or the mod's
       level-8 extra packets (`0x12AB800`), if the tunnel is in level 8.
 - **Depth-buffer graphics wishes ("no depth buffer (painter's order); ReShade receives alpha 1.0 everywhere; world

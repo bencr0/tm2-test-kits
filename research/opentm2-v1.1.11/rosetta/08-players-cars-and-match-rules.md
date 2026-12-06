@@ -641,7 +641,8 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 - **The renderer refuses a third view.** Thirteen view-index guards `cmp reg, 2; jge` sit at `0x494618`, `0x4948C2`,
   `0x494BE8`, `0x494BFF`, `0x494C48`, `0x494C60`, `0x494CA6`, `0x494CC2`, `0x494CDF`, `0x494D37`, `0x494D6F`,
   `0x494E65` and `0x494E85`. Pilot 05 (F11) found two of them. Behind them are 2-entry arrays: cameras `0xA03AD4`, view
-  records of `0x94` bytes from `0xA03B78`, camera parents `0x50C2B8`. Two radar records follow the same pattern
+  records of `0x94` bytes from `0xA03B70` (indexed by view x `0x94`, fields `+0` to `+0x90`; the globals just before,
+  `0xA03B64`-`0xA03B6C`, are the sky colour, pilot 04), camera parents `0x50C2B8`. Two radar records follow the same pattern
   (`0x4FAA3C`, pilot 05 F6), and so do the HUD's per-player bytes. These bytes are packed: radar `0x4E685E` and
   `0x4E685F`, then the weapon list `0x4E6860` (pilot 05 F9).
 - **Stock: one local player.** The level start makes view 0 only. The split mode `0x520E90`, the PC's
