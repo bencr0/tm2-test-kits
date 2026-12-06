@@ -3,9 +3,9 @@
 **Verdict: the PC exe keeps the PlayStation game's car bookkeeping and round rules, sized for 8 players and 15 cars,
 with one local view.** A match binds up to 15 car slots (the PS1's 15-slot car list and 15 x 15 car-pair tables).
 Players fill 8 player-car records of `0x898` bytes at `0x5030A8`, one per DirectPlay player (the session is opened for
-8 players with DirectPlay's host-migration flag set). Computer cars fill `0x880`-byte records. In the x97n test-kit
-exe the TM2 PC mod has already moved them to its own section, `0xE2110C`, with room for 16 and 11 in use. The stock
-layout fits 9, as on the PS1. A round ends exactly as OpenTM2 describes the PlayStation game: a player's death
+8 players with DirectPlay's host-migration flag set). Computer cars fill separate `0x880`-byte records. The stock
+layout fits 9, as on the PS1. In the x97n test-kit exe the TM2 PC mod has moved them to its own section, `0xE2110C`,
+with room for 16; its loops clear 11, and it caps a match at 9 computer cars. A round ends exactly as OpenTM2 describes the PlayStation game: a player's death
 queues event 1 after 420 ticks (events 4 and 3 in two-player mode 4), and the last computer car's death queues event
 3 after 420 ticks (210 after Dark Tooth), but only while player 1 is alive. Kills are credited from the victim's stats
 `+7`, the same field as on the PS1. Against OpenTM2's multiplayer features, deathmatch-style respawns, Gun Game,
@@ -23,7 +23,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 | File | the x97n test-kit exe, `TM2_V148x97n_windowed.exe` (MD5 `c4128b3ae5cd3172788f9174036a1f13`) |
 | Build | PE timestamp 1997-10-31 19:57:44 UTC; Watcom sections `BEGTEXT` (code, `0x410000`), `DGROUP` (data, `0x4E0000`), `.bss` (`0x4F0000`); the mod's sections `.tm2mod` `0xE10000`, `.tm2bss` `0xE20000`, `.tm2code` `0x12A0000`, `.tm2ext` `0x12B0000`, `.tm2dpc` `0x12D0000` |
 | Method | Static only, with Python, `pefile` and `capstone`: linear disassemblies of `BEGTEXT` and the mod's code sections; the base relocations as an exact index of the references to stock globals (`ai_relocrefs.py`, `weap_relocrefs.py`); direct-call cross-references (`xref.py`); the stride and gap scripts written for this pilot ([`tools/match_*.py`](tools/README.md)) |
-| Built on | [Pilot 01](01-car-stats.md) (stats block at car `+0x138`); [pilot 02](02-ai-and-difficulty.md) F1 and F14 (settings block `0x624EA8`; computer-car records, count and targets); [pilot 03](03-weapons-and-specials.md) (weapon blocks, pools); [pilot 05](05-radar-views-hud.md) F6, F9, F11 and F15 (radar records, HUD bytes, two cameras, split mode) |
+| Built on | [Pilot 01](01-car-stats.md) (stats block at car `+0x138`); [pilot 02](02-ai-and-difficulty.md) F1 and F14 (settings block `0x624EA8`; computer-car records, count and targets); [pilot 03](03-weapons-and-specials.md) (weapon blocks, pools); [pilot 05](05-radar-views-hud.md) F6, F9, F11 and F15 (radar records, HUD bytes, two cameras, split mode); [pilot 06](06-car-slots-and-car-files.md) F8-F10, F13 and F22 (the model table, the session loader, the mod's added cars and its cap of 9 opponents) |
 | OpenTM2 v1.1.11 (MIT licence), read as data | `src/vplus/cars.h:11-12,14,23-24,38`; `src/vplus/cars.c:28,37-41`; `src/runtime/rebase_table.h:16-36,46-77`; `src/runtime/runtime.h:146`; `src/main.c:308`; `tools/recomp/recompile.py:541`; `src/vplus/fixes.c:393,1723,1869-1878,1888,1923,1973,2305,2426,2949,3059,3202-3221,3582,4032,4465,7797`; `src/profile/feat_hooks.c:474,491-493`; `src/profile/profile_hooks.c:5-10`; `src/ui/options.c:130,10722,13917,19856`; `src/vplus/secret_routes.c:72`; `src/vplus/four.c:55-67,369-395`; `docs/CUSTOM_BATTLE.md:10,33-38,504-545`; `docs/ONLINE_PLAN.md:213-215` |
 | Searched for | The record strides `0x898`, `0x880` and their loop bounds (`0x44C0`, `0x5D80`); the 15-slot bound `cmp reg, 0xF`; row strides `0x3C` and `0xB4`; the delays 420 (`0x1A4`) and 210 (`0xD2`); every reference to the game-mode word `0x502FA4` and the settings bytes `0x624EA8`-`0x624EAA`; the strings "Endurance Match", "Max Num Players", "Lives:"; the DirectPlay import thunks and the `DPSESSIONDESC2` fields; the system-message types `0x101` (host) and `0x31` (session lost); every `cmp reg, 2` in the renderer's view functions |
 
@@ -121,7 +121,13 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 - **The stock menus agree.** The opponent screen (the loop at `0x481A23`, rows of 36 bytes from `0x4E808C`) has icon
   positions for 1 to 9 opponents: a 3 x 3 grid for 9, nothing for 10 or more.
 - **The x97n capacity.** The mod's array has room for 16 records (`0xE2110C`-`0xE2990C`), the start-up loops clear 11,
-  and the getter accepts indexes 0 to 11. The test kit's scripts read at most 12 computer cars.
+  and the getter accepts indexes 0 to 11. The test kit's scripts read at most 12 computer cars. The mod caps the
+  opponents of a match at 9 (`0xE11500`, `0xE11520`: `cmp al, 9; jbe; mov al, 9`; pilot 06 F13).
+- **Players and computer cars do not share records.** Pilot 06 (F9 and "Not found / open") reads the 8 records of F1
+  as the car objects of every car, and asks what makes room for a 9th or 10th car. The computer cars never use them:
+  the add-computer-car path writes only the `0x880`-byte records (above), `carDestroyed` switches layouts by a flag
+  (F6), and a slot's kind byte says which array its index points into (F3). So 9 computer cars plus up to 6 players
+  fit, within the 15 slots.
 
 ### F3. Fifteen car slots
 
@@ -149,9 +155,11 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   0x3C bytes, 15 pointers. OpenTM2's pair tables are "15 x 15 slots" (`src/main.c:308`). The PC's slot arrays are
   packed in the same way: kind `0x502FDC`, index `0x502FEC`, type `0x503028`, object `0x503048`, each with 15 entries,
   then the count `0x503084` and the player objects `0x503088`.
-- **How a match fills them.** The level's object loader adds one slot per car object (`0x44F28A`-`0x44F3DB`, each
-  `call 0x457428` with a car type). The players and computer cars are then bound to the slot whose type matches
-  (`0x45803C` and `0x4583C8`), and the kind byte becomes 0 or 1. The car list itself is pilot 06's subject.
+- **How a match fills them.** The loader installs one model per car of the match, and the model's object callback adds
+  one slot per car type (`0x44F28A`-`0x44F3DB`, each `call 0x457428` with the type; pilot 06 calls these arrays the
+  loaded-model table). The players and computer cars are then bound to the first slot whose type matches (`0x45803C`
+  and `0x458340`), and the kind byte becomes 0 or 1. So, as on the PS1, a car type can play only once per match
+  ("Without it a type plays once per match", `src/vplus/cars.c:71-73`).
 
 ### F4. The car-pair tables
 
@@ -235,10 +243,10 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 00458aa0  mov dword ptr [0x502f78], ebx       ; round over
 00458aa6  cmp ecx, 4                          ; mode 4 (two players)?
 00458aab  test edi, edi                       ; ... player 1 died:
-00458ac4  mov edx, 0x1a4                      ;     event 4 after 420
-00458ae8  mov edx, 0x1a4                      ; ... player 2 died: event 3 after 420
-00458b0c  mov edx, 0x1a4                      ; other modes: event 1 after 420
-00458b00  mov edx, 0xd2                       ; (210 in each case when player +0xBE is set)
+00458ab8  mov edx, 0xd2                       ;     event 4 after 210 if player +0xBE is set,
+00458ac4  mov edx, 0x1a4                      ;     else after 420
+00458ae8  mov edx, 0x1a4                      ; ... player 2 died: event 3 after 420 (or 210)
+00458b0c  mov edx, 0x1a4                      ; other modes: event 1 after 420 (or 210)
 00458b18  cmp ebx, 7                          ; mode 7: the host re-deals start points (0x4327FC)
 00458b38  ...                                 ; modes 5-6: count the players alive into 0x50E0B4
 00458b75  mov eax, 8                          ; fewer than 2 alive: event 8 after 420
@@ -276,7 +284,7 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
 004597b1  cmp byte ptr [0x503142], 0          ; player 1 dead: not won
 004597ba  mov ebp, dword ptr [0x502f94]       ; won already
 004597ce  mov dword ptr [0x502f94], eax       ; won flag = 1
-004597d8  call 0x46f898                       ; sound 9
+004597d8  call 0x46f898                       ; cue 9 on the object [0x626010] (by its use, the win sound)
 004597dd  cmp dword ptr [0x50c2c0], 0         ; after Dark Tooth's second stage:
 004597eb  mov edx, 0xd2                       ;   210
 004597f5  mov edx, 0x1a4                      ; else 420
@@ -417,8 +425,9 @@ car" a computer-driven car's record; the PC uses two different record layouts, a
   67`). The PC function has the same arguments and its caller subtracts the players. Case 6 would give Moscow's 5.
 - **The x97n table is uniform.** All 12 entries of the table at `0x474DDC` point at the 12 case
   (`weap_ptrtab.py`). No pointer or jump reaches the cases returning 7, 6, 8 and 9. Compiled switch cases are not
-  emitted for nothing, so the table was most likely rewritten by the TM2 PC mod. Twelve cars is one player plus 11
-  computer cars, the number the mod's start-up loops clear (F2). The stock per-level values need a stock exe.
+  emitted for nothing, so the table was most likely rewritten by the TM2 PC mod. Pilot 06 (F13) reached the same
+  reading. The mod then caps the result at 9 computer cars (`0xE11500` after the call at `0x47A000`), so one player
+  meets 9, not 11. The stock per-level values need a stock exe.
 
 ### F13. Start points per level (lead)
 
@@ -554,7 +563,7 @@ These sites differ from what a stock exe would hold. Check them against a stock 
 | Area | x97n site | What the mod does |
 |---|---|---|
 | Computer-car arrays | Operands in `BEGTEXT` pointing at `0xE2110C` (records), `0xE20040` (objects), `0xE20094` (slots), `0xE200F4` (targets) | Moves them to `.tm2bss` with room for 16 records; start-up loops clear 11 (`0x5D80`, `cmp eax, 0x2C`); getter clamps to 0-11 |
-| Per-level car count | Table `0x474DDC` | Every level reports 12 cars (F12) |
+| Per-level car count | Table `0x474DDC`; `0xE11500`, `0xE11520` | Every level reports 12 cars (F12), then the opponents are capped at 9 (pilot 06 F13) |
 | Slot car types | `0x457437 -> 0xE11AE0`, `0x458070 -> 0xE119A0`, `0x458377 -> 0xE119D0` | A full type id per slot at `0xE20300` (ids `0x14xx` for added cars, pilot 06's subject) |
 | Lives | `0x474510`, `0x47A007`, `0x466257` | Per-player lives at `0xE20200 + n` (F10) |
 | Round end | `0x458A86 -> 0xE1C300`, `0x458B67 -> 0xE12E74`, `0x45979F -> 0xE12F00`, `0x4597A8 -> 0xE1C100` | Two-player and network rules around the stock tests (F7, F8) |
@@ -607,9 +616,11 @@ These sites differ from what a stock exe would hold. Check them against a stock 
   taking it over, as in OpenTM2, is impractical because player and computer-car records differ (F1, F2).
 - **F3, stalls.** `DPSESSION_KEEPALIVE` is set (F14), so DirectPlay itself drops a silent player. A machine that stops
   its loop (fullscreen Alt-Tab) can be dropped by the others, and its car is then wrecked (F15).
-- **N16, enemy prototypes and more opponents.** In the x97n exe one player can already face 11 computer cars (12 cars
-  per level, F12). Beyond that the hard limits are the 15 slots (F3), the 15 start points (F13), the 11-record clears
-  and the 0-11 clamp (F2). The stock 9-icon opponent screen (F2) should be checked with more than 9 opponents.
+- **N16, enemy prototypes and more opponents.** In the x97n exe one player faces at most 9 computer cars: every level
+  reports 12 cars, and the mod caps the opponents at 9 (F12). The mod's array already has room for 16. Raising the cap
+  runs next into the 11-record clears and the 0-11 clamp (F2), then the 15 slots (F3) and the 15 start points (F13).
+  The stock opponent screen lays out at most 9 icons (F2), the same as the cap. Each prototype also needs a car type
+  of its own, because a type plays once per match (F3; pilot 06).
 - **N12, network sync checks.** The record layouts here (8 x `0x898` from `0x5030A8`, `0x880` records from `0xE2110C`,
   the slot arrays, the DirectPlay id at `+0x894`) are what a car-record hash sampler needs. Leave camera fields out, as
   OpenTM2 does for its state hash (`src/vplus/cars.h:28-35`).
