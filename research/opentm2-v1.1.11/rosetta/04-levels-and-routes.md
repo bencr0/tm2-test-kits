@@ -777,12 +777,12 @@ to the mod's own case:
   and calls `0x42F850(n, -80)`. For some sections it does the same for their neighbours: 6 to 7 and 8, 13 to 14, 19
   to 20, 22 to 23, and 26 to 27. Sections above 24 exist only on Antarctica (35 sections, F1). Lead: Antarctica's
   collapsing ice (`docs/CUSTOM_BATTLE.md:71`).
-- **Ground bytes.** `0x472B74` writes 0 to the ground byte of sections 3 and 1 (`0x4FDC79`, `0x4FDC77`) when
-  `0x45C338` returns 2 or 4.
+- **Ground bytes.** The function at `0x472B74` writes the ground bytes of sections 1 and 3 (`0x4FDC77`, `0x4FDC79`;
+  four writes, at least three of them 0), in one of two loops chosen by `0x45C338` (2 or 4, or another value).
 - **A Holland flag.** Holland's case writes 1 to `0x502F7C`, and so do its copy and the mod's lab case. The shared tail
   writes 0 there again before `worldWarpsSetup`, and the two calls in between do not read it. Another function clears
-  it too (`0x457477`). The only reader, the getter `0x45B2FC`, is used by the AI chase test at `0x4296F6` (a chase
-  distance of `0xC80` when set). So the read always sees 0. It is a retail quirk to compare with the PS1's
+  it too (`0x457477`). The only reader, the getter `0x45B2FC`, is used by the AI chase test at `0x4296F6`
+  (`mov esi, 0xc80` when set). So the read always sees 0. It is a retail quirk to compare with the PS1's
   `arenaLoadHolland` (`docs/ARENA_LOADING.md:13`).
 
 ## Not found / open
@@ -855,8 +855,8 @@ to the mod's own case:
   - The in-game reads below confirm the loaded copies.
 - **D1, the tunnel road seam.** The TERRAIN data feed the ground height, the sections and the computer cars.
   - Every relocated reference to the three buffers in the original code sits in the AI and world code at
-    `0x423000`-`0x437FFF`, in the loaders, at `0x455000`-`0x455FFF` (section floors) or at `0x472B74` (ground
-    bytes). No other code reads them directly.
+    `0x423000`-`0x437FFF`, in the loaders, at `0x455000`-`0x455FFF` (section floors) or in the function at
+    `0x472B74` (ground bytes). No other code reads them directly.
   - So pilot 07's candidate "T-junctions in the level data itself" points to the arena's drawn meshes (DMD), not to
     these files (inference).
   - If a fix must be limited to tunnels, `worldSectionAt` (`0x42CBA8`) can tell which section a point is in (lead).
