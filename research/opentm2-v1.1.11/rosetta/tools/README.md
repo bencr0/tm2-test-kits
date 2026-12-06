@@ -14,6 +14,11 @@ not contain the exe.
 | `carstats.py EXE OUT.json` | Follows the car stats function's compare tree for each type code `0x00`-`0xF0` and collects every `mov [reg+offset], value`. Assumes the x97n layout: compare tree at `0x438502`, shared tail at `0x438547` |
 | `scanfuncs.py EXE` | Finds per-car stats setter functions by their prologue (`push edx; mov word ptr [eax+0x5c], imm`) |
 | `modjumps.py EXE LO HI` | Lists calls and jumps from a code range into the mod's added sections (`>= 0xE10000`) |
+| `ai_relocrefs.py EXE LO [HI]` | Lists every place that stores an address in `[LO, HI)`, from the exe's base relocations (an exact index of the references to a global), with the instruction that holds it. Used by the [AI and difficulty pilot](../02-ai-and-difficulty.md) |
+| `ai_lindis.py EXE SECTION OUT.txt` or `ai_lindis.py EXE LO HI OUT.txt` | Writes a linear disassembly of a section or an address range to a text file (`VA mnemonic operands` per line), the input of the next two scripts |
+| `ai_fieldscan.py LIN.txt NAME=OFF...` | Finds reads and writes of struct fields in a linear disassembly, including Watcom's `mov r32, dword [base+F-2]; sar r32, 0x10` load of the 16-bit field at `F` |
+| `ai_funcs.py LIN.txt VA...` | Names the function that contains each address and lists its direct callers (approximate function starts) |
+| `ai_callgraph.py EXE ROOT... [--gated WRAP=ORIG,...] [--depth N]` | Recursive-descent call graph from root functions. With `--gated`, lists the direct calls to a hooked function that bypass the mod's wrapper (calls a debug flag cannot stop) |
 
 Never commit the exe or other game files next to these scripts. Record the facts the scripts find (addresses,
 offsets, values) in the research notes instead.
