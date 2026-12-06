@@ -113,9 +113,10 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   found for acceleration. Position `+0x6E4` (PS1 `+0x6FC`; the test kit's `0x50378C` is car 0's x) and angle `+0x6F8`
   (PS1 `+0x710`) differ by `0x18`.
 - **Where it runs.** In the world update `0x458470`. The battle frame `0x46C6FC` calls it once at `0x46C738`, before
-  its frame loop, then once per frame at `0x46C8FF` through the mod's wrapper `0xE12E30`, which jumps to `0x12A0A00`
-  (clear both radars, F6) when `[0x510DC4]` is 0. That call comes after the frame's scene walk (`0x46C8E8`, F17) and
-  before its draw section, and runs when `[0x510DC4]` is 0 (`0x46BE2C`) or in a network game (`0x4632B0`, F14).
+  its frame loop. In the loop it calls it at `0x46C8FF`, after the frame's scene walk (`0x46C8E8`, F17) and before
+  its draw section, when `[0x510DC4]` is 0 (`0x46BE2C`) or in a network game (`0x4632B0`, F14). That call goes
+  through the mod's wrapper `0xE12E30`, which goes on only when `[0x510DC4]` is 0: to `0x12A0A00`, which clears both
+  radars (F6) and jumps to `0x458470`.
 
 ### F3. The computer cars on the radar
 
@@ -178,8 +179,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   window is -35..35 against OpenTM2's -36..35. Its limit of 12 blips is the PS1 record's (`runtime.h:143`).
 - **What is stock.** The rotation, the scale and the two lines per blip are original code: the only jumps into the
   mod between `0x436A40` and `0x436F60` are the two hooks above. The range check is not: the mod overwrote the stock
-  bytes `0x436AD1`-`0x436AF6` with its `jmp` and NOPs, so the PC's stock y window and blip limit are unknown. The stock arrow code at `0x436AF7` (`cmp ecx, -0x23; jl; cmp ecx, 0x24; jge`) uses the same x
-  window, -35..35.
+  bytes `0x436AD1`-`0x436AF6` with its `jmp` and NOPs, so the PC's stock y window and blip limit are unknown. The
+  stock arrow code at `0x436AF7` (`cmp ecx, -0x23; jl; cmp ecx, 0x24; jge`) uses the same x window, -35..35.
 - **The mod's extended mode.** With the mod's flags (`0x129C001`, `0x129E900`, `0x129C050`), y may reach -35..35 and
   the count 0x30 lines (24 blips). That uses the second half of the 48 line slots (F6).
 - **The lines.** Each blip takes the next two 16-byte line slots at record `+0x30 + 16*count`, and the count rises by
@@ -568,14 +569,80 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **The radar's draws.** The four radar `rand()` calls (F2, F3) run in the world update's car loops. They run whether
   the radar is shown or not: the visibility byte is read only by the HUD and the toggles (F9). They draw one number
   per frame for each pair of cars 400 or more apart in height. That depends on positions only, not on the view.
-- **The battle draw path.** No battle function both draws and reaches `rand()` through direct calls. The search took
-  every function that reaches `rand()` and every function that reaches the primitive submit `0x4967F4` (or the
-  low-level `0x4961B8`, `0x4963B4`, `0x4AD874`), and listed where the two trees meet lowest. They meet in a front-end
-  scene loop, in registry and renderer set-up code, and through one misread function boundary. None is in the battle
-  frame.
-- **The one draw-driven `rand()`.** The front-end scene loop `0x46A5FC` sets a camera (`0x494D34`, `0x494CDC`), runs
-  object callbacks and draws. Its callers include the title screen (`0x4780FC`, which loads `SHELLDB1\TITLE.TIM`). One
-  of its animation callbacks, `0x46AB34`, has a random mode:
+- **The battle scene walk.** The battle frame's scene walk `0x4A0E20`/`0x49F59C` is called every frame at `0x46C8E8`
+  through the mod's wrapper `0x12BDF00`, and again in the mod's second-view passes (`0xE195A1`, `0xE19D0B`), which
+  redraw the scene for camera 1 when the mod's flag `0x129C001` is set. It culls by camera depth and steps random
+  animations (`0x4A0B08` and `0x4A0B7C` call `rand()`), like the PS1's `animStepWeightedRandom`. In battle, the
+  catch-up loop `0x4A104B` steps the animations the walk skipped, so the count of draws per frame is probably the same
+  on every PC, but their order depends on what is visible.
+
+```
+0046c8dc  call 0xe12e00                       ; mod: calls the animation clock 0x4A0DD4
+0046c8e3  mov eax, dword ptr [0x4e7c68]
+0046c8e8  call 0x12bdf00                      ; mod: bumps counters, then jmp 0x4a0e20 (the scene walk)
+...
+004a0e6a  mov dword ptr [0x4e8440], eax       ; the walk's draw-distance limit, from [0x4E8444]
+004a0e6f  call 0x492c44                       ; the scene's root object, [0x9F7E38]
+004a0eba  call 0x49f59c                       ; walk its scene tree (+0x15C)
+...
+004a0434  jmp dword ptr cs:[eax*4 + 0x49f55c] ; (in the walk) switch on the node type
+0049f71c  call 0x4a043c                       ; type 0 (type 1 at 0x49F800): is the node in view?
+0049f744  mov dword ptr [eax + 0xa658c8], esi ; yes: add it to the visible list
+...
+004a047e  call 0x48cc14                       ; (in 0x4A043C) rotate the node's position into camera space
+004a0489  jmp 0x4a0492                        ; side tests: short jmps in this exe, so they never cull
+004a04e9  jmp 0xe105a0                        ; mod: skip the depth test if [0x510A84] = 3, else
+00e105ad  mov eax, dword ptr [0x4e8440]       ;   load the draw-distance limit
+004a04f8  cmp eax, ecx                        ; depth test
+004a04fa  jle 0x4a0507                        ; in view: return 1
+...
+0049feae  mov eax, dword ptr [0x4e844c]       ; type 3 (0x49FEA3), an animation: last frame's parity
+0049feb3  mov byte ptr [ecx + eax + 0x10], 0  ; clear its "stepped" flag
+0049feb8  mov eax, dword ptr [0xa81c38]       ; this frame's parity
+0049febd  cmp byte ptr [ecx + eax + 0x10], 0  ; stepped this frame already?
+0049feeb  call 0x4a0b08                       ; no: mode 2
+0049fef9  call 0x4a0b7c                       ;     mode 3
+0049ff03  mov byte ptr [edx + eax + 0x10], 1  ; stepped
+...
+004a0b2b  call 0x4899c2                       ; mode 2, once its timer passes the period: rand()
+004a0b36  idiv ecx                            ; frame = rand() % (frame count - 1)
+004a0bbf  call 0x4899c2                       ; mode 3: rand() % (1 + 2 + ... + (count - 1)), a weighted pick
+...
+004a1046  call 0x48e9a8                       ; emit the visible list (pilot 07's mesh emitter)
+004a104b  cmp dword ptr [0xa81e30], 0         ; in a battle?
+004a1070  mov edx, dword ptr [ebx + 0xa81c9c] ; then each registered animation
+004a1081  cmp byte ptr [edx + esi + 0x10], 0  ; not stepped by the walk this frame?
+004a10c9  call 0x4a0b08                       ; step it now (0x4A09F8, 0x4A0A78, 0x4A0B7C for the other modes)
+```
+
+- **The cull.** The walk starts from the scene's root object (`[0x9F7E38]`, its tree at `+0x15C`), whose matrices the
+  frame sets from camera 0 just before (`0x492ED4` at `0x46C86A`, from the camera data at `0xA03AEC` and `0xA03B04`;
+  the mod's second pass passes camera 1). In `0x4A043C` each node's position is rotated into camera space
+  (`0x48CC14`, a 3x3 fixed-point matrix times a vector) and its depth compared with the draw-distance limit
+  `[0x4E8440]`. In this exe the side tests end in short `jmp`s, so only the depth test culls, and it goes through the
+  mod's `0xE105A0`, which skips it when `[0x510A84]` is 3. The visible nodes go into a list at `0xA658C8` (at most
+  0x3E8, count `[0xA81C0C]`), which `0x48E9A8` emits (`0x4A1026`-`0x4A1046`).
+- **The animations.** Node type 3 (`0x49FEA3`) is an animation. Two flags at node `+0x10` and `+0x11`, picked by the
+  frame parity `[0xA81C38]`, mark it as stepped this frame. The animation clock `0x4A0DD4` sets that parity from the
+  frame counter `[0xA0364C]`, whose increment in the frame clock (`0x4931AE`) the mod moved into `0xE12DC0`. A stepper
+  adds the frame time `[0xA81C48]` to its timer (`+0xE`) and acts only when the timer passes its period (`+6`). Mode 2
+  (`0x4A0B08`) picks a random frame and mode 3 (`0x4A0B7C`) a weighted random one. The period helper `0x4A0C1C`,
+  which modes 0-2 call, also draws `rand()` for a random period when its range is wider than 1 (`0x4A0C3A`,
+  `0x4A0C6F`).
+- **Why the count is probably the same on every PC.** During a battle `[0xA81E30]` is 1 (set by `0x4A1494` at
+  `0x46C73D`, cleared by `0x4A1488` at `0x46CA4E`). After each walk, the loop at `0x4A104B`-`0x4A10F0` steps every
+  registered animation (`0xA81C9C`, count `[0xA81E2C]`) that the walk did not reach, with the same flags. So each
+  animation is stepped once per frame, seen or not, and a second walk in the same frame (the mod's second view) steps
+  none of them again.
+- **What still depends on the view.** The order: animations in view are stepped in walk order, the rest after them.
+  When a stepper's frame reaches a trigger value, it calls `0x4A0CCC` on a linked animation (`0x4A0B5B`-`0x4A0B6B`).
+  That can force the linked animation's step at once, random modes included, and reset its timer. So the order can
+  feed back into the count. The links were not traced further.
+- **Where it sits in the frame.** The walk (`0x46C8E8`) runs before the frame's world update (`0x46C8FF`, F2). A
+  difference in its draws would shift every `rand()` value the world update draws in that frame (AI, weapons, radar).
+- **A front-end draw-driven `rand()`.** The front-end scene loop `0x46A5FC` sets a camera (`0x494D34`, `0x494CDC`),
+  runs object callbacks and draws. Its callers include the title screen (`0x4780FC`, which loads
+  `SHELLDB1\TITLE.TIM`). One of its animation callbacks, `0x46AB34`, has a random mode:
 
 ```
 0046abe1  mov dl, byte ptr [esi + 7]          ; frame
@@ -588,8 +655,12 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 
   It is reached only through the callback table at `0x4E5790`, which only the front-end screens use
   (`0x47869F`-`0x485ABA`).
-- **Limits.** The search followed direct calls only. It did not cover calls through pointers (such as `0x46A5FC`'s
-  object callbacks) or the mod's own draw code, which handles much of the battle's drawing.
+- **Limits.** The first draw search, which missed the scene walk, counted as drawing only code that reaches the 2D
+  submits `0x4967F4`, `0x4961B8`, `0x4963B4` or `0x4AD874`, and built its call edges from `BEGTEXT` calls only. So it
+  could not see the 3D scene path (`0x4A0E20`, then `0x48E9A8`), or any stock call the mod redirects through a
+  wrapper, such as `0x46C8DC call 0xE12E00` (which calls the animation clock `0x4A0DD4`) and `0x46C8E8 call 0x12BDF00`
+  (which jumps to `0x4A0E20`). Calls through pointers (such as `0x46A5FC`'s object callbacks) and the rest of the
+  mod's own draw code are still not covered.
 
 ### F18. The HUD text-colour call does nothing
 
@@ -610,7 +681,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ```
 
 - **Why it matches.** OpenTM2 calls the PS1's `fontSetColor` at `0x80114284` with exactly these arguments: font 2 and
-  (36, 150, 36), "the HUD's green" (`fixes.c:6039`; `hud_styles.c:208`). The PC's HUD function calls `0x452D28` with
+  (36, 150, 36), "the HUD's green" (`fixes.c:6039`; `hud_styles.c:208`, where the font is a variable set to 2 at
+  `:203`). The PC's HUD function calls `0x452D28` with
   the same arguments in Watcom's argument registers (`0x434891`, `0x434A0F`, `0x434C0B`; font 4 at `0x435830`,
   `0x435E2F`).
 - **The other ten callers** are outside the HUD. Six ask for orange, R 255 and G 161 (`0x47A81D`, `0x47C288`,
@@ -618,8 +690,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   notes that `menuTextInit` sets (255, 161, 0) (`fixes.c:259-261`), a second independent match. Three ask for
   (115, 25, 8) with fonts 6, 2 and 0 (`0x475EF1`, `0x475F0A`, `0x475F20`). `0x46CD03` asks for the HUD green with
   font 6.
-- **It is stock.** There is no room for a body: the next function's jump table starts 4 bytes later. The function
-  before it falls into the same `ret`, so patching `0x452D28` itself would also break that function.
+- **It looks stock.** This is an inference from the layout (no stock exe was compared): there is no room for a body,
+  because the next function's jump table starts 4 bytes later. The function before it falls into the same `ret`, so
+  patching `0x452D28` itself would also break that function.
 
 ### F19. The font palette and the per-font colour index (lead)
 
@@ -630,7 +703,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 00452a9f  mov ebx, 0xb8                       ; (252, 144, 184): B
 00452aa4  mov edx, 0x90                       ; G
 00452aa9  mov eax, 0xfc                       ; R
-00452aae  call 0x496590                       ; RGB -> RGB555 or RGB565 (by [0xA2DBA5])
+00452aae  call 0x496590                       ; RGB -> RGB555 if [0xA2DBA5] = 0, RGB565 if 1, else 0
 00452ab8  mov word ptr [0x5027c4], ax         ; entry 230
 ...                                           ; entries 230-255: 231 (255, 255, 0), 232 and 255 black,
                                               ; 233 (0, 252, 0), 234 (0, 0, 252), 250 (100, 255, 100), the rest pink
@@ -649,8 +722,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **The defaults point at placeholders.** Every default index (237, 238, 240, 245, 246, 249) falls on a palette entry
   that set-up fills with the same pink (252, 144, 184), the filler of entries 235-249 and 251-254.
 - **Why it is only a lead.** The relocation index lists 13 references to `0x502818`-`0x50281F`, and all 13 are writes
-  (the set-up and `0x452D48`). The mod's code does not touch it. So the per-font colour index is never read, and the
-  palette entries 230-255 are the only colour data found for text.
+  (the set-up and `0x452D48`). The mod's code does not touch it. So no direct read of the per-font colour index was
+  found (a read through a computed address is not excluded), and the palette entries 230-255 are the only colour data
+  found for text.
 - **Where text is drawn.** The text functions at `0x4519F0`-`0x452850` read each font through a pointer table at
   `0x5027F8` (font x 4, 40 references). The HUD's print call is `0x45222C` (font in `EAX`, x in `EDX`, y in `EBX`).
 
@@ -666,10 +740,17 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   difference.
 - **`0x4E685C`.** It is tested before the radar and before the weapon list (`0x4347D6`, `0x434F43`); its meaning is
   unknown.
-- **`rand()` in drawing reached through pointers or the mod.** The draw-path search used direct calls only (F17).
+- **`rand()` in drawing reached through pointers or the mod.** The first draw-path search used direct `BEGTEXT` calls
+  and counted only the 2D submit functions (`0x4967F4`, `0x4961B8`, `0x4963B4`, `0x4AD874`) as drawing. It missed
+  the 3D scene walk, which the battle frame reaches only through the mod's wrapper (`0x46C8E8 call 0x12BDF00`, then
+  `jmp 0x4A0E20`), and which steps random animations (F17). Other calls through pointers and the rest of the mod's
+  draw code were not searched.
+- **Whether animation triggers change the per-frame count.** A stepper can force a linked animation's step through
+  `0x4A0CCC` (F17), so the walk's order could change how many `rand()` values a frame draws. The registered list
+  (`0xA81C9C`, count `[0xA81E2C]`) and its links (`+0x1C`) were not traced.
 - **Whether the network game shares the seed.** The three `srand()` calls take the clock with no network test nearby
   (`0x457574`, `0x457780`, `0x457C99`). Nothing was found that sends a seed. The stock netcode was not traced.
-- **Text colour on the PC.** No reader was found for the per-font colour index (F19). How the HUD's text gets its
+- **Text colour on the PC.** No direct reader was found for the per-font colour index (F19). How the HUD's text gets its
   colour (the font image's own colours through the palette?) needs a screenshot.
 - **A stock 1997 exe was not available.** Every "stock" claim rests on the code layout (compiler-shaped code, no
   jumps into the mod's sections in the range). It must be rechecked on a stock exe.
@@ -679,15 +760,17 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **N5, radar colours.**
   - **Blip colours by type.** Patch the immediates of each case (F5), or replace the switch at `0x436CB1` with a mod
     table. The mod's own radar copies the line colour (`0xE1FC7B`), so one change covers both radars.
-  - **Box and frame colours.** Patch the immediates at `0x4368B1` (box G), `0x4368BF` (box R), `0x4368CD` (box B),
-    `0x4368CF` (frame R and B) and `0x4368DD` (frame G). Or write record `+4..+6` and `+0x1C..+0x1E` after the init,
-    from the mod's pre-init wrapper `0xE1E980`, which already runs first.
+  - **Box and frame colours.** Patch the immediate bytes at `0x4368B2` (box G), `0x4368C0` (box R), `0x4368CE`
+    (box B), `0x4368D0` (frame R and B) and `0x4368DE` (frame G): each is the second byte of the two-byte `mov r8, imm8`
+    that starts one byte earlier (`b1 26`, `b6 11`, `b5 05`, `b0 24`, `b4 96`). Or write record `+4..+6` and
+    `+0x1C..+0x1E` after the init, from the mod's pre-init wrapper `0xE1E980`, which already runs first.
   - **A frame.** Showing one needs a submit of record `+0x18` (F8). Its corners are set only in split mode 0, which is
     always the case.
   - **Dark Tooth's blip** is black on a dark box: give it a visible colour.
   - **Settings preview.** Reuse OpenTM2's preview colours (box (17, 38, 5), frame green) as the defaults.
 - **F4, view 4 online.**
-  - **The cause.** If "freeze" means the picture stops following the car, the cause is the stock test at `0x43CDF8`.
+  - **The likely cause.** If "freeze" means the picture stops following the car, the most likely cause is the test at
+    `0x43CDF8` (stock by its layout). It stays a hypothesis until the two-PC check in Next steps.
   - **The fix.** Remove the 6-byte `jne` at `0x43CDFF` (`0F 85 5C 0C 00 00`), or let the mod's camera entry send
     view 4 to the chase-camera code online.
   - **Workarounds.** Map view 4 to view 1 in the mod's cycle tables (`0xE102C0`, `0xE102D0`) during network games:
@@ -696,13 +779,21 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   - **If the whole game hangs** instead, this test is still the first thing to rule out, then the sync and driver
     hypotheses in the subsystem notes.
 - **N12, online stability.**
-  - **The draw-coupling hypothesis is weakened.** The "far camera draws more, so it draws different random numbers and
-    updates different AI" idea does not hold for the stock PC code: the AI gate ignores the camera (F16), and no battle
-    draw path reaches `rand()` (F17).
+  - **The draw coupling exists in the code, but probably not in the count.** The "far camera draws more, so it draws
+    different random numbers" idea has a real path on the PC: the battle scene walk culls by camera depth and steps
+    random animations before the world update (F17). The catch-up loop `0x4A104B` steps the animations the walk
+    skipped, so the number of draws per frame is probably the same on every PC; their order is not, and chained
+    animation triggers could feed the order back into the count. The other half of the idea does not hold: the AI gate
+    ignores the camera, so the view cannot change which computer cars update (F16).
   - **The real exposure is the shared generator.** `rand()` is one generator for about 400 call sites, reseeded from
     the clock at each battle start (F1). The radar alone draws a position-dependent number of values each frame (F2,
     F3). Any lockstep design needs one seed for both PCs and identical car positions.
   - **What to log.** For state hashes, log the seed at `[0xC85BC0] + 0xC` (to confirm) and the radar count `+0x360`.
+    A debug build that counts the `rand()` calls made inside the scene walk each frame would show directly whether
+    view 1 and view 4 draw different numbers of values.
+  - **If they do,** give the animations a random stream of their own, as OpenTM2 did in its port
+    (`docs/HYBRID.md:220-223`: "the animators draw from a stream of their own"), or step them all in registration
+    order, outside the walk.
 - **D2, HUD and menu text.**
   - **Text is never tinted per call on the PC** (F18). To colour text, point the 15 five-byte `call 0x452D28`
     instructions at a mod function that stores the colour, and apply it where the font is drawn (`0x45222C` and the
@@ -736,7 +827,13 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
   (the `rand()` seed), and check the function pointer `0x4E89C4` still holds `0x4BC7DA`. Expect different seeds.
 - [ ] In game (read only): read the font colour bytes `0x502818`-`0x50281F` (expect `ED F6 F0 F5 F5 F9 EE`, then font
   7's) and take a screenshot of the HUD numbers: are they green, or the font's own colour?
+- [ ] In game (read only), with one local player: in a battle, read the scene walk's visible-node count `0xA81C0C` in
+  view 1 and in view 4, and at two draw-distance settings; it should change with the view (F17's cull). Also read
+  `0xA81E30` (expect 1 in a battle, 0 in the menus) and the registered animation count `0xA81E2C`.
 - [ ] On a stock 1997 exe: recheck `0x43CDF8`-`0x43CE04`, `0x45916F`-`0x45918C`, `0x452D28`, and the radar's
-  end-of-draw reset (`0x4367C5` should read `89 90 A8 AD 4F 00` there).
+  end-of-draw reset (`0x4367C5` should read `89 90 A8 AD 4F 00` there). Also read the stock range check at
+  `0x436AD1`-`0x436AF6` (the stock y window and blip limit, F4) and the side tests in `0x4A043C` (F17).
 - [ ] Desk: trace the mod's own radar (`0xE1FA0E`) for a frame submit, and the stock netcode for a shared seed.
+- [ ] Desk: follow the animation links (`+0x1C`, `0x4A0CCC`) over the registered list (`0xA81C9C`, count
+  `[0xA81E2C]`) to see whether the walk's order can change a frame's `rand()` count (F17).
 - [ ] Desk: add the verified rows (F2, F4-F8, F13, F14, F18) to the address map in the [README](README.md).

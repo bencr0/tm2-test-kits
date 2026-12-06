@@ -2,14 +2,16 @@
 
 **Verdict: the PC exe keeps the PlayStation's draw order almost unchanged, so the car-flicker cause carries over
 exactly. The near-polygon cutting does not carry over, and the Direct3D path already has real per-vertex depth that
-is never used.** The PC sorts every polygon into one of 4096 ordering-table slots. There are two tables, swapped each
-frame. The slot comes from the polygon's deepest view-space z, after the mesh entry's shift (`+0x10` of a 32-byte
+is never used.** The PC sorts every polygon into one of 4096 ordering-table slots. There are two tables, but a
+battle uses only the first; only the front-end scene loop alternates between them. The slot comes from the polygon's
+deepest view-space z, after the mesh entry's shift (`+0x10` of a 32-byte
 entry), through the same piecewise slot formula that OpenTM2 documents, constant for constant (`0x48F798`). The
 Direct3D path draws the table from slot 4095 down to slot 0 (painter's order). Inside one slot, the last primitive
 added is drawn first. So two car parts whose deepest corners fall into the same slot swap order as the car turns,
-which is the PS1's car flicker (D11). The PC does not cut near polygons at screen-space midpoints. It clips every
-polygon in 3D, in floating point, against a near plane at z = 0.1, four side planes and an optional far plane
-(`0x48F59C`). So the tunnel seam (D1) is not a T-junction made by near cutting. Each Direct3D vertex gets
+which is the PS1's car flicker (D11). The PC does not cut near polygons at screen-space midpoints. It drops a
+polygon whose largest z is 1.0 or less, and clips the rest in 3D, in floating point, against a near plane at z = 0.1,
+four side planes and an optional far plane (`0x48F59C`). So the tunnel seam (D1) is not a T-junction made by near
+cutting, but near holes are still possible. Each Direct3D vertex gets
 `sz` = view z and `rhw` = 1/z (`0x491511`, `0x49156A`), but no Z-buffer surface is ever created, and the Z render
 states are set to off (`ZENABLE` 0, `ZWRITEENABLE` 0, `ZFUNC` 4). The PS1 caps were not found in the PC exe: no
 280-entry limit, no 0x17CF0-byte buffer and no 4800 far value. The PC has its own far plane, set by the graphics
