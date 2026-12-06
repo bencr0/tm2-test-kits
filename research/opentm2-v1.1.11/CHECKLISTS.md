@@ -75,15 +75,15 @@ flowchart TD
 | G.1 guards, G.2 diagnostics, G.3 test cheats | yes | nothing |
 | H.1 kit audit, H.3 licences, I.1 Session B | yes | nothing |
 | A.4 verification reader, then the reads in B.1, C.2, D.1, E.1, F.1, K.1 | yes, on the owner's PC | the test lock |
-| B.2 OPPONENT AI fix | after B.1's first read | nothing else |
+| B.2 OPPONENT AI fix | after its first step, a count read in game | A.4 |
 | C.1 level study | yes, on the owner's PC | nothing (the files stay local) |
 | E.2 car flicker, E.3 seam tests | the static steps, yes | A.4 for their reads |
 | C.3 prototype levels | no | C.1, C.2, OD24 |
-| G.4 deterministic test mode | no | G.1, OD23 |
+| G.4 deterministic test mode | no | G.1, OD23, A.5 target 8 (the input read) |
 | A.2 decomp survey | no | OD3 |
 | A.3 stock-exe recheck | no | OD20 |
 | A.8 file tools, the texture catalogue in E.4 | no | OD6 |
-| H.2 patch kits, then I.2 the message | no | OD9, then OD10 |
+| H.2 patch kits, then I.2 the message | no | OD9, OD20 and H.1, then OD10 |
 | J.1 hands-on evening | no | OD4, OD5 |
 | All of L | no | OD12 |
 
@@ -122,7 +122,7 @@ flowchart TD
 | Term | Meaning |
 |---|---|
 | Pilot | A desk check that looked for OpenTM2's PlayStation facts in the PC exe ([rosetta/](rosetta/README.md)); cited as pilot 01-09 and their findings F1, F2 ... |
-| Decomp | TM2-Decomp, the OpenTM2 author's C rewrite of the PlayStation game, which compiles back to the original bytes. OpenTM2's release build uses it. It is not in the archives. |
+| Decomp | TM2-Decomp, the OpenTM2 author's C rewrite of the PlayStation game, which compiles back to the original bytes for 1947 of its 1948 functions. OpenTM2's release build uses it. It is not in the archives. |
 | Hook, code cave, immediate | A hook redirects code into the mod's own code; a code cave is spare space for that code; an immediate is a number written inside an instruction. |
 | Base car | A stock car whose stats, special and sounds an added car borrows. The mod and OpenTM2 both add cars this way. |
 | ORIGINAL row | The mod's rule: every change sits behind an in-game option whose ORIGINAL setting restores today's behaviour exactly. |
@@ -139,8 +139,10 @@ flowchart TD
 
 - **A Rosetta step in every spec.** Before a build relies on an OpenTM2 or decomp fact, find it in the PC exe, prove
   it from the instructions, and confirm it with a read in game ([method](rosetta/README.md#method)). Addresses never
-  transfer from the PlayStation; data layouts and constants usually do, and time values triple (the PC counts 60 Hz
-  ticks, three per PlayStation frame).
+  transfer from the PlayStation; data layouts and constants usually do. Check each time value: the special recharge
+  counts 60 Hz ticks, three times OpenTM2's number; the mood times and the 300-tick freeze, already in ticks, keep
+  theirs; projectile life, bullet life, the gun cooldown and the Los Angeles quake time count PC frames
+  ([GAME_KNOWLEDGE](GAME_KNOWLEDGE.md) section 2).
 - **The build chain stays as it is:** spec, build twice, two reviews, scripted game test, release. Roadmap [F8] keeps
   these rules; [G.1](#g1-guards-for-the-test-rules-f8) adds guards.
 - **ORIGINAL on every row.** Visual rows stay local online. Rules that change the game must be the same on both PCs
@@ -313,7 +315,7 @@ Needs: the owner's PC with the test kit. Effort: S per scenario set.
 - [ ] Add a read-only reader to the kit: for each scenario, a named list of addresses and types, sampled at set frames,
       written to a CSV next to the screenshots. It never writes game memory.
 - [ ] Run the shared reads first:
-  - [ ] the settings block `0x624EA8`-`0x624ECA` in the menu and in a match (mode `+0`, humans `+1`, opponents `+2`,
+  - [ ] the settings block `0x624EA8`-`0x624ED0` in the menu and in a match (mode `+0`, humans `+1`, opponents `+2`,
         level `+0x1F`, difficulty `+0x28`);
   - [ ] the record arrays: players from `0x5030A8` (`0x898` apart), computer cars from `0xE2110C` (`0x880` apart),
         the counts `0x5075E0` and `0x50C2B0`;
@@ -454,13 +456,13 @@ the H02 deliverable.
 
 ### B.2 OPPONENT AI rows that really stop the AI (N4)
 
-Needs: B.1's first read below. Effort: S (one build and the scripted check).
+Needs: A.4, for the count read that comes first below. Effort: S (one build and the scripted check).
 
 What is known ([pilot 02](rosetta/02-ai-and-difficulty.md) F15): every row except INFIGHTING acts only when the mod's
 mode byte `[0xE127C4]` is 3 and the settings mode `[0x624EA8]` is 1 (the 17-byte predicate at `0xE1769A`). In exactly
-that set-up the mod's opponent-cap tail `0xE12E5A` writes 0 to the opponents byte `[0x624EAA]`, and setting the mod's
-mode byte to 3 also picks lab level 9. FREEZE ALL is the only row that skips the whole update (the call at
-`0x4591B2`); NO ATTACKING and NO DRIVING leave paths open.
+that set-up the mod's opponent-cap tail `0xE12E5A` writes 0 to the opponents byte `[0x624EAA]` (pilots 06 F13 and 08
+F12), and setting the mod's mode byte to 3 also picks lab level 9 (`0xE12A8C`-`0xE12A95`, [N4]). FREEZE ALL is the
+only row that skips the whole update (the call at `0x4591B2`); NO ATTACKING and NO DRIVING leave paths open.
 
 - [ ] (in game) Read the computer-car count `[0x50C2B0]` with the mod's mode at 3 in a tournament (settings mode 1).
       A 0 makes the predicate's sense the main bug.
@@ -639,7 +641,8 @@ own count byte at `+0x1790`.
 - [ ] Write a generator for a flat test route on Holland's ground in pilot 04's F8 layout, re-implementing OpenTM2's
       method (`tools/routes/cyburbia.py`, `tools/routes/roof_tops.py`; credited): 58 points and 8 surfaces, or first
       make the mod's counts come from the files or an INI, as OpenTM2's `arena.ini` does.
-- [ ] Keep Holland's start list valid: points 0-47 must be safe places, so a route needs at least 48 points.
+- [ ] Keep Holland's start list valid: its 15 start points (point numbers up to 47) must be safe places, so a route
+      needs at least 48 points.
 - [ ] Pad the files to 3360, 6036 and 6300 bytes (the loaders copy the full size from a shared buffer), check them with
       `terrain_dump.py`, and load them as `LAB1`.
 - [ ] Port OpenTM2's trip simulator with both tie-break variants; every point-to-point trip must arrive for moods 0
@@ -761,8 +764,10 @@ Needs: D.1, D.2; files from D.4. Effort: M per car.
 - [ ] Plan the roster around one car per base per match: the same-car test `0xE117C0` rejects a second car on the
       same base on the local paths. Check the network car picks. The owner picks each car's base and modes (OD15).
 - [ ] Before each new batch of cars, read the texture totals in a full match (D.5).
-- [ ] TM1 cars (F5) are base-car extended cars too. Darkside and Crimson Fury already sit in car slots 0 and 7, with
-      their own `DS` and `CF` files on Hammerhead's and Roadkill's stats.
+- [ ] TM1 cars (F5) should enter as base-car extended cars too ([F5]'s next steps). Darkside and Crimson Fury are not
+      extended cars: they already sit in stock car slots 0 and 7, in place of Hammerhead and Roadkill, with their own
+      `DS` and `CF` files on those cars' stats; Hammerhead and Roadkill come back as extended cars 26 and 28 (pilot 06
+      F21).
 
 **Done when (in game):** the car appears in the modes its roster bits allow, plays a full match against stock cars,
 shows its own picture and name, and keeps the texture totals inside D.5's limits.
@@ -870,8 +875,9 @@ Needs: A.4. Effort: S per item.
       the mod's own CRT code.
 - [ ] Hide the 200% TEXT SIZE option, or lock it with a one-line reason; keep AUTO (D6). OpenTM2's HUD size stops at
       150% (`src/settings.c:132-134`).
-- [ ] Random names (D5): check each name on the owner's list against the game's limits: 16 letters on its screens, 15
-      on the target panel (`docs/MODDING.md:119-121`).
+- [ ] Random names (D5): check each name on the owner's list where the PC's font draws it. OpenTM2 gives the
+      PlayStation game's limits, 16 letters on its screens and 15 on the target panel (`docs/MODDING.md:119-121`);
+      confirm them on the PC screens first.
 
 **Done when:** screenshot checks show each row's effect, ORIGINAL screenshots equal today's pixel for pixel (G.6), and
 both radars show the chosen colours.
@@ -975,7 +981,7 @@ What exists ([pilot 07](rosetta/07-draw-order-and-depth.md) F2, F3, F13): every 
 - [ ] Stage 2, everything (needs OD26), by OpenTM2's rules (`docs/RENDER_PLAN.md:298-315`): see-through polygons
       test but do not write; additive effects never write; the sky, backdrops and packets without depth (codes other
       than `0x80`) are drawn in order without the test; a small push per slot keeps decals on their walls (a quarter
-      depth unit, `src/runtime/gpu.c:387-392`); shadows get a small pull toward the eye.
+      depth unit, `src/runtime/gpu.c:387-392`); shadows get a small pull toward the eye (`src/runtime/gpu.c:350-362`).
 - [ ] Draw the HUD and the constant-depth 2D after the 3D, or without the depth test.
 - [ ] Test with and without the dgVoodoo2 wrapper the owner plays through.
 
@@ -1108,7 +1114,7 @@ Needs: F.2's view-4 log. Effort: S and one two-PC check.
 
 ### F.4 Fullscreen Alt-Tab online (F3)
 
-Needs: F.2. Effort: S for the advice; the real fix stays M or more.
+Needs: F.2. Effort: S for the advice; the real fix is unchanged by OpenTM2 and not estimated here.
 
 - [ ] Recommend the window build's DESKTOP FILL for online play: it looks fullscreen but is a window, the case x96d
       already fixed. Say so in the kit's start-here file.
@@ -1630,7 +1636,7 @@ Needs: B.6 (the metrics schema) for the tracker; nothing for the rest. Effort: S
 
 - [ ] A stats tracker outside the exe: the watcher's read-only memory reads, B.6's match schema, and a per-player file
       of kills, deaths, kills per weapon and feats (OpenTM2 keeps 12 counters, 35 flags and 49 stats,
-      `src/profile/feats.h:11-60`).
+      `src/profile/feats.h:11-78`).
 - [ ] Rumble for hits, wrecks and weapon fire from an outside helper: OpenTM2's `rumble.c` only reads the game
       (`src/vplus/rumble.c:56-156`), so a helper can do the same.
 - [ ] A training mode from existing rows: GOD MODE, the OPPONENT AI rows (B.2) and G.3's cheats, plus damage numbers if
