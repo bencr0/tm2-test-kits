@@ -5,7 +5,7 @@
 
 ## Summary
 
-This slice is OpenTM2's "play the game differently" layer. No new mode is a new game code path: every Challenge Match, Survival run and custom or Versus tournament stage runs inside the game's own challenge mode (session mode 3), reshaped by about 30 wrapped PS1 functions (`wrap:` entries in `src/overrides.json`): round end, enemy counts, AI targets, weapons, pickups, energy attacks, HUD messages, radar and the car load. The UI primitives (`draw.c`, `text.c`, `gamefont.c`) are small, clean C on SDL3 and stb_truetype; `gamefont.c` re-implements the game's `fontPrint`, documenting the battle font format and tint rule. `four.c` and `humans.c` show what 3-4 player split screen costs: four human records, extra view-mode rows, frame records and order tables, copied HUD and radar records, per-player pad tables and sound instances. Photo mode and the podium share one technique: copy the guest machine, re-render the frozen world from a custom camera, restore the copy. What ships is mature (dated playtests, scripted scenarios), but 16 cars, texture banks, Dark Tooth on any arena, posed podium cars and the per-human input path need the decomp "hybrid" build and decomp docs missing from this archive. For the TM2 PC mod the value is mostly knowledge (PS1 addresses, offsets, constants, assets, per-arena limits as anchors for a PS1-to-PC map), portable techniques (outlined text, font tint, CLUT recolour, re-render camera, input timing) and a blueprint for modes the PC game lacks; code reuse is small.
+This slice is OpenTM2's "play the game differently" layer. No new mode is a new game code path: every Challenge Match, Survival run and custom or Versus tournament stage runs inside the game's challenge mode (session mode 3), reshaped by about 30 wrapped PS1 functions (`wrap:` entries in `src/overrides.json`) covering round end, enemy counts, AI targets, weapons, pickups, energy attacks, HUD messages, radar and the car load. The UI primitives (`draw.c`, `text.c`, `gamefont.c`) are small C on SDL3 and stb_truetype; `gamefont.c` re-implements the game's `fontPrint`, documenting the battle font format and tint rule. `four.c` shows what 3-4 player split screen costs: extra human records, view-mode rows, frame records, order tables, HUD and radar copies, pad tables and sound instances. Photo mode and the podium share one technique: copy the guest machine, re-render the frozen world from a custom camera, restore. Shipped features are mature (dated playtests, scripted scenarios), but 16 cars, texture banks, posed podium cars and per-human input need the decomp "hybrid" build, whose docs are missing here. For the TM2 PC mod the value is knowledge (PS1 anchors for a PS1-to-PC map, per-arena limits), portable techniques (outlined text, font tint, CLUT recolour, re-render camera, input timing) and a blueprint for modes the PC game lacks; code reuse is small.
 
 ## Files
 
@@ -13,7 +13,7 @@ This slice is OpenTM2's "play the game differently" layer. No new mode is a new 
 |---|---|---|
 | src/ui/ui.h | 22 | Options entry points: `ui_vblank` (F1 or guide/touchpad opens the pages), `ui_shot` (page to BMP), `ui_battle_live`, `ui_survival` |
 | src/ui/draw.h | 63 | `Image` (RGB888) and `TextColor` types; picture and text API |
-| src/ui/draw.c | 223 | BMP/PNG load (SDL3), bilinear scale, colour-keyed sprite blend, rotated quad, fill, gradient darken, cheap blur, BMP writer |
+| src/ui/draw.c | 223 | BMP/PNG load, bilinear scale, colour-keyed blend, rotation, fill, darken, blur, BMP writer |
 | src/ui/text.c | 369 | Menu lettering: Flexure signed-distance atlas or Averia (stb_truetype); outline, drop shadow, gradient fill |
 | src/ui/gamefont.h / .c | 15 / 136 | The game's in-battle fonts (UAFONT1.TIM) drawn at window resolution, tinted texel x colour / 128 |
 | src/ui/menu_fiber.h / .c | 8 / 60 | Windows-fiber coroutine: the Options pages beside a running online match |
@@ -101,8 +101,7 @@ Online nobody pauses, so the Options loop runs on a Windows fiber (`CreateFiberE
 | Menu lettering | Flexure/Averia, outline, shadow, gradient | text.c:273-354 | shipped |
 | Battle font on PC screens | fontPrint rules, tint /128 | gamefont.c:86-136 | shipped |
 | Online Options coroutine | pages beside a live match | menu_fiber.c | shipped (Windows only) |
-| Photo mode + rewind | free camera over a frozen battle, 30 s timeline, BMP and shutter | photo.c:406-529 | shipped |
-| Spectator freecam | photo camera while the battle runs | photo.c:353-384 | shipped |
+| Photo mode, rewind, spectator freecam | free camera over a frozen (or running) battle, 30 s timeline, BMP | photo.c:353-529 | shipped |
 | 3-4 player split screen | quarter/half views, HUDs, radars, pads, sound | four.c:356-853 | shipped |
 | Up to 16 humans | human records 3-16 (online) | four.c:1-8, cars.h:12 | shipped (hybrid) |
 | Per-human input path | Standard-table translation, analog steer/throttle, armed codes | humans.c | shipped (hybrid) |
@@ -126,7 +125,7 @@ PS1 retail addresses (SCUS-94306) unless noted: anchors for a PS1-to-PC map, not
 
 - Session settings `0x8016475C`: `+0` mode (2 co-op tournament, 3 challenge, 4 two-player Deathmatch; 0-1 undocumented), `+4` humans, `+5` opponents, `+8/+9` players 1-2 cars, `+24` level (`four.c:21, 64-68, 117, 141`; `podium.c:90`). settingsGetOpponentCar `0x8013783C` (`four.c:171`).
 - humanCars `0x80187B10`, `0x814` a record (retail holds 2): `+0x90` type, `+0x14C` stats, `+0x1F0` HP, `+0x6FC` x/y/z, `+0x710` heading 0..4095, `+0xD9..+0xDB` view hotkeys, `+0xF0` move-code armed (`cars.h:23`; `photo.c:415-417`; `four.c:660-716`; `humans.c:276`).
-- aiCars `0x80188B5C`, 9 x `0x854`: `+0x30` type, `+0x6C` destroyed, `+0x4FC` stats, `+0x5A0` HP, `+0x73C` position (`cars.h:24`; `four.c:838-851`). aiCarObjects `0x80188B38`, humanCarObjects `0x80180FEC`, object `+8` visible (`podium.c:218-221`).
+- aiCars `0x80188B5C`, 9 x `0x854`: `+0x30` type, `+0x6C` destroyed, `+0x4FC` stats, `+0x5A0` HP, `+0x73C` position (`cars.h:24, 38`; `four.c:838-851`). aiCarObjects `0x80188B38`, humanCarObjects `0x80180FEC`, object `+8` visible (`podium.c:218-221`).
 - Stats block: `+0x42` ride height, `+0x46` roof, `+0x48` wheel track, `+0x4E/+0x50` front/rear axle (`podium.c:206-212`).
 - humanCarTotal `0x80181014`, aiCarTotal `0x8018101C`, gameMode `0x80180FC4` (`humans.c:22`; `four.c:839`).
 - Views: view-mode table `0x8017EC44`, `0x60` a row (row 1 full, 2 top half, 5 left half); frame records in `0x80` pairs at `0x8018118C` (view 1), `0x8018128C` (view 2), `0x8018138C/0x8018140C` (mirror): `+0` order table, `+0x10` DRAWENV, `+0x6C` DISPENV (`four.c:369-397`; `photo.c:105-133`).
