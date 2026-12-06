@@ -14,8 +14,9 @@ later sessions can work from. The survey has five parts:
 2. **The port switches.** Every `TM2_PORT_*` define (a compile-time switch in the decomp's C) and every numbered
    "decomp request" (a change OpenTM2 asked the decomp to make), with its status.
 3. **What a build needs.** The game files, toolchain and time a decomp build takes. Record it only; do not build.
-4. **A map of PSY-Z.** PSY-Z is the PlayStation-SDK replacement OpenTM2 draws and plays sound through. Record its
-   layout and licence, the files OpenTM2's 33 patches change, and the roadmap topics they inform.
+4. **A map of PSY-Z.** PSY-Z is the library that gives OpenTM2 its PlayStation-style GPU renderer, window and sound
+   chip on SDL3 (`CMakeLists.txt:20-21`). Record its layout and licence, the files OpenTM2's 33 patches change, and
+   the roadmap topics they inform.
 5. **Answers.** The questions the rosetta pilots left open that only the decomp can settle (list in the checklist),
    each answered with a decomp `path:line`, or marked "not in the decomp".
 

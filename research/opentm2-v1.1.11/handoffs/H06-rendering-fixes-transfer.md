@@ -32,6 +32,8 @@ The output is a decision table with evidence, test-build specs for Session A, an
 - **`D3DTLVERTEX`:** the DirectX 5 vertex the PC exe sends. It has screen x and y, a depth `sz`, and `rhw` (1 divided
   by the view depth), plus colour and texture coordinates (`tu`, `tv`).
 - **Render state:** a Direct3D switch set before drawing, such as "depth test on" or the blend factors.
+- **ReShade:** a tool that adds screen effects on top of a game's finished picture. The owner runs it on top of
+  dgVoodoo2, which turns the game's DirectX 5 calls into Direct3D 11.
 - **Texel:** one pixel of a texture. **Bilinear filtering** blends the four nearest texels, so a texture edge can pick
   up colour from outside the intended area unless the coordinates are pulled in by half a texel (a **half-texel
   inset**).
@@ -248,4 +250,3 @@ finer slots. On the PC the shift also scales the near and far planes, so scale t
   ("from OpenTM2 by Tokatta007, MIT") when quoting its code.
 
 ## Progress log
-

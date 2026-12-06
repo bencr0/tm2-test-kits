@@ -19,6 +19,7 @@ the 1997 PC exe.** Concretely:
 **OpenTM2's tests rest on one property: the same inputs give the same game, frame for frame.** It then records a hash
 of the game state at every frame, so a failing run names the first frame and the data that differ. Terms used below:
 
+- **VBlank:** one screen refresh, 60 a second. The PlayStation game counts time in them and steps once every 3.
 - **Deterministic:** the same build, settings and inputs always produce the same game states.
 - **Fixed time step:** every game frame advances the game clock by the same amount, whatever the PC's speed.
 - **State hash:** a checksum (here FNV-1a, a simple fast hash) of chosen game memory, logged every frame.
@@ -216,4 +217,3 @@ A rough guess for planning: 20-60 minutes saved per build on average, most of it
 - **Credit OpenTM2** ("from OpenTM2 by Tokatta007, MIT") if any of its harness code is ported.
 
 ## Progress log
-

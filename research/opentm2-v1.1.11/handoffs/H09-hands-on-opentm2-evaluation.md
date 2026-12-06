@@ -31,6 +31,8 @@ PC mod's tuned stack. Some terms:
 - **First-run setup** builds OpenTM2's menu pictures from the player's own discs; nothing from the discs is shipped.
 - **Vanilla Plus** is OpenTM2's set of 51 switchable fixes and balance rules, with an "Original" preset.
 - **Rollback netcode** keeps online play smooth by running ahead on guessed inputs and correcting late ones.
+- **dgVoodoo2 and ReShade** are the mod's outside picture stack: dgVoodoo2 runs the 1997 game's DirectX 5 graphics
+  through modern Direct3D at a higher resolution, and ReShade adds screen effects on top.
 
 **What it offers, by area** (details in the [evaluation](../EVALUATION.md) and [feature gaps](../FEATURE_GAPS.md)):
 
@@ -212,4 +214,3 @@ that hide behind walls, and the DEBUG pages ([FEATURE_GAPS](../FEATURE_GAPS.md) 
   screenshot uploads.
 
 ## Progress log
-

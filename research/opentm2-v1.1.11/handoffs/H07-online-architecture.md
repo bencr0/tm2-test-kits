@@ -23,6 +23,8 @@ pending two-PC rows of builds x96d-x96p (N12, D4).
 **OpenTM2 has a finished, modern online stack, and a precise list of what makes this game's simulation drift between
 machines.** Its code cannot go into the 1997 exe, but its design and its lessons can. Terms used below:
 
+- **DirectPlay:** Microsoft's networking library of the 1990s, which the 1997 game uses for online play. Its
+  **keepalive** option drops a player who stops answering.
 - **Lockstep:** every PC runs a step only when it has every player's input for that step.
 - **Rollback:** every PC runs ahead on guessed inputs and re-runs the last steps when a guess was wrong. It needs a game
   state that can be saved and re-run many times a second.
@@ -235,4 +237,3 @@ relay for DirectPlay would need a network shim (XL, [note 13](../subsystems/13-m
 - **Credit OpenTM2** ("from OpenTM2 by Tokatta007, MIT") if any of its code or formats are quoted or ported.
 
 ## Progress log
-

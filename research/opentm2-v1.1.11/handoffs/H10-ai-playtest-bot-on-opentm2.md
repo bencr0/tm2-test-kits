@@ -19,6 +19,8 @@ keep it honest.
 match without a person.** The PC kit can only do this slowly and with focus on the game window. Some terms:
 
 - **Deterministic:** the same build, settings, seed and inputs always give the same match.
+- **VBlank:** one screen refresh, 60 a second; OpenTM2's switches count time in them (the game steps every 3).
+- **Vanilla Plus:** OpenTM2's switchable fixes and balance rules; its "Original" preset plays as the PlayStation game.
 - **AI vs AI:** computer cars fighting each other, with no human target.
 - **Throttle:** the PlayStation AI skips updating computer cars that no local camera can see. The PC exe has no such
   throttle: every computer car updates every frame ([pilot 02](../rosetta/02-ai-and-difficulty.md) F13).
@@ -107,7 +109,9 @@ match without a person.** The PC kit can only do this slowly and with focus on t
 - [ ] 6. Write the parser: from the kill, damage, destroyed, AI-trace and fire lines, build one JSON per match in the
       match-tally schema (per car: kills, deaths, place, damage dealt, lives; per kill: victim, killer, attack,
       seconds), plus damage taken, time alive and time stuck (no position change over 3 s). Reject impossible numbers
-      with bounds like `ranked_stats.c:288-302`.
+      with bounds like `ranked_stats.c:288-302`. Define the metrics once: in mode M2 they are the scripted player's,
+      per enemy faced, as N14 asks (kills per minute, deaths, damage dealt and taken, wins, time to win); in mode M1
+      they are each computer car's.
 
 **Phase 2: the measurement modes**
 
@@ -192,4 +196,3 @@ match without a person.** The PC kit can only do this slowly and with focus on t
 - **Credit OpenTM2** ("from OpenTM2 by Tokatta007, MIT") for any ported code, such as `rate()`.
 
 ## Progress log
-
