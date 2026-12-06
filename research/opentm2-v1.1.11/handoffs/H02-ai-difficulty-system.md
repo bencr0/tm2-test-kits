@@ -34,7 +34,7 @@ the spec.
   (`src/vplus/fixes.c:4656-4697`). OpenTM2 itself offers only Easy, Medium and Hard (`src/settings.c:292`) plus a
   choice of whom computer cars target (`src/profile/battle.h:25`).
 - **Two verified pilots already found most of it in the PC exe.** [Rosetta pilot 01](../rosetta/01-car-stats.md)
-  located every car's AI personality fields with their stock values. [Pilot 02](../rosetta/02-ai-and-difficulty.md)
+  located every car's AI personality fields with their values in the x97n exe (still to confirm on a stock exe). [Pilot 02](../rosetta/02-ai-and-difficulty.md)
   located the difficulty byte, a performance percent per difficulty that OpenTM2 does not document, the fire-interval
   and fire-chance formulas, the mood roll, the retaliation budget, pass, patience, the level rules and the update
   gate. So this handoff starts from located code, not from a search.
@@ -108,8 +108,10 @@ only in range of its own target", the computer car's control block, the lava and
 ## Prerequisites and setup
 
 - **The exe.** Download `TM2_x97n_test_kit.zip` from this repository's `x97n-test` release into an empty scratch
-  folder outside the repository (for example `gh release download x97n-test -p TM2_x97n_test_kit.zip -D <folder>`; if
-  `gh` refuses, use the REST API `repos/{owner}/{repo}/releases/tags/x97n-test`). Check that
+  folder outside the repository (for example `gh release download x97n-test -p TM2_x97n_test_kit.zip -D <folder>`; in
+  a cloud session `gh release download` is refused, so use the REST API: `gh api repos/{owner}/{repo}/releases/tags/x97n-test`
+  gives the asset id, and `gh api repos/{owner}/{repo}/releases/assets/<id> -H "Accept: application/octet-stream"`
+  writes the zip to standard output). Check that
   `TM2_V148x97n_windowed.exe` has MD5 `c4128b3ae5cd3172788f9174036a1f13`. Never commit it. The kit's `scripts/` folder
   (`lib.ps1`, `start_match.ps1`, `driver.ps1`) is the base for the test plan.
 - **Python.** A virtual environment with `pefile` and `capstone`. Run the [rosetta tools](../rosetta/tools/README.md)
@@ -219,8 +221,8 @@ only in range of its own target", the computer car's control block, the lava and
     at `0x4385AE`, so a changed armor or retaliate value reaches the budget. Apply them to computer cars only: the hook
     already tells a player car (`ECX - 0x138` in `0x5030A8`-`0x5097C8`) from a computer car (`ECX - 0x4EC` in the record
     range).
-  - Computer cars may be set up after the match starts (Dark Tooth's second stage, respawns). The percent getter must
-    answer the level's percent too.
+  - The computer-car set-up reads the percent through the getter (`0x43B2C0` calls `0x45B488`,
+    [rosetta/02](../rosetta/02-ai-and-difficulty.md) F3), so the getter must answer the level's percent too.
 - [ ] 11. Map the owner's words to the levers, in the spec: speed = percent, route factor, braking; aggression = mood
   chances, retaliate, pass, patience, fire chance; weapon use = fire chance, fire interval, fire timers; reaction time =
   fire interval, flee time, patience; aim = Stage 3 (and AI aiming, once located); per-level AI tables = the stock
@@ -251,7 +253,7 @@ only in range of its own target", the computer car's control block, the lava and
   | Percent word `rec+0x562` (and `+0x564`); the player's `0x5030A8 + 0x1AE` | 75, 120, 140 by difficulty; the player 100 |
   | Fire interval `[0x4FFED8]` | 296, 148, 74 |
   | Fire chance `rec+0x83E` of the only enemy in a one-enemy Challenge Match | 100 (the mode-3 rule) |
-  | Fire chance of a second enemy | base + 3 + 12D: Mr. Grimm (base 17) 20, 32, 44; Shadow (base 30) 33, 45, 57 |
+  | Fire chance of a second enemy (`start_match.ps1` sets up one enemy: this read needs a kit change that adds a second verified enemy) | base + 3 + 12D: Mr. Grimm (base 17) 20, 32, 44; Shadow (base 30) 33, 45, 57 |
   | Mood time `rec+0x12` over two minutes | one of the car's hunt, attack or flee times: Mr. Grimm 300, 1800, 300; Shadow 600, 600, 600. When the budget runs out, the attack time is multiplied by 1 to 4 |
   | Budget `rec+0x578` at the start, then while hit | armor x retaliate / 100: Mr. Grimm 4, Shadow 40 (unless the mod's stats hook changed the armor); drops with each hit; mood 2 once negative |
   | Fire bytes and cooldown for 300 frames | fire events per minute; cooldown reloads to the interval after a roll fails |

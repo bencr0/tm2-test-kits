@@ -30,8 +30,8 @@ Facts only. No decomp code or data is copied into this repository beyond short q
   ([rosetta/README](../rosetta/README.md)).
 - **OpenTM2 rests on the decomp, but the archives hold none of it.** The three submodules are empty
   ([ARCHIVE_INVENTORY](../ARCHIVE_INVENTORY.md), "What is missing"; `.gitmodules:1-9`). OpenTM2's release build
-  compiles the decomp's C plus a small overlay ([subsystem note 03](../subsystems/03-hybrid-decomp.md)), and 1947 of
-  the decomp's 1948 functions compile to the retail bytes (`docs/HYBRID.md:54-55`).
+  compiles the decomp's C plus a small overlay ([subsystem note 03](../subsystems/03-hybrid-decomp.md)). In OpenTM2's
+  first pilot build (2026-10-09), 1947 of its 1948 functions compiled to the retail bytes (`docs/HYBRID.md:52-55`).
 - **OpenTM2 cites about 50 decomp documents and several decomp C files for its PlayStation facts.** Examples:
   `CAR_STATS.md` for the stats block (`src/mods/mods.c:137`), `AI_VS_AI.md` for moods and the pack director
   (`src/vplus/fixes.c:3468`), `ARENA_SWITCHES.md` for the per-level code switches (`docs/ARENA_LOADING.md:113`),
@@ -73,9 +73,9 @@ Read in this order:
    - `tools/decomp/publish.py:14-17`: the decomp's table outputs (`symbols.tsv`, `addrmap.tsv`, `functions.tsv`...);
    - `CMakeLists.txt:20-43`: how PSY-Z is reset to a pinned commit and patched.
 
-**Starting list: the decomp documents OpenTM2 cites** (first citing line; the survey must account for each):
+**Starting list: the decomp documents OpenTM2 cites** (one citing line each; the survey must account for each):
 
-| Topic | Documents (first citation in OpenTM2) |
+| Topic | Documents (one citation in OpenTM2) |
 |---|---|
 | AI and difficulty | `AI_VS_AI.md` (`src/vplus/fixes.c:3468`), `AI_LIVES.md` (`src/vplus/fixes.c:3249`), `CAR_STATS.md` (`src/mods/mods.c:137`), `BALANCE.md` (`src/vplus/interp.c:56`) |
 | Cars, slots, models | `CAR_GROUPS.md` (`src/vplus/mod_cars.c:3`), `CAR_GROUPS_PLAN.md` (`src/ui/options.c:19665`), `CAR_PROFILES.md` (`src/ui/options.c:14285`), `PER_CAR_PLAN.md` (`docs/MODDING.md:34`), `SIXTEEN_CARS.md` (`src/vplus/fixes.c:1255`), `TEXTURE_BANKS.md` (`src/runtime/gpu.c:27`), `SPECIAL_TEMPLATES.md` (`src/mods/mods.c:227`), `GUN_GAME_SPECIALS.md` (`src/vplus/four.c:194`), `DARK_TOOTH_PLAYER.md` (`src/vplus/four.c:118`), `CAR_SELECT_CAR.md` (`src/ui/options.c:14257`), `TEAM_COLORS.md` (`tools/art/team_masks.py:72`), `SANTA.md` (`src/assets/uibuild.c:2002`), `FILE_FORMATS.md` (`src/vplus/fixes.c:6531`), `PICKUP_LOOKS.md` (`src/vplus/fixes.c:4811`), `UNLOCKS.md` (`src/profile/profile_hooks.c:30`) |
@@ -120,9 +120,11 @@ system ([subsystems/03](../subsystems/03-hybrid-decomp.md), "Decomp request cata
   own scripts with `python -I`, from a folder that is not inside either clone.
 - **Pin to v1.1.11.** The source archive does not record the submodule commits. Read them from OpenTM2's tag through
   the GitHub REST API: `repos/Tokatta007/OpenTM2/contents/references/TM2-Decomp?ref=v1.1.11` and
-  `.../contents/third_party/psyz?ref=v1.1.11` each answer `"type": "submodule"` with a `sha`. Check out those
-  commits. Also record each repository's current HEAD and its date: upstream moves fast (23 OpenTM2 versions in 15
-  days, [ARCHIVE_INVENTORY](../ARCHIVE_INVENTORY.md)).
+  `.../contents/third_party/psyz?ref=v1.1.11` each answer `"type": "submodule"` with a `sha`. In a cloud session
+  that API refuses a repository that is not attached: then also attach `Tokatta007/OpenTM2` read-only, clone it and
+  read the same two SHAs with `git ls-tree v1.1.11 references/TM2-Decomp third_party/psyz`. Check out those
+  commits. Also record each repository's current HEAD and its date: upstream moves fast (versions 1.0.0 to 1.1.11 in
+  15 days, [ARCHIVE_INVENTORY](../ARCHIVE_INVENTORY.md)).
 - **Tools:** git, grep or ripgrep, Python 3 (standard library only). No game files, no exe and no Windows PC are
   needed.
 
@@ -177,7 +179,8 @@ system ([subsystems/03](../subsystems/03-hybrid-decomp.md), "Decomp request cata
     (`src/vplus/fixes.c:3248-3259`): none was found in the PC exe yet (rosetta/02, "Not found / open").
   - `CAR_STATS.md`: the stats fields the pilots could not name (`+0x02`, `+0x0E`, `+0x2A`, `+0x34`, `+0x5E`, `+0x6A`,
     `+0x6E`, `+0xDA`-`+0xE0`); acceleration at `+0xAC` (PC `+0xA8`) and health at `+0xA4` (PC `+0xA0`)
-    ([rosetta/01](../rosetta/01-car-stats.md), [rosetta/03](../rosetta/03-weapons-and-specials.md) F18).
+    ([rosetta/01](../rosetta/01-car-stats.md), [rosetta/03](../rosetta/03-weapons-and-specials.md) F18; health:
+    [rosetta/02](../rosetta/02-ai-and-difficulty.md) F9, [rosetta/05](../rosetta/05-radar-views-hud.md) F2).
   - Holland's teleporter landing height: 520 (`tools/mods/clone_arena.py:24`) or 544, as in the PC exe
     ([rosetta/04](../rosetta/04-levels-and-routes.md) F9)? And the start-point count per arena (rosetta/04 F3).
   - The GRP header (bytes 0-11), the follow byte, the ground byte's values, the RMP `sc` field and the RMP "extra"
@@ -185,7 +188,8 @@ system ([subsystems/03](../subsystems/03-hybrid-decomp.md), "Decomp request cata
   - The model node kinds and the texture container (`FILE_FORMATS.md`, `SANTA.md`): the PC's node walker `0x49EEE0`
     has 16 node kinds not yet decoded ([rosetta/06](../rosetta/06-car-slots-and-car-files.md) F6; H05).
   - The stock number of computer-car records: 9 or 11 ([rosetta/06](../rosetta/06-car-slots-and-car-files.md) F9,
-    [rosetta/08](../rosetta/08-players-cars-and-match-rules.md) F2).
+    [rosetta/08](../rosetta/08-players-cars-and-match-rules.md) F2). The decomp can give only the PS1's record count
+    and whether its clear loops also run to 11; the PC's stock count needs a stock exe ([H03](H03-ps1-pc-rosetta-stone.md)).
   - `RETAIL_BUGS.md`, `RAND_CALLERS.md` and `MAIN_LOOP.md`: which retail bugs and which draw-coupled random draws
     exist ([rosetta/03](../rosetta/03-weapons-and-specials.md) F13-F15, [rosetta/05](../rosetta/05-radar-views-hud.md)
     F17; roadmap F4, N12).
@@ -271,8 +275,8 @@ Small files may be merged into `README.md`. Facts and short quotes only.
   decomp build outputs.
 - **No licence means no rights.** If the decomp has no licence, record facts in your own words and quote only a few
   words. OpenTM2's MIT licence covers OpenTM2's own code only ([ARCHIVE_INVENTORY](../ARCHIVE_INVENTORY.md)).
-- **Untrusted code.** Do not run `build.py`, `tools/*.py` or OpenTM2's `tools/decomp/wc.py`; the decomp's toolchain is
-  Windows-only anyway.
+- **Untrusted code.** Do not run `build.py`, `tools/*.py` or OpenTM2's `tools/decomp/wc.py`; OpenTM2's wrapper for the
+  decomp build assumes Windows anyway (`tools/decomp/wc.py:32,83`).
 - **Outward-facing steps need the owner.** Do not open issues, comment or contact the authors
   ([QUESTIONS](../QUESTIONS.md) D1).
 - **Two `docs/` folders.** OpenTM2 and the decomp both keep one, and OpenTM2 often cites a bare document name. Check
