@@ -6,11 +6,11 @@
 
 OpenTM2's master server (`tm2_master`) is one small C program on one UDP port, 27522. It is about 1,700 lines plus two headers it shares with the game, and it needs only libc and libm. It keeps the internet server list: hosts register every 4 s, and an entry expires after 15 s of silence. It introduces machines behind home routers to each other for hole punching, and relays their packets (at most 1 MB/s per sender) when punching fails. It stores profile identities (a random 40-bit id plus a 128-bit secret, trust on first use), friends and presence. Since v1.1.0 it also counts **Ranked** matches. Every machine sends the same report. The master counts a match only when a majority of its machines (at least 2) agree byte for byte, and only if the rules pass the same `ranked_judge()` that the game runs. Counted matches feed per-car, car-vs-car, weapon and arena tables, per-player numbers, Co-op/Survival records and an OpenSkill (Weng-Lin Plackett-Luce) rating. The results go out as public JSON files, which a static Caddy site serves, and as a server list that a Discord webhook poster shows.
 
-The code is compact and readable. It has loopback integration tests and runs live on two masters. Its security is hobby-grade, however: secrets travel in cleartext, accounts cost nothing to create, the vote can be faked with extra accounts, listings are unauthenticated and LIST answers can be used to amplify floods.
+The code is compact, has loopback integration tests and runs live on two masters. Its security is hobby-grade: cleartext secrets, free accounts, a vote that extra accounts can fake, unauthenticated listings and UDP amplification.
 
-For the TM2 PC mod (DirectPlay, no servers) none of this code drops into the 1997 exe. The value lies elsewhere:
-- a ready report schema, sanity checks and a rating algorithm for N14 (bot harness) and N13/F2 (AI difficulty);
-- a worked recipe, with a cost and risk model, for any future server list or relay (N12, F1);
+None of this code drops into the 1997 PC exe (DirectPlay, no servers). The value for the TM2 PC mod is:
+- a report schema, sanity checks and a rating algorithm for N14 and N13/F2;
+- a recipe, with costs and risks, for any future server list or relay (N12, F1);
 - car, attack and arena index tables.
 
 ## Files
@@ -30,20 +30,20 @@ For the TM2 PC mod (DirectPlay, no servers) none of this code drops into the 199
 | `tools/master/deploy/pack.py` | 17 | Copies the master's files into `build/master-deploy` with LF endings |
 | `docs/STATS_FORMAT.md` | 180 | Public file formats 1 and 2, field meanings, privacy rules |
 | `docs/stats-samples/tm2_ranked.sample.json`, `tm2_players.sample.json` | 37,565, 14,996 | Made-up data in format 2 (structure only read) |
-| `tools/test/ranked_test.c` | 66 | Table test of `ranked_judge()` (33 cases) |
+| `tools/test/ranked_test.c` | 66 | Table test of `ranked_judge()` (32 cases) |
 | `tools/test/ranked_master_test.py` | 229 | Fake machines over loopback UDP; checks the website files, restart persistence, cheat flags |
 | `tools/test/master_test.py` | 25 | Runs `lobby_test` against two local masters (list, join, host migration) |
 
-Supporting reads outside the slice: `src/net/lobby.c` (listing, build id, master traffic, relay fallback), `src/net/friends.c`, `src/net/net_udp.c:52-66,222-239`, `src/profile/profile.c:640-673`, `src/settings.h:102-105`, `src/ui/options.c:3222-3345,19212-19427`, `src/profile/battle.c/.h`, `docs/ONLINE_PLAN.md`, `tools/net_sim/CMakeLists.txt:31-34`. Nothing was built or run. The Windows release zip contains no master binary. Its `OpenTM2.exe` embeds the same default master list as `src/settings.h:105`.
+Also read, outside the slice: `src/net/lobby.c`, `src/net/friends.c`, `src/net/net_udp.c`, `src/profile/profile.c:640-673`, `src/settings.h:102-105`, `src/ui/options.c:3222-3345,19212-19427`, `src/profile/battle.c/.h`, `docs/ONLINE_PLAN.md`. Nothing was built or run. The Windows release ships no master binary, and its `OpenTM2.exe` embeds the default master list from `src/settings.h:105`.
 
 ## How it works
 
 ### Process model
 
-- `main()` opens the UDP port and loads `tm2_master.db` and `tm2_ranked.db` from one folder. If `TM2PC_NET_LOCAL` is set, the port is bound to loopback only (tests). It then loops on `udp_poll`, napping 2 ms when idle (`tools/master/master.c:118-157`). On SIGINT or SIGTERM it writes both databases and exits (`master.c:116-117,153`).
-- Each turn of the loop runs the ticks: accounts save, ranked save and website files, and `tm2_servers.json` every 10 s (`master.c:154-156,70`). A packet must start with `'S'` (0x53). Its second byte selects the handler (`master.c:158-245`).
-- The machine table holds 4,096 entries keyed by public address and port. Its fields are `heard`, `registered`, `listed`, the relay counters, `build` and a listing of up to 400 bytes. `find()` scans every entry on every call and expires the stale ones as it goes (`master.c:29-58`).
-- Build gate: the client's `lobby_build_id()` is an FNV-1a-32 hash of its own executable file (`src/net/lobby.c:93-114`). LIST answers only servers with the same id (`master.c:183`), so different builds never see each other's servers.
+- `main()` opens the UDP port (loopback only if `TM2PC_NET_LOCAL` is set) and loads `tm2_master.db` and `tm2_ranked.db` from one folder. It then loops on `udp_poll`, napping 2 ms when idle (`tools/master/master.c:118-157`). SIGINT and SIGTERM write both databases before exit (`master.c:116-117,153`).
+- Each loop turn runs the save ticks and writes `tm2_servers.json` every 10 s (`master.c:154-156,70`). A packet must start with `'S'` (0x53), and its second byte picks the handler (`master.c:158-245`).
+- The machine table has 4,096 entries keyed by public address and port. Each holds `heard`, `registered`, `listed`, relay counters, `build` and a listing of up to 400 bytes. `find()` scans the whole table on every call and expires stale entries (`master.c:29-58`).
+- Build gate: `lobby_build_id()` is an FNV-1a-32 hash of the client's own exe (`src/net/lobby.c:93-114`). LIST answers only servers with the same id (`master.c:183`).
 
 ### Wire protocol (`src/net/master.h:1-74`)
 
@@ -70,13 +70,13 @@ Timings and caps: `MASTER_REGISTER_MS = 4000`, `MASTER_EXPIRE_MS = 15000`, `MAST
 - Every machine talks to the master **from its game socket**. The master therefore sees the public address and port that the router gave that socket, which is the one other players must send to (`master.h:4-6`, `src/net/lobby.c:898-911`).
 - A REGISTER stores the listing and marks it fresh. KEEP, PUNCH or RELAY traffic from the same address keeps the entry alive but not its listing, a fix for a crashed host's stale listing (`master.c:37-39,183`). LIST is limited to one per second per address:port (`master.c:178`).
 - PUNCH works only toward a machine the master has heard from within 15 s. The master sends INTRO to both sides (`master.c:230-245`). Each side then sends 3 PROBEs (`src/net/lobby.c:919-920`).
-- A joining machine that has heard nothing for `RELAY_AFTER_MS = 3000` switches to the first master's relay, and keeps sending PUNCH (`src/net/lobby.c:20,1076-1081`). Relay wrapping is transparent at the socket layer (`src/net/net_udp.c:52-66,222-239`). Hosts also map their port with UPnP (`src/net/lobby.c:889-892`).
-- Clients send to every master on their list (at most 4; `src/net/friends.c:10,50-54`), and the browser removes duplicates. A master on the host's own LAN sees LAN hosts through the router's loopback, so the browser prefers the public address (`src/net/lobby.c:1014-1027`).
+- A joining machine that hears nothing for `RELAY_AFTER_MS = 3000` switches to the first master's relay and keeps sending PUNCH (`src/net/lobby.c:20,1076-1081`). The wrapping is transparent at the socket layer (`src/net/net_udp.c:52-66,222-239`). Machines in an internet server also ask the router for a UPnP mapping (`src/net/lobby.c:888-892`).
+- Clients send to every master on their list (lobby up to 8, friends code up to 4: `src/net/lobby.h:209`, `src/net/friends.c:10,50-54`). The browser removes duplicates and prefers a public address over a private one, because a master on the host's LAN sees it through the router's loopback (`src/net/lobby.c:1016-1034`).
 
 ### Identity, accounts and friends
 
 - The client makes the identity the first time a profile goes online: 5 random bytes as the id (padded to 8) and 16 random bytes as the secret (`rand_s` on Windows, `/dev/urandom` elsewhere). Both are stored as hex in the profile's `[online]` section (`src/profile/profile.c:640-673,808-814`). The friend code is the 40-bit id in Crockford base 32, `XXXX-XXXX` (`src/net/friends.c:160-188`).
-- On the master, `who()` treats an unknown id as a new player and keeps whatever secret it brought. A known id must present the same secret (`accounts.c:224-233`). There is no password, e-mail, recovery or deletion. The secret itself is sent with every authenticated packet (`src/net/friends.c:42-49`).
+- On the master, `who()` treats an unknown id as a new player and keeps whatever secret it brought. A known id must present the same secret (`accounts.c:224-233`). There is no password, e-mail, recovery or deletion. Every authenticated packet carries the secret itself (`src/net/friends.c:42-49`).
 - The ID packet (every 4 s on the online pages or in a server) carries the name (newlines replaced), where the player is (0 menus, 1 hosting, 2 in a server plus the host's address) and flags. Flag bit 0 is the opt-in to show the name on the website. The master answers with FRIENDS packets: the friends, then the requests (`accounts.c:263-290`). Each entry holds the friend's online flag, where, the server's address and the server's name taken from its listing (`accounts.c:234-245`, `master.c:60-65`).
 - Mutual FRIEND_ADD, or an accept, makes two players friends. The target id must already exist (`accounts.c:292-322`).
 
@@ -127,16 +127,16 @@ Writes go to `name.new`, then the old file is removed and the new one renamed.
 
 ### Deployment
 
-- **VPS** (`setup.sh`): installs gcc, compiles with `gcc -O2 -I. -o /usr/local/bin/tm2_master master.c accounts.c ranked_stats.c net_udp.c -lm`, creates a system user `tm2master` and a systemd unit (`StateDirectory=tm2-master`, `Restart=always`), and opens SSH and UDP 27522 in ufw (`setup.sh:13-38`).
-- **NAS** (`Dockerfile`, `compose.yaml`): Alpine 3.20, two stages, runs as `nobody` with a `/data` volume, `network_mode: host` and a router UDP forward.
-- **Website** (`stats_web.sh`): Caddy with a Let's Encrypt certificate on `stats.opentm2.com` (DNS-only in Cloudflare). It serves only the four public JSON files, with `Access-Control-Allow-Origin: *` and a 20 s cache, and answers 404 for everything else (`stats_web.sh:18-30`). The website itself is not in the repo.
-- **Discord** (`discord_servers.py`): one message, edited when the list changes and refreshed every 10 min. It escapes markdown and turns mentions off. It backs off on 429 and reposts if the message was deleted. The webhook URL sits in a root-owned file with mode 640 and is never logged (`discord_setup.sh:18-38`, `discord_servers.py:57-157`).
-- **Endpoints.** Default masters: a DigitalOcean droplet by raw IPv4 and a Synology DDNS name, both on 27522 (`src/settings.h:102-105`, also hardcoded in `relay_check.py:7`; not reproduced here). The list can be changed with the INI key `[network] masters`, with the Options page, or with the `TM2PC_MASTER` test variable (`src/net/game_tm2.c:1733-1739`).
+- **VPS** (`setup.sh`): installs gcc, builds with `gcc -O2 -I. -o /usr/local/bin/tm2_master master.c accounts.c ranked_stats.c net_udp.c -lm`, and adds a system user `tm2master`, a systemd unit (`StateDirectory=tm2-master`, `Restart=always`) and ufw rules for SSH and UDP 27522 (`setup.sh:13-38`).
+- **NAS** (`Dockerfile`, `compose.yaml`): Alpine 3.20, two stages, user `nobody`, a `/data` volume, `network_mode: host` and a router UDP forward.
+- **Website** (`stats_web.sh`): Caddy with Let's Encrypt on `stats.opentm2.com` (DNS-only in Cloudflare). It serves only the four public JSON files, with `Access-Control-Allow-Origin: *` and a 20 s cache, and 404 for everything else (`stats_web.sh:18-30`). The website code is not in the repo.
+- **Discord** (`discord_servers.py`): one message, edited on change and refreshed every 10 min. It escapes markdown, turns mentions off, backs off on 429 and reposts a deleted message. The webhook URL lives in a root-owned file (mode 640) and is never logged (`discord_setup.sh:18-38`, `discord_servers.py:57-157`).
+- **Endpoints.** Default masters: a DigitalOcean droplet by raw IPv4 and a Synology DDNS name, both on 27522 (`src/settings.h:102-105`, `relay_check.py:7`; not reproduced here). Players can change the list with `[network] masters` or the Options page; tests use `TM2PC_MASTER` (`src/net/game_tm2.c:1733-1739`).
 
 ### Tests
 
-- `ranked_test.c`: 33 judge cases.
-- `ranked_master_test.py`: five fake profiles send real packets (`ranked_master_test.py:65-153`). It checks agreement (one reporter, 2 of 3 agreeing), the master's re-judging, boss cars, records, Versus, leaderboards, that no ids appear in the public files, restart persistence, and the cheat flags.
+- `ranked_test.c`: 32 judge cases.
+- `ranked_master_test.py`: five fake profiles send real packets (`ranked_master_test.py:65-153`), followed by 22 checks: agreement (one reporter, 2 of 3), the master's re-judging, boss cars, records, Versus, leaderboards, no ids in the public files, restart persistence and the cheat flags.
 - `master_test.py`: runs `lobby_test` against two loopback masters.
 
 All three are Windows-oriented (`.exe` names).
@@ -165,7 +165,7 @@ All three are Windows-oriented (`.exe` names).
 - **Car indices** (car-select order): 0 Hammerhead, 1 Outlaw 2, 2 Warthog, 3 Mr. Grimm, 4 Grasshopper, 5 Thumper, 6 Spectre, 7 Roadkill, 8 Twister, 9 Axel, 10 Mr. Slam, 11 Shadow, 12 Sweet Tooth, 13 Minion, 14 Dark Tooth. Cars 13 and 14 are the bosses (`ranked_stats.c:26-27`, `docs/STATS_FORMAT.md:63-64`).
 - **Attack categories:** 1 Machine gun, 2 Fire missile, 3 Homing missile, 4 Power missile, 5 Napalm, 6 Freeze, 7 Remote bomb, 8 Mine, 9 Ricochet, 10 Lightning, 11 Ram, 12 Special, 13 Other (a fall, the arena, a car's own weapon) (`ranked_stats.c:28-29`, `STATS_FORMAT.md:147-148`).
 - **Arena numbers** in listings: 0 random, 1 Los Angeles, 2 Moscow, 3 Paris, 4 Amazonia, 5 New York, 6 Antarctica, 7 Holland, 8 Hong Kong, 9 Suicide Swamp, 10 Cyburbia, 11 Roof Tops, 100 and up a mod arena (`deploy/discord_servers.py:27-28,40-43`). Levels 9-11 are the secret arenas (`src/profile/battle.c:598`). Co-op levels 1-8 match arenas 1-8 in the sample (`docs/stats-samples/tm2_ranked.sample.json`).
-- **Game kinds and modes:** game 0 Challenge, 1 Co-op Tournament, 2 Survival, 3 Versus. Mode 0 Last Car Standing, 1 Deathmatch, 2 Juggernaut, 3 Gun Game, 4 Hunted (`MODE_ODDBALL` internally), 5 King of the Hill (`ranked.h:18-19`, `src/profile/battle.h:10`). Modes 2-5 are OpenTM2 additions.
+- **Game kinds and modes:** game 0 Challenge, 1 Co-op Tournament, 2 Survival, 3 Versus. Mode 0 Last Car Standing, 1 Deathmatch, 2 Juggernaut, 3 Gun Game, 4 Hunted (`MODE_ODDBALL` internally), 5 King of the Hill (`ranked.h:18-19`, `src/profile/battle.h:10`). Modes 2-5 are OpenTM2's own (`docs/CUSTOM_BATTLE.md:10`).
 - **Pickup defaults:** each pickup gives 2 shots, remote bombs give 1 (`pickupAmmoTable`). Pickup order: homing, fire, power, napalm, remote, ricochet, lightning (`ranked.h:61-65`, `src/profile/battle.h:14`, `battle.c:31`).
 - **Energy attack bits:** freeze 1, mines 2, napalm 4, shield 8, invisibility 16, volley 32, trade 64. Hazards mask 7, destructibles mask 31, drivers mask 0x3FFF, with 0x8000 meaning Dark Tooth off (`ranked.h:62-64`).
 - **PS1 RAM:** `0x8016475C` is the game-settings block. +24 holds the level loaded (a random arena's pick), +36 the difficulty, +37 the map and +6 the players who have picked a car (`src/ui/options.c:130,10722,19357`).
@@ -174,21 +174,15 @@ All three are Windows-oriented (`.exe` names).
 
 ## Quality, maturity and risks
 
-**Strengths**
-- Small, dependency-free code with clear comments.
-- Saves are crash-tolerant enough for a hobby service (temp file, then rename).
-- The game and the master judge with the same header, so a modified client cannot upgrade an Unranked match.
-- The public files hold no ids or addresses, and a test enforces this (`ranked_master_test.py:193-194`).
-- The Discord secret is handled well.
-- The deploy scripts are short and repeatable.
+**Strengths:** small, dependency-free, well-commented code. The game and the master judge with the same header, so a modified client cannot upgrade an Unranked match. The public files hold no ids or addresses, and a test enforces it (`ranked_master_test.py:193-194`). The Discord secret is handled well, and the deploy scripts are short and repeatable.
 
 **Risks.** This is my own analysis of the source. None of these were exploited or tested.
-1. **Cleartext secrets.** The 16-byte secret travels unencrypted in every ID, FRIEND, REPORT and RECORD packet. Anyone on the path can capture it and act as that player. There is no rotation or recovery.
-2. **Free accounts.** Any new id creates an account (`accounts.c:224-230`). That allows Sybil reports, and it can fill `PLAYERS_MAX = 65536`, after which no new players can register (`accounts.c:12,57-60`).
-3. **Faked agreement.** Agreement trusts the `machines` count in the report itself. Two accounts can therefore fake a 3-machine match, with a third id invented. The group flag (15 matches a day) only logs.
-4. **Pending-slot exhaustion.** 64 pending slots (REPORT and RECORD together), each held for 10 minutes. Junk keys can fill them and block real counting for that time.
-5. **Unauthenticated listings.** Anyone can register a fake server for any build id. 4,096 machine slots can be filled from many source addresses.
-6. **Reflection.** One 6-byte LIST draws about 417 bytes per listed server back to its (possibly spoofed) source, and the 1/s limit is per address *and port*. PUNCH sends two packets for one.
+1. **Cleartext secrets.** The 16-byte secret rides unencrypted in every ID, FRIEND, REPORT and RECORD packet, so anyone on the path can act as that player. No rotation or recovery.
+2. **Free accounts.** Any new id creates an account (`accounts.c:224-230`). That enables Sybil reports, and it can fill `PLAYERS_MAX = 65536`, locking out new players (`accounts.c:12,57-60`).
+3. **Faked agreement.** Agreement trusts the report's own `machines` count, so two accounts can fake a 3-machine match with an invented third id. The group flag only logs.
+4. **Pending slots.** 64 slots (REPORT and RECORD together), each held 10 minutes; junk keys can block real counting.
+5. **Unauthenticated listings.** Anyone can list a fake server for any build id or fill the 4,096 machine slots.
+6. **Reflection.** One 6-byte LIST draws about 417 bytes per listed server to its (possibly spoofed) source. The 1/s limit is per address *and port*.
 7. **Saves.** `remove()` runs before `rename()`, with no fsync. A crash in that window leaves only `*.new`, which the loader does not read. On restart the master would start empty and lose the trust-on-first-use secrets (`accounts.c:208-210`, `ranked_stats.c:609-611`).
 8. **Scaling.** Nemesis is computed in O(players²) every 30 s (`ranked_stats.c:942-947`). The version table caps at 32 and arenas at 64, with overflow merged into the last slot (`:221-239`).
 9. **Encoding and key.** The ranked JSON writer passes bytes ≥ 0x80 through unchanged, so names can make invalid UTF-8 (`:711-721`). On Windows the alias key falls back to `rand()`.
@@ -206,9 +200,9 @@ The TM2 PC mod lacks everything in this slice: a server list, NAT traversal, a r
 - **N16 / D9 / F6 (prototype and imported cars):** tag every stats row with a version (`v`), so a balance change can be compared before and after. Mark games that use new car slots as modded, the way OpenTM2 makes mod cars Unranked. *Technique, S.*
 - **N12 (two-PC test):** a rendezvous probe in the style of `relay_check.py` can tell "direct reachable" from "needs relay" before a DirectPlay test. Run your own probe server; OpenTM2's masters filter by its build and speak a different protocol. The exe-hash build gate can also warn about mismatched patch versions. *Tooling, S-M.*
 - **F1 (host migration):** OpenTM2's migrated peers reach the new host through PUNCH and relay (`master_test.py:1-3`). A DirectPlay migration needs every peer to reach the new host directly, unless a rendezvous service or relay exists. *Knowledge.*
-- **Possible future server list (N12, F1):** the minimum is a port of REGISTER/KEEP/LIST/BYE with the 4 s/15 s timings on a $4-6/month VPS (`docs/ONLINE_PLAN.md:39-42`), plus a sidecar on the host. The sidecar would read session data from game memory, as the test kits already do, and publish the host's public IP for DirectPlay's TCP/IP join box. NAT stays the hard part. DirectPlay's TCP/IP provider uses fixed and ranged TCP/UDP ports (general DirectPlay knowledge, to verify for this exe), so UPnP mapping or the existing VPN is more practical than punching. A relay would need a Winsock shim around DirectPlay that copies the RELAY wrap format. Avoid the risks above: use an HMAC instead of sending the secret, rate-limit account creation, keep LIST answers small, and fsync before an atomic rename. *Technique port, M (list) / XL (relay).*
-- **Publishing results:** the pattern "the service writes static JSON, Caddy or GitHub Pages serves it with CORS, a page renders it" fits N13/N14 dashboards with no server code. *Tooling, S.*
-- **Adopting OpenTM2 instead:** OpenTM2 already has all of this, live, including relays that fix NAT. Running the PS1 game through OpenTM2 is the cheap path to modern online play. The 1997 PC exe's content would not come along. *Adopt, decision for the user.*
+- **Possible future server list (N12, F1):** port REGISTER/KEEP/LIST/BYE with the 4 s/15 s timings to a $4-6/month VPS (`docs/ONLINE_PLAN.md:39-42`). Add a host sidecar that reads session data from game memory, as the test kits already do, and publishes the host's public IP for DirectPlay's TCP/IP join box. NAT stays the hard part. DirectPlay's TCP/IP provider uses fixed and ranged ports (general knowledge, to verify for this exe), so UPnP or the existing VPN beats punching. A relay would need a Winsock shim that copies the RELAY wrap format. Avoid the risks above: an HMAC instead of the secret, rate-limited sign-ups, small LIST answers, fsync before an atomic rename. *Technique port, M (list) / XL (relay).*
+- **Publishing results:** static JSON, served by Caddy or GitHub Pages with CORS and rendered by a page, fits N13/N14 dashboards with no server code. *Tooling, S.*
+- **Adopting OpenTM2 instead:** it already has all of this live, relays included. It is the cheap path to modern online play, but the 1997 PC exe's content would not come along. *Adopt, the user's decision.*
 
 ## Open questions
 

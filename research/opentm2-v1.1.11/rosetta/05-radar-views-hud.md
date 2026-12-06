@@ -303,6 +303,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 ...                                           ; box corners: (x, y), (x + 0x49, y), (x, y + 0x2D), (x + 0x49, y + 0x2D)
 004362fd  mov bl, byte ptr [eax + edx*8 + 0x4faa43]
 00436304  or bl, 2                            ; semi-transparent box
+00436307  mov byte ptr [eax + edx*8 + 0x4faa43], bl ; kept in the record's code byte
 0043632e  call 0x4967f4                       ; send the box
 00436339  call 0x4967f4                       ; centre line +0x330
 00436344  call 0x4967f4                       ; centre line +0x340
@@ -409,6 +410,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 0045856c  call 0x4225a0                       ; set view (F10)
 ...
 004585b0  cmp byte ptr [ebp + 0xd4], 0        ; direct key: view 2, 3 or 4
+004585d8  cmp ebx, edx                        ; the view already shown?
+004585da  je 0x458611                         ; yes: no change
 004585ec  cmp eax, 2 ... cmp eax, 3 ... cmp eax, 4
 0045860c  call 0x4225a0
 ```
@@ -416,6 +419,8 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **The cycle.** The mod's tables are `0xE102C0` = `02 06 03 04 01 02 07 02` (next) and `0xE102D0` =
   `04 04 07 02 03 04 01 06` (previous). Indexed by the current view, they give 2, 3, 4, 1, 6, 7, then 2 again. View 5
   is skipped.
+- **No key re-selects the current view.** Neither table maps a view to itself, and the direct key skips the view
+  already shown (`0x4585D8`). This matters for F13.
 - **PS1 link.** OpenTM2 names the PS1 handler `carViewHotkeys` (`fixes.c:4641`) but does not give its key offsets.
   So this match rests on the call to the set-view function, and the confidence is medium.
 
@@ -447,7 +452,7 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 - **What view 4 does online.** In a network game (F14), view 4 never reaches the chase-camera code. Every frame the
   tail re-sends the position and rotation stored in the car, which nothing updates any more. The picture stays where
   the camera was when the view changed, while the car drives on. If view 4 is chosen again while active, the set-view
-  code moves the camera onto the car (`0x4226B9`-`0x4226DA`), but the view keys never re-select the current view.
+  code moves the camera onto the car (`0x4226B9`-`0x4226DA`), but the view keys never re-select the current view (F12).
 - **It is stock code.** The test sits between the mod's hooks. The mod's camera entry (`0x12A2C00` and `0xE15E00`)
   checks its own per-player modes (`0x129E000`, `0x129CA00`). When they are off, it returns to `0x43CDEB` after a
   bound check (`cmp al, 7; ja 0x43DA61`).
@@ -598,9 +603,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 00452a8c  add eax, 2
 00452a91  mov word ptr [eax + 0x5025f6], dx   ; clear 256 16-bit entries at 0x5025F8
 ...
-00452aa9  mov eax, 0xfc                       ; (252, 144, 184)
-00452aa4  mov edx, 0x90
-00452a9f  mov ebx, 0xb8
+00452a9f  mov ebx, 0xb8                       ; (252, 144, 184): B
+00452aa4  mov edx, 0x90                       ; G
+00452aa9  mov eax, 0xfc                       ; R
 00452aae  call 0x496590                       ; RGB -> RGB555 or RGB565 (by [0xA2DBA5])
 00452ab8  mov word ptr [0x5027c4], ax         ; entry 230
 ...                                           ; entries 230-255: 231 (255, 255, 0), 232 and 255 black,
@@ -682,8 +687,9 @@ was patched. The in-game checks are listed under [Next steps](#next-steps).
 
 ## Next steps
 
-- [ ] In game (read only): read the box bytes `0x4FAA40`-`0x4FAA43`; expect `11 26 05 2A` (code `0x28` with the
-  semi-transparent bit on the renderer-object path) or `11 26 05 28`.
+- [ ] In game (read only): read the box bytes `0x4FAA40`-`0x4FAA43`; expect `11 26 05 2A` when the renderer flag
+  `0xC85008` is set (that path writes the semi-transparent bit back into the code byte at `0x436307`) and
+  `11 26 05 28` when it is clear.
 - [ ] In game (read only): read the frame bytes `0x4FAA58`-`0x4FAA5B`; expect `24 96 24 28`. Take a screenshot: is a
   green frame visible around the radar?
 - [ ] In game (read only): with a Mr. Slam, a Shadow and a Dark Tooth in the arena, read radar 0's count `0x4FAD9C`

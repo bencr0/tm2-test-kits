@@ -83,7 +83,7 @@ The count is at `aiRouteNodeCount` 0x80180AD8. Start points must be points 0-14 
 
 Observed values: the link table is 0 in Cyburbia, SROOF and New York; the follow ranges are 0x57 in OpenTM2's Cyburbia and 0 in SROOF and New York (`tools/routes/roof_tops.py:6-7`; `src/vplus/cyburbia_route.inc:292, 304`).
 
-**RMP surface, 28 bytes** (`<BBhhhhh4hii`; `tools/routes/roof_tops_grp.py:65-70`): type u8 (0 = planar ramp), f1 u8 and sc s16 (both not decoded), then w, l, sin, cos and corner heights h0-h3 (s16), then origin x, y (s32). The generator models height as a bilinear blend of the corners (`tools/routes/roof_tops.py:132-138`), which is not a verified game routine.
+**RMP surface, 28 bytes** (`<BBhhhhh4hii`; `tools/routes/roof_tops_grp.py:65-70`): type u8 (values not decoded; the generator uses only type-0 surfaces, `tools/routes/roof_tops.py:131`), f1 u8 and sc s16 (both not decoded), then w, l, sin, cos and corner heights h0-h3 (s16), then origin x, y (s32). The generator models height as a bilinear blend of the corners (`tools/routes/roof_tops.py:132-138`), which is not a verified game routine.
 
 **Section lookup** (`worldSectionAt` 800EFF34; "line for line" replica at `tools/routes/roof_tops_grp.py:22-56`):
 
@@ -132,14 +132,14 @@ Other rules:
 - **Lane caps.** A ray cast in 25-unit steps finds where the ground falls to the street. The lane is capped by that run-out: 1 below 1500 units, 0 below 1200, -1 below 900. Jumps are not capped (`:146-158`, `:243-251`).
 - **Tables.** The same cost model, plus the in-section filter. Retail's next section is kept when it costs within 15% of the best (`:203-236`).
 - **Holds.** Some cells have no drivable way: the target is in the street, the pit or D's 7400 level. They become a hold point on the car's own roof, chosen for the longest run-out. Before this, one falling car pulled every chaser off after it (`:253-285`).
-- **Speed edits.** 19 entries change (`:110-126`): 0 on flat crossings, 30 on drops, 40 up a ramp, 80 on two short jumps and 120 on one jump.
+- **Speed edits.** 19 entries change (`:110-126`): 0 on flat crossings, 30 on drops, 40 up a ramp, 80 on two jumps that land close to a wall and 120 on one jump.
 
 **Independent check.** Our own script, outside the archive, re-ran the walk on the shipped Cyburbia tables, confirming `docs/SECRET_ROUTES.md:47-48`:
 
 - all 16,002 trips arrive under both tie-break variants, with no section loops;
 - the median trip equals the shortest path, the 90th percentile is 1.212 times it, the worst 5.0 times;
 - Cyburbia has 324 directed links (2 one-way), lanes {0: 44, 1: 32, 2: 248};
-- Roof Tops has 131 links, 19 one-way (jumps, drops, ramps, the pit exit), and its 3 pit points are reachable only by falling.
+- Roof Tops has 131 links, 19 one-way (jumps, drops, ramps, the pit exit, and two roof links leaving landing points), and its 3 pit points are reachable only by falling.
 
 Roof Tops was not simulated: that needs the retail hasDrop flags.
 
@@ -152,7 +152,7 @@ Retail's routes are unfinished. Every point's section byte is 6, so a car's sect
 - **On Roof Tops** (`:72-139`):
   - the level (sessionSettings 0x8016475C +0x18) reads as 5 during `aiShouldChaseDirect` and `aiNearSectionEdge`;
   - a wrapped `aiMovementUpdate` (800E8F38) clears the straight chase (AI +0x3B) and a special's follow-through (AI +0x458) when the target is on another roof;
-  - the same wrapper makes levels above 8 read as 7 for the fire timers (`:126-132`).
+  - on every level above 8 (all three secret arenas, not only Roof Tops), the same wrapper makes the level read as 7 for the fire timers (`:126-132`; `src/mods/mod_arena.c:272-285`).
 
 ### 5. Kill cam, rewind and replays
 
@@ -197,7 +197,7 @@ Frames are written once final, so rollback never changes them (`:7`, `:360-361`)
 | Roof Tops route and rules | 52 points, jumps, holds, New York rules | `src/vplus/roof_tops_route.inc`; `secret_routes.c:69-146` | shipped |
 | Route generators | Authoring and trip simulation | `tools/routes/*.py` | shipped; two helper scripts missing |
 | Kill cam, rewind, spectator camera | 1-3 replays of the last kill; about 30 s rewind; kill cam shots while watching | `src/vplus/killcam.c:498-639, 647-845, 865-1052`; `src/vplus/vplus.c:82-83` | shipped |
-| Replays | Auto-record, watch, rename, delete, pause, speed | `src/vplus/replay.c:306-395, 606-783, 909-933` | partial: the plan's viewer step (rewind, cameras; `docs/REPLAYS.md:49`) is not in `replay.c` |
+| Replays | Auto-record, watch, rename, delete, pause, speed; while watching, the chase, cinematic and free cameras on any car, and photo mode from the pause menu (its rewind snapshots restart at a replay's keyframe) | `src/vplus/replay.c:306-395, 606-783, 909-933`; `src/vplus/fixes.c:3884-3894`; `src/vplus/killcam.c:520-529` | shipped; the viewer's cameras live outside `replay.c`, and `docs/REPLAYS.md:49` still lists that step as a plan |
 | Split-screen mirrors | One per player | `src/vplus/mirrors.c:124-231` | shipped |
 | Markers and world marks | Triangles, health, names, lock-on reticle, Hunted diamond, hill box, podium | `src/vplus/hud_styles.c:645-933, 983-1114` | shipped; markers off by default |
 | Adaptive HUD, HUD styles | Per-view relayout at 50-150%; TM:Black and TM2012 | `src/vplus/hud_layout.c:78-280, 560-741`; `hud_styles.c:428-534` | shipped |
@@ -207,7 +207,7 @@ Frames are written once final, so rollback never changes them (`:7`, `:360-361`)
 
 Notes 10 and 15 cover the AI record, fire timers and mod-arena loader; this adds what this slice shows.
 
-**Limits.** 140 points, 35 sections, 225 surfaces, 15 starts, 4 links per point (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:88-95`).
+**Limits.** 140 points, 35 sections, 225 surfaces, 15 starts, 4 links per point (`assets/mods/arenas/_TEMPLATE/GUIDE.txt:88-95`; the 225 surfaces: `src/mods/mod_arena.c:13, 34`).
 
 **AI record** (0x854 bytes; 9 records from 0x80188B5C; `src/vplus/cars.h:15, 24, 38`). Fields (`secret_routes.c:86-139`; `src/vplus/fixes.c:2871-2878`):
 
@@ -260,13 +260,13 @@ Risks:
 
 - **N17 (knowledge, tooling).** The format and rules suffice to write `.PTS` and `.GRP` files from scratch. Rule of thumb: "lay out every section so that heading for any of its points works from anywhere in it" (`GUIDE.txt:97-99`). Port the generator method (graph, greedy-convex sections, cost-model tables, trip simulation) as our own MIT-credited tool that emits files. Flat prototypes can reuse a retail level's ground sections, as Cyburbia did. Effort M; PC parity is pending (rosetta pilot 04, H04).
 - **N18 (tooling).** Rewrite the `roof_tops_grp.py` readers, run them on the owner's PC `TERRAIN` files for all 11 stems, and plot each level's sections, floors, route graph, starts and speed table. Keep game data local.
-- **F5, D9 (technique port; maybe data reuse).** Suicide Swamp is "the Jet Moto course" (`secret_routes.c:9`); Cyburbia and Roof Tops are TM1 arenas (general knowledge). If the PC files match and the PC game allows computer cars there, OpenTM2's routes could ship as replacement `TERRAIN` files. The fire-timer clamp and New York rules would still need exe patches, and the data licence is open.
+- **F5 (technique port; maybe data reuse).** Suicide Swamp is "the Jet Moto course" (`secret_routes.c:9`); Cyburbia and Roof Tops are TM1 arenas (general knowledge). If the PC files match and the PC game allows computer cars there, OpenTM2's routes could ship as replacement `TERRAIN` files. The fire-timer clamp and New York rules would still need exe patches, and the data licence is open.
 - **N13, F2 (knowledge).** The level drives AI strength (fire timers, "3 * level"). `ma_ai_rank` shows the technique: change the level the AI reads only during `aiMovementUpdate`. A 1-10 difficulty could map to levels that way, with lane caps and speed-table values as speed controls (note 10, H02, rosetta pilot 02).
-- **N14 (knowledge, technique).** Metrics: falls, stalls in VBlanks, mean speed, sections reached, fire requests (`secret_routes.c:127-137`). Trace fields to find on PC: `fixes.c:2871-2878`. The per-frame car hash is a cheap determinism probe (also N12, H08, H10).
+- **N14 (knowledge, technique).** Metrics: falls, stalls in VBlanks, mean speed, sections reached (`docs/SECRET_ROUTES.md:50-51, 91-98`), fire requests (`secret_routes.c:127-137`). Trace fields to find on PC: `fixes.c:2871-2878`. The per-frame car hash is a cheap determinism probe (also N12, H08, H10).
 - **N15 (knowledge).** Failure modes: walled chutes, little edge run-out, chasing off a roof, the cascade after a falling car. Fixes: hold points, lane caps, the own-roof chase rule. The 62 hill spots list each arena's main areas.
-- **N4 (knowledge).** `aiMovementUpdate` (800E8F38) is the per-car update; its PC twin is where to look for the "AI frozen" gate (rosetta pilot 02).
+- **N4 (knowledge).** `aiMovementUpdate` (800E8F38) is the per-car update. Rosetta pilot 02 has already matched its PC twin and listed N4's fix points, so this only cross-checks them.
 - **Name tags, built (technique port).** Health bar in the game's colours, distance-scaled size with clamps, culling by draw distance, a lock-on highlight never red in team games, blending between steps for 120/240 fps.
-- **N1, D2, D6 (technique port, knowledge).** TEXT SIZE can reuse the relayout: intercept HUD primitives, group by screen region, scale per group, round letters from the bottom. OpenTM2 caps HUD size at 150% (`src/settings.c:132-134`). D2: HUD text colour is a `fontSetColor` tint with 128 neutral, which PC menus must apply (rosetta pilot 05).
+- **D6, D2 (technique port, knowledge).** The mod's built TEXT SIZE could borrow the relayout: intercept HUD primitives, group by screen region, scale per group, round letters from the bottom. OpenTM2 caps HUD size at 150% (`src/settings.c:132-134`), which supports hiding the 200% option (D6). D2: HUD text colour is a `fontSetColor` tint with 128 neutral, which PC menus must apply (rosetta pilot 05).
 - **N7-N10 (knowledge).** The 150-sprite effect pool drops explosions when full; measure the PC pool before adding emitters.
 - **F4 (knowledge).** The 0x60-byte view-mode rows (mode 4 = mirror) help rosetta pilot 05 find the PC view table.
 - **Features the mod lacks (adopt OpenTM2).** The kill cam, rewind and replays need whole-machine snapshots of a deterministic runtime, and the split-screen mirrors re-run the game's renderer per player. On the PC exe only a death or spectator camera ported from `place_camera` (`killcam.c:1055-1158`) is realistic; the rest argues for H11 and H12 (QUESTIONS C1, D1).
@@ -278,7 +278,7 @@ Risks:
 3. What do GRP bytes 0x000-0x00B, the follow ranges, the link table and the ground class do?
 4. What does `aiPickLinkNode` do when f001 is 2 or more? Is f001 among the personality fields rosetta pilot 01 located?
 5. What unit is the speed table, relative to lane fractions and top speed?
-6. Does the PC exe share the fire-timer formula and level-5/6 roof checks, and do the 60/120/240 fps builds change those timers?
+6. Rosetta pilot 02 found the same fire-timer formulas and level-5/6 roof checks in the PC exe; do the 60/120/240 fps builds change those frame-based timers?
 7. Is the PC game deterministic for given inputs?
 8. Is the step rate 20 a second (`interp.c`) or about 30 (`replay.c:37`)?
 9. May OpenTM2's route data be reused, given that the Cyburbia draft came from a fan mod? MIT covers only OpenTM2's own work.
@@ -292,8 +292,8 @@ Risks:
 - [ ] 5. Port the walk simulator with both tie-break variants. Validate it on PC New York: do all trips arrive?
 - [ ] 6. Plot every level (sections, points, links coloured by lane, starts) as N18 study sheets.
 - [ ] 7. N17 prototype: a flat arena on Holland's ground with 2 sections and about 20 points; generate, simulate, then test in game (needs a PC level-swap method, H04).
-- [ ] 8. In the PC exe, find `aiMovementUpdate`, `aiFollowRouteTarget` and `aiPickLinkNode` from the route-point loader, using the 24-byte stride and the +0x354/+0x81D offsets (H03).
-- [ ] 9. Find the PC fire-timer arithmetic and the level-5/6 checks (H02, rosetta pilot 02).
+- [ ] 8. In the PC exe, find `aiFollowRouteTarget` and `aiPickLinkNode` from the route-point loader, using the 24-byte stride and the +0x354/+0x81D offsets (H03); rosetta pilot 02 already has `aiMovementUpdate`.
+- [ ] 9. Confirm in game the PC fire timers and level-5/6 checks that rosetta pilot 02 located (H02).
 - [ ] 10. Map the PC car-struct fields from "Game knowledge harvested"; add an AI trace and a per-frame car hash to the test kit (N14, H08, H10).
 - [ ] 11. Measure the PC effect-sprite pool before the N7-N10 work.
 - [ ] 12. Optional: prototype a PC death or spectator camera from `place_camera`'s five shots; feed the result into QUESTIONS C1.

@@ -21,9 +21,9 @@ These 17 PSY-Z patches and 2 SDL patches finish the renderer that note 04 descri
   near-plane clipping behind the eye.
 - **Audio:** 48 SPU voices and host voice banks for mod sounds.
 - **Textures:** 128 texture-bank numbers on up to 39 GPU layers; 208 HD slots with a "colours only" mode, packed under
-  Vulkan's 4 KiB uniform limit.
-- **Hardening**, after player reports from Intel and Proton systems: a vertex ring, fewer pipeline binds, automatic
-  Vulkan under Wine/Proton, D3D12 fallbacks for descriptor-heap and uniform-buffer exhaustion.
+  the 4 KiB uniform window of SDL's Vulkan backend.
+- **Hardening**, mostly after player reports from Intel and Proton systems: a vertex ring, fewer pipeline binds,
+  automatic Vulkan under Wine/Proton, D3D12 fallbacks for descriptor-heap and uniform-buffer exhaustion.
 - **Present and overlay:** smooth scaling to any window size, a black-keyed blended overlay and a "dim by half" mode.
 
 The work is mature and cautious: comments name the arena and the issue, fault-injection switches exist, and debug
@@ -38,7 +38,7 @@ adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) 
 | `psyz-18-line-range.patch` | 74 | Drop line segments past 11 bits or larger than 1023x511 (GL and GPU) |
 | `psyz-19-texture-hd-many.patch` | 6,399 | 208 HD slots, 4096 atlas, colours-only replacement, page mask |
 | `psyz-20-depth-buffer.patch` | 6,190 | Depth buffer: API, per-blend x depth pipelines, D32F target, shaders |
-| `psyz-21-bank-numbers.patch` | 120 | Bank numbers 1-127 mapped to layers in first-use order (max 40) |
+| `psyz-21-bank-numbers.patch` | 120 | Bank numbers 1-127 mapped to layers in first-use order (at most 39; BANK_MAX 40, layer 0 unused) |
 | `psyz-22-voice-banks.patch` | 105 | A voice decodes from a host ADPCM bank, with pitch scale |
 | `psyz-23-flip-uv-edges.patch` | 39 | Flipped-texture test needs both screen and UV change |
 | `psyz-24-depth-behind-eye.patch` | 1,486 | z = 1/64 for corners with w <= 0 (vertex shader) |
@@ -75,7 +75,7 @@ adding depth to painter's order (D11), the decoded PS1 blend equations (N7, N8) 
 
 `Psyz_GpuPushPrecise` is the depth-0 wrapper. `Psyz_GpuClearDepth` drains the GP0 queue, flushes the batch, then marks
 the next depth pass to start empty (psyz-20:179-184). OpenTM2 calls it before each view's order-table walk
-(`gpu_psyz.c:208-212`). Each view therefore tests only against itself: split screen and mirror views are separate.
+(`gpu.c:724`, via `gpu_psyz.c:208-212`). Each view therefore tests only against itself: split screen and mirror views are separate.
 
 **Vertex data.** `PreciseApply` copies the entry's floats and stamps every vertex with `depth` and `zbias`
 (psyz-20:192-198). `depth` is CPU-only: it picks the pipeline (psyz-20:37). A device without D32F depth support gets
@@ -183,7 +183,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   line across the screen (psyz-18:29-34, :66-71).
 - **psyz-23 and psyz-25:** PSY-Z's "flipped texture" +1 texel shift now needs both screen and UV change along an edge
   (Hong Kong's temple wall), and applies only to flat 2D, HUD and sprites, not precise 3D (Los Angeles' skyline panels
-  slid a texel). `TM2PC_FLIP_3D=1` restores it; a `getenv` per polygon had cost 50 ms per 4K frame (psyz-23:9-35,
+  slid a texel). `TM2PC_FLIP_3D=1` restores it; a `getenv` per polygon had taken a 4K frame to 50 ms (psyz-23:9-35,
   psyz-25:7-26).
 
 ### Performance and driver robustness
@@ -219,7 +219,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   region 2 (`src/runtime/hw.c:280-284`).
 - **Host banks (psyz-22):** `Psyz_SpuSetVoiceBank(voice, ram, start, pitch_scale)` makes the next key-on decode a
   512 KiB host ADPCM bank (start 16-aligned, pitch scaled by n/4096 up to 0x3FFF; NULL: SPU RAM again;
-  psyz-22:9-31, :44-102). Mods' engine and special WAVs play through it (`src/vplus/mod_sounds.c:260`).
+  psyz-22:9-31, :44-102). Mods' engine and special WAVs play through it (`src/vplus/mod_sounds.c:1-11`; key-on path
+  `src/runtime/hw.c:100-119`).
 
 ## Features and behaviour
 
@@ -232,7 +233,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 | Voice banks | Mod sounds from host ADPCM banks, pitch scale | psyz-22:9-31 | shipped |
 | Bank numbers | 128 numbers on up to 39 layers | psyz-21:8-24 | shipped |
 | 208 HD slots, colours only | PC arena textures keep PS1 alpha/STP | psyz-19:9-24 | shipped |
-| Packed HD block | Fits Vulkan's 4 KiB uniform window | psyz-32:9-22 | shipped |
+| Packed HD block | Fits SDL's 4 KiB Vulkan uniform window | psyz-32:9-22 | shipped |
 | Line guard | No wrapped or oversize lines | psyz-18:29-34 | shipped |
 | Flip-UV rule | Texel shift only on flat 2D | psyz-25:17-26 | shipped |
 | Vertex ring | Fewer SDL buffer cycles | psyz-26:7-11 | shipped |
@@ -255,7 +256,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 - **SPU:**
   - 24 voices, 44,100 Hz, 512 KiB RAM; register offsets as listed above (psyz-17:5-18).
   - An end+mute ADPCM block sets ENDX and forces release at level 0. libsnd voice allocation polls this
-    (psyz-17:143-148).
+    (psyz-17:143-148; libspu and libsnd are named at psyz-01:18-22).
   - After a battle every voice is keyed off: the lava burn and engine had looped under the scoreboard
     (`hw.c:185-194`).
 - **TM2 sounds and textures:** with more than 11 cars or a duplicated type, each car's engine gets its own voice and far
@@ -267,7 +268,7 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
   (`src/vplus/precise.c:17-21`). Sky and backdrops are slots 4090-4095. w = 8 units per world unit
   (`gpu.c:322-337`).
 - **Deliberate OT offsets:** Amazonia's lava is +10/+31 slots under the stone path, Antarctica's ice +20..+31, and
-  car shadows -2..-7 entries (`gpu.c:348-362`).
+  car shadows -2..-7 entries (`gpu.c:344-356`).
 - **Sprites and depth:** point sprites (pickup names, smoke, sparks) need testing half their size nearer, at least 96
   units for sprites of 24 px or less, or turning models cut through them (`gpu.c:201-213`).
 - **Arena cases:** New York's roof tiles under the camera (psyz-24:13); Hong Kong's temple-wall beam (psyz-23:11);
@@ -289,7 +290,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 - **Overlay:** blended rectangles cannot show pure black (`options.c:17636-17637`); linear filtering of straight alpha
   may leave dark fringes (*inferred*), which helps words.
 - **Fragility and gaps:** the stack depends on order; shader blobs need external tools to regenerate (only
-  `glslangValidator` is visible; psyz-30:267-272); no sign of upstreaming; no CRT or scanline look anywhere in the
+  `glslangValidator` is visible; psyz-30:267-272); no sign of upstreaming the PSY-Z patches, and the SDL ones are local
+  by design (SDL takes no AI-written contributions, `CMakeLists.txt:47-48`); no CRT or scanline look anywhere in the
   source; the GL backend lacks most features.
 
 ## Relevance to the TM2 PC mod
@@ -312,14 +314,15 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 - **N7/N9/N10 glow, trails, car fire (knowledge):** the equations are exact parity targets for the PC renderer. If
   the mod adds depth, additive modes (abr 1, 3) must never write it, and bigger glow sprites should be tested half their
   size nearer (`gpu.c:201-213`), or they clip into walls.
-- **N1 TEXT:** `dark_edge`'s near-black dilation is the reference letter edge; on the game's own font path, draw the
-  text 4 or 8 times offset by 1 px in near-black before the coloured pass. A full-screen black abr-0 tile gives exactly
-  B/2: psyz-31's dim with the game's own primitives. CRT: nothing to reuse.
+- **N1 TEXT:** `dark_edge`'s dilation is the reference letter edge, with the colour inverted: OpenTM2 puts a near-black
+  edge around lit words, while N1 asks for a light edge around dark HUD text. On the game's own font path, draw the text
+  4 or 8 times offset by 1 px in the light edge colour before the coloured pass. A full-screen black abr-0 tile gives
+  exactly B/2: psyz-31's dim with the game's own primitives. CRT: nothing to reuse.
 - **D2 and N6 colour:** PS1 modulation semantics (0x80 neutral, up to 2x) tell the PC 2D path what "honouring vertex
   colour" must mean. The same applies to tinting walls and road with lamp colours (knowledge).
 - **D1 seam (knowledge, low confidence):** an orientation-dependent +-1-texel UV offset, and missing UV clamping (note
   04's patch 12 `uvBounds`), are two causes to test for the tunnel-road line.
-- **F4 and F3 freezes (hypothesis):** OpenTM2 hit driver resource exhaustion at the farthest draw distance and in long
+- **F4 far-camera freeze (hypothesis):** OpenTM2 hit driver resource exhaustion at the farthest draw distance and in long
   battles (psyz-26:7-10, psyz-27:54-55, sdl-01, sdl-02). Measure draw calls and state changes against frame time at
   the far camera before suspecting DirectPlay.
 - **D3 and the built DESKTOP modes:** psyz-29's rules fit the mod's widescreen and letterbox scaling: integer nearest,
@@ -337,7 +340,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 3. Does the PC exe create a Direct3D z-buffer, or fill TLVERTEX `sz`/`rhw`, so that depth (or a car-only depth) is
    possible?
 4. Does the PC 2D path bypass vertex colour in the way PS1's "raw texture" bit does (D2)?
-5. OpenTM2-internal: can a session exceed 31 bank layers (Gun Game spares)? Will the patches go upstream?
+5. OpenTM2-internal: can a session exceed 31 bank layers (Gun Game spares)? Will the PSY-Z patches go upstream (the
+   SDL ones stay local, `CMakeLists.txt:47-48`)?
 
 ## Task checklist for a future session
 - [ ] Rosetta: find the PC exe's model emitter and OT; confirm the slot rule (deepest SZ >> shift) and OT size.
@@ -351,8 +355,8 @@ linear clamp sampler, and a 4-vertex strip without a vertex buffer (psyz-30:82-1
 - [ ] N8: identify the PS1 smoke abr (decomp or traces). Read how the PC exe sets blend states for smoke. Try
   multiplicative darkening and B/2+F/2 with dark texels side by side.
 - [ ] N7: if depth lands, never write depth for additive effects. Apply the half-size-nearer rule to glow sprites.
-- [ ] N1: implement a near-black 1 px letter edge (offset passes) for HUD text. Use a black abr-0 tile for "dim by half"
-  under menus.
+- [ ] N1: implement a light 1 px letter edge (offset passes) for dark HUD text. Use a black abr-0 tile for "dim by
+  half" under menus.
 - [ ] D2/N6: check the PC 2D text path against PS1 modulation (0x80 neutral). Patch it to multiply by vertex colour.
 - [ ] F4: log draw calls, state changes and frame time at the far camera online, and compare them with the freeze.
 - [ ] Display modes: apply psyz-29's scaling rules to the DESKTOP and letterbox window modes; check text sharpness.
